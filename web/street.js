@@ -27,15 +27,27 @@ export function streetNames(net, zat, U) {
       gl_Position=o<.02?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `uniform sampler2D map;varying vec2 u;varying float o;void main(){vec4 t=texture2D(map,u);gl_FragColor=vec4(vec3(1.,.985,.95)*smoothstep(.2,.8,t.r/max(t.a,.01)),t.a*o*.96);}`
   }));
-  m.frustumCulled = false; m.renderOrder = 5; return m;
+  m.frustumCulled = false; m.renderOrder = 5; m.userData = {t, box, W, H, RH}; return m;
+}
+// uliční cedule na nárožích: název z téhož plátna jako popisky
+export function plates(net, zat, patch, std, cells, atlas, half) {
+  const use = new Map(), k = (x, y) => Math.round(x) + ',' + Math.round(y), out = [], done = new Set(); for (const r of net.roads) if (r[2] >= 0) for (let i = 0; i < r[0].length; i += 2) { const q = k(r[0][i], r[0][i + 1]); (use.get(q) || use.set(q, new Set()).get(q)).add(r[2]); }
+  for (const r of net.roads) { if (r[2] < 0 || r[1] < 2 || r[1] > 9) continue; const p = r[0], n = p.length; for (const [i, j] of [[0, 2], [n - 2, n - 4]]) { if ((use.get(k(p[i], p[i + 1])) || new Set()).size < 2) continue; const id = r[2] + '|' + Math.round(p[i] / 30) + '|' + Math.round(p[i + 1] / 30); if (done.has(id)) continue; const dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], L = Math.hypot(dx, dy); if (L < 6) continue; done.add(id); const a = Math.atan2(dy, dx), o = half(r) + .7, d = Math.min(L * .8, 10); out.push([p[i] + Math.cos(a) * d + Math.sin(a) * o, p[i + 1] + Math.sin(a) * d - Math.cos(a) * o, a, r[2]]); } }
+  const G = new T.Group(), {t, box: B, W, H, RH} = atlas, M4 = (M, [x, y, a]) => M.makeRotationY(a).setPosition(x, zat(x, y) + .1, -y);
+  G.add(tiled(out, cyl(.03, 2.75, 0, 1.37, 0, 0x7d8488), std({vertexColors: true, metalness: .3, roughness: .5}), cells, 200, M4));
+  const m = patch(std({side: T.DoubleSide, roughness: .4}), {k: 'pl', u2: {map2: {value: t}}, vd: 'attribute vec4 bx;varying vec2 vP;varying vec2 vQ;', v: 'vP=uv;vQ=bx.xy+uv*bx.zw;', fd: 'varying vec2 vP;varying vec2 vQ;uniform sampler2D map2;', c: 'vec2 e=min(vP,1.-vP)*vec2(8.,1.);float b=step(.05,min(e.x,e.y));vec4 t=texture2D(map2,vQ);diffuseColor.rgb=mix(vec3(.75),mix(vec3(.02,.07,.26),vec3(.85),t.r*t.a),b);xE=diffuseColor.rgb*lampL(1.)*1.3;xR=.4;'});
+  const cell = new Map(); for (const q of out) { const c = Math.floor(q[0] / 320) + ',' + Math.floor(q[1] / 320); (cell.get(c) || cell.set(c, []).get(c)).push(q); }
+  for (const l of cell.values()) { const P = [], N = [], uv = [], bx = []; let cx = 0, cz = 0; for (const [x, y, a, n] of l) { const b = B[n], w = b[2] / RH * .3, z = zat(x, y) + 2.55; cx += x / l.length; cz -= y / l.length; for (const s of [1, -1]) { const ux = Math.cos(a) * s, uy = Math.sin(a) * s, nx = uy * .035, ny = -ux * .035; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push(x + ux * (i - .5) * w + nx, z + j * .3, -(y + uy * (i - .5) * w + ny)); N.push(uy, 0, ux); uv.push(i, j); bx.push(b[0] / W, 1 - (b[1] + RH) / H, b[2] / W, RH / H); } } }
+    const g = new T.BufferGeometry(); for (const [k, v, s] of [['position', P, 3], ['normal', N, 3], ['uv', uv, 2], ['bx', bx, 4]]) g.setAttribute(k, new T.Float32BufferAttribute(v, s)); const h = new T.Mesh(g, m); h.visible = false; G.add(h); cells.push({hi: h, x: cx, z: cz, d: 380}); }
+  return G;
 }
 
 const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, k = new T.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
-const box = (w, h, d, x, y, z, c) => col(new T.BoxGeometry(w, h, d).translate(x, y, z), c);
-const cyl = (r, h, x, y, z, c, s = 7) => col(new T.CylinderGeometry(r, r, h, s).translate(x, y, z), c);
+export const box = (w, h, d, x, y, z, c) => col(new T.BoxGeometry(w, h, d).translate(x, y, z), c);
+export const cyl = (r, h, x, y, z, c, s = 7) => col(new T.CylinderGeometry(r, r, h, s).translate(x, y, z), c);
 
 // rozdělí instance do čtverců, které se dají schovat podle vzdálenosti
-function tiled(items, geo, mat, cells, dist, set, shadow = true, TS = 500) {
+export function tiled(items, geo, mat, cells, dist, set, shadow = true, TS = 500) {
   const m = new Map(), M = new T.Matrix4(), out = new T.Group();
   for (const it of items) { const k = Math.floor(it[0] / TS) * 1000 + Math.floor(it[1] / TS); (m.get(k) || m.set(k, []).get(k)).push(it); }
   for (const l of m.values()) {

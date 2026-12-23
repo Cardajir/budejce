@@ -41,6 +41,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 #load h1{font-size:clamp(36px,9vw,76px);line-height:1;margin:0 0 14px;font-weight:800}#load p{margin:0 0 18px}
 #load div{height:8px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}#load i{display:block;height:100%;width:0;background:#fff8f1}
 #info{padding:14px 16px;width:min(330px,82vw);font-size:14px;max-height:60vh;overflow:auto}#info p{margin:0 0 9px}#info a{color:inherit}
+#walk{position:fixed;right:12px;bottom:calc(84px + var(--b));background:var(--red);font-weight:700;padding:3px 18px 0}
+#leave,#stick,#street{display:none}
+.walk #walk,.walk #sub{display:none}.walk #leave{display:block;position:fixed;right:12px;bottom:calc(84px + var(--b))}
+.walk #street{display:block;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + var(--b));font-weight:800;font-size:19px;text-shadow:0 0 8px #000,0 1px 3px #000;white-space:nowrap;pointer-events:none}
+#board{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(118px + var(--b));background:var(--ink);color:#241a18;font-weight:700;padding:3px 20px 0;max-width:calc(100vw - 32px);z-index:3}
+#hint{position:fixed;left:50%;top:38%;transform:translateX(-50%);margin:0;padding:14px 18px;width:min(420px,86vw);text-align:center;pointer-events:none}
+.walk #head h1{display:none}.walk #clock{font-size:34px}
+.walk #card{top:calc(62px + var(--t));bottom:auto;width:min(300px,calc(100vw - 190px));padding:10px 12px;max-height:44vh;font-size:14px}.walk #card h2{font-size:17px}.walk #card p{font-size:12px}.walk #card li{padding:4px 0;gap:8px}.walk #card .dirs{display:none}
+@media(pointer:coarse){.walk #stick{display:block;position:fixed;left:22px;bottom:calc(96px + var(--b));width:124px;height:124px;border-radius:50%;background:rgba(27,20,19,.38);border:2px solid rgba(255,248,241,.4);touch-action:none}#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,248,241,.8)}}
 @media(max-width:600px){#speed{padding:0 8px}#bar button{padding:0 10px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"}}</script>
@@ -56,6 +65,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 <p>Povrch a střechy jsou z leteckého snímku, výšky domů a stromů z měření ČÚZK. Fasády a okna jsou generované.</p>
 <p>Data: © ČÚZK (<a href="https://creativecommons.org/licenses/by/4.0/deed.cs">CC BY 4.0</a>, upraveno), © přispěvatelé <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://overturemaps.org">Overture Maps</a>, Microsoft ML Buildings, CIS JŘ. Textury: <a href="https://polyhaven.com">Poly Haven</a>. Počasí: <a href="https://open-meteo.com">Open-Meteo</a>.</p></div></div>
 <div class="g" id="card" hidden></div>
+<button class="g" id="walk">Projít se městem</button><button class="g" id="leave">Zpět na mapu</button><div id="street" aria-live="polite"></div><button id="board" hidden></button><p class="g" id="hint" hidden></p><div id="stick" aria-label="Chůze"><i></i></div>
 <div class="g" id="bar"><button id="now" class="on">Teď</button><input id="time" type="range" min="0" max="1439" aria-label="Denní doba"><button id="speed" aria-label="Rychlost času">1×</button></div>
 <script type="module" src="main.js"></script>
 </body></html>

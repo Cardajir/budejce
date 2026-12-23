@@ -33,7 +33,7 @@ export class Traffic {
     const L = s[s.length - 1]; if (L < .3) return;
     const one = r[3], mk = (q, sum, from, to) => {
       const lanes = Math.max(1, one ? r[5] : r[5] >> 1), h = (i, j) => Math.atan2(q[j][1] - q[i][1], q[j][0] - q[i][0]);
-      const e = {p: q, s: sum, L, from, to, c: r[1], v: Math.max(3, r[4] / 3.6 * (r[1] == 8 ? .5 : .92)), lanes, one: !!one, flow: r[11] / (one ? 1 : 2), cars: [], h0: h(0, 1), h1: h(q.length - 2, q.length - 1), mx: (q[0][0] + q[q.length - 1][0]) / 2, my: (q[0][1] + q[q.length - 1][1]) / 2, half: r[1] == 8 ? 1.3 : LANE / 2};
+      const e = {p: q, s: sum, L, from, to, c: r[1], v: Math.max(3, r[4] / 3.6 * (r[1] == 8 ? .5 : .92)), lanes, one: !!one, flow: r[11] / (one ? 1 : 2), cars: [], h0: h(0, 1), h1: h(q.length - 2, q.length - 1), mx: (q[0][0] + q[q.length - 1][0]) / 2, my: (q[0][1] + q[q.length - 1][1]) / 2, half: r[1] == 8 ? 1.3 : LANE / 2, name: r[2]};
       this.E.push(e); this.out[from].push(e); this.into[to].push(e); return e;
     };
     const a = node(p[0]), b = node(p[p.length - 1]); let f, g;
@@ -96,8 +96,8 @@ export class Traffic {
     this.t += dt; const C = this.cars, put = [];
     for (const b of buses) {
       let best = [5, 0], be = null; for (const e of this.near(b.x, b.y)) { const q = this.proj(e, b.x, b.y); if (q[0] < best[0] + 2 && Math.cos(q[2] - b.h) > .6 && q[0] < 9 && q[0] < best[0]) { best = q; be = e; } }
-      if (!be) continue; const c = {bus: 1, s: best[1], v: b.v, len: b.len, l: be.lanes - 1, e: be}; be.cars.push(c); put.push(be);
-      let f = be, d = -c.s; for (let k = 0; k < 3 && f && d < 80; k++) { if (f.stop != null && d + f.stop > -2 && d + f.stop < 75 && b.v > 1) { f.X.force = f.g; f.X.until = this.t + 3; break; } d += f.L; f = this.out[f.to].filter(q => q != f.rev).sort((p, q) => Math.cos(q.h0 - f.h1) - Math.cos(p.h0 - f.h1))[0]; }
+      if (!be) continue; const c = {bus: 1, s: best[1], v: b.v, len: b.len, l: b.ped && !be.one ? 0 : be.lanes - 1, e: be}; be.cars.push(c); put.push(be);
+      let f = be, d = -c.s; for (let k = 0; k < 3 && f && d < 80; k++) { if (!b.ped && f.stop != null && d + f.stop > -2 && d + f.stop < 75 && b.v > 1) { f.X.force = f.g; f.X.until = this.t + 3; break; } d += f.L; f = this.out[f.to].filter(q => q != f.rev).sort((p, q) => Math.cos(q.h0 - f.h1) - Math.cos(p.h0 - f.h1))[0]; }
     }
     const seen = new Set(); for (const c of C) seen.add(c.e); for (const e of seen) e.cars.sort((a, b) => b.s - a.s);
     for (let i = C.length; i--;) {

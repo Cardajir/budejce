@@ -1,0 +1,92 @@
+// Procházka městem z první osoby: chůze s kolizemi, tabule s odjezdy na zastávkách, svezení autobusem.
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {BUS} from './vehicles.js';
+import {box, cyl} from './street.js';
+const $ = i => document.getElementById(i), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), hm = m => { m = (Math.floor(m) % 1440 + 1440) % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+
+export class Walk {
+  constructor(o) {
+    Object.assign(this, o); this.on = false; this.x = this.y = this.h = 0; this.yaw = this.pitch = 0; this.v = [0, 0]; this.keys = {}; this.joy = [0, 0]; this.bob = 0; this.ride = null; this.auto = null; this.street = '';
+    // tělo postavy vrhá stín a je vidět při pohledu dolů
+    const c = 0x2c3a4a; this.body = new T.Group(); const mat = this.std({vertexColors: true}); this.legs = [-1, 1].map(s => { const m = new T.Mesh(mergeGeometries([box(.15, .82, .17, 0, -.41, 0, 0x23262c), box(.12, .09, .28, 0, -.82, -.05, 0x5a3a24)]), mat); m.position.set(s * .1, .88, .12); m.castShadow = true; this.body.add(m); return m; });
+    const up = new T.Mesh(mergeGeometries([box(.42, .6, .24, 0, 1.16, .2, c), box(.1, .56, .12, -.27, 1.15, .18, c), box(.1, .56, .12, .27, 1.15, .18, c)]), mat); const head = new T.Mesh(new T.SphereGeometry(.12, 10, 8).translate(0, 1.62, .14), this.std({})); up.castShadow = head.castShadow = true; head.material.colorWrite = head.material.depthWrite = false; this.body.add(up, head); this.body.visible = false; this.scene.add(this.body);
+    // tabule na označnících nejbližších nástupišť
+    this.boards = Array.from({length: 5}, () => { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 320; const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const g = new T.Group(), f = new T.PlaneGeometry(1.2, .75), m = new T.MeshBasicMaterial({map: t, toneMapped: false}); const fr = new T.Mesh(new T.BoxGeometry(1.28, .83, .07), this.std({color: 0x1a1c1e, roughness: .5})); fr.castShadow = true; const a = new T.Mesh(f, m), b = new T.Mesh(f, m); a.position.z = .037; b.position.z = -.037; b.rotation.y = Math.PI; g.add(fr, a, b); g.visible = false; this.scene.add(g); return {cv, t, g, m, k: -1, s: ''}; });
+    this.events();
+  }
+  events() {
+    const el = this.dom, touch = new Map(); this.look = null; const stick = $('stick'), nub = stick.firstElementChild;
+    addEventListener('keydown', e => { if (!this.on || e.target.tagName == 'INPUT') return; const k = e.key.toLowerCase(); this.keys[k] = 1; if (k.startsWith('arrow') || k == ' ') e.preventDefault(); if (k == 'e') $('board').hidden || $('board').click(); if (k == 'escape' && !document.pointerLockElement) this.leave(); }); addEventListener('keyup', e => delete this.keys[e.key.toLowerCase()]); addEventListener('blur', () => { this.keys = {}; });
+    el.addEventListener('pointerdown', e => { if (!this.on) return; if (e.pointerType == 'mouse') { this.drag = [e.clientX, e.clientY]; this.moved = 0; return; } touch.set(e.pointerId, [e.clientX, e.clientY]); });
+    addEventListener('pointermove', e => { if (!this.on) return; if (document.pointerLockElement == el) return this.turn(e.movementX * .0022, e.movementY * .0022); if (e.pointerType == 'mouse') { if (this.drag && e.buttons) { const dx = e.clientX - this.drag[0], dy = e.clientY - this.drag[1]; this.moved += Math.abs(dx) + Math.abs(dy); this.turn(-dx * .004, -dy * .004); this.drag = [e.clientX, e.clientY]; } return; } const p = touch.get(e.pointerId); if (p) { this.turn(-(e.clientX - p[0]) * .0052, -(e.clientY - p[1]) * .0052); touch.set(e.pointerId, [e.clientX, e.clientY]); } });
+    const end = e => { touch.delete(e.pointerId); if (e.pointerType == 'mouse' && this.on && this.drag && this.moved < 5 && e.target == el) el.requestPointerLock?.()?.catch?.(() => {}); this.drag = null; }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    const mv = e => { const r = stick.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.joy = [x, y]; nub.style.transform = `translate(${x * R * .6}px,${y * R * .6}px)`; };
+    stick.addEventListener('pointerdown', e => { stick.setPointerCapture(e.pointerId); mv(e); e.stopPropagation(); }); stick.addEventListener('pointermove', e => { if (stick.hasPointerCapture(e.pointerId)) mv(e); e.stopPropagation(); }); const z = () => { this.joy = [0, 0]; nub.style.transform = ''; }; stick.addEventListener('pointerup', z); stick.addEventListener('pointercancel', z);
+    $('board').onclick = () => { const b = this.can; if (this.ride) this.exit(); else if (b) { this.ride = b.id; this.yaw = b.h; this.pitch = 0; this.card(null); $('board').hidden = true; } };
+  }
+  turn(a, b) { this.yaw += a; this.pitch = clamp(this.pitch + b, -1.35, 1.3); }
+  // stěny domů: poloha se odsune na nejbližší volné místo
+  solid(x, y, r = .38) {
+    const b = this.bld.b, B = this.bld; let hit = false;
+    for (let pass = 0; pass < 3; pass++) {
+      let best = null;
+      for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of B.near.get(B.key(x + i * 100, y + j * 100)) || []) {
+        if (b.base[q] > 220 || b.eave[q] - b.base[q] < 80) continue; const cx = b.c[q * 2] / 100, cy = b.c[q * 2 + 1] / 100; let o = B.RP[q]; const px = x - cx, py = y - cy; let ins = false, m = [1e9]; const n = b.rl[B.RI[q]]; if (Math.abs(px) + Math.abs(py) > 400) continue;
+        for (let e = 0, f = n - 1; e < n; f = e++) { const ax = b.rp[(o + f) * 2] / 100, ay = b.rp[(o + f) * 2 + 1] / 100, bx = b.rp[(o + e) * 2] / 100, by = b.rp[(o + e) * 2 + 1] / 100; if (ay > py != by > py && px < (bx - ax) * (py - ay) / (by - ay) + ax) ins = !ins; const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1e-6, t = clamp(((px - ax) * dx + (py - ay) * dy) / l, 0, 1), qx = ax + dx * t, qy = ay + dy * t, d = Math.hypot(px - qx, py - qy); if (d < m[0]) m = [d, qx, qy, dy / Math.sqrt(l), -dx / Math.sqrt(l)]; }
+        // průchod podloubím a otevřeným dvorem (vnitřní obrys) je volný
+        if (ins && b.nr[q] > 1) { let oo = o + n; for (let k = 1; k < b.nr[q]; k++) { const c = b.rl[B.RI[q] + k]; let h = false; for (let e = 0, f = c - 1; e < c; f = e++) { const ay = b.rp[(oo + f) * 2 + 1] / 100, by = b.rp[(oo + e) * 2 + 1] / 100, ax = b.rp[(oo + f) * 2] / 100, bx = b.rp[(oo + e) * 2] / 100; if (ay > py != by > py && px < (bx - ax) * (py - ay) / (by - ay) + ax) h = !h; } if (h) ins = false; oo += c; } if (!ins) continue; }
+        const depth = ins ? m[0] + r : r - m[0]; if (depth > 0 && (!best || depth > best[0])) { let nx, ny; if (ins) { nx = m[3]; ny = m[4]; } else { nx = (px - m[1]) / (m[0] || 1); ny = (py - m[2]) / (m[0] || 1); } best = [depth, cx + m[1] + nx * (r + .005), cy + m[2] + ny * (r + .005)]; }
+      }
+      if (!best) break; hit = true; x = best[1]; y = best[2];
+    }
+    return [x, y, hit];
+  }
+  wet(x, y) { if (!this.water(x, y)) return false; for (const e of this.tr.near(x, y)) if (this.tr.proj(e, x, y)[0] < 5) return false; return !this.paths(x, y); }
+  enter(x, y) {
+    this.on = true; this.ride = null; document.body.classList.add('walk'); this.to(x, y); this.body.visible = true; this.ctl.enabled = false; this.cam.near = .12; this.resize(); this.card(null);
+    if (!this.seen) { this.seen = 1; const h = $('hint'); h.textContent = this.mobile ? 'Kolečkem vlevo jdeš, tažením po obraze se rozhlížíš.' : 'Chodíš klávesami WASD nebo šipkami, se Shiftem běžíš. Rozhlížíš se tažením myši, kliknutím do obrazu ji zamkneš.'; h.hidden = false; setTimeout(() => { h.hidden = true; }, 9000); }
+  }
+  // postaví postavu na chodník u nejbližší ulice, čelem podél ní
+  to(x, y) {
+    this.ride = null; let b = [1e9]; for (let r = 0; r < 400 && b[0] > 1e8; r += 40) for (let a = 0; a < 6.3; a += r ? .6 : 7) for (const e of this.tr.near(x + Math.cos(a) * r, y + Math.sin(a) * r)) { if (e.c < 2) continue; const q = this.tr.proj(e, x, y); if (q[0] < b[0]) b = [...q, e]; }
+    if (b[3] && b[0] > 0) { const p = this.tr.pos(b[3], b[1], 0), h = b[2], o = this.half(b[3].c) + 1.1; const cx = p[0] - Math.sin(h) * (b[3].one ? 0 : 1.55), cy = p[1] + Math.cos(h) * (b[3].one ? 0 : 1.55); if (b[0] < 45) { x = cx + Math.sin(h) * o; y = cy - Math.cos(h) * o; } this.yaw = h; }
+    [this.x, this.y] = this.solid(x, y); this.pitch = .03; this.h = this.zat(this.x, this.y); this.v = [0, 0];
+  }
+  // postaví se k označníku čelem k tabuli s odjezdy
+  toStop(q) { const c = Math.cos(q.h), s = Math.sin(q.h); [this.x, this.y] = this.solid(q.x - c * 3.4 + s * .5, q.y - s * 3.4 - c * .5); this.yaw = Math.atan2(q.y - this.y - s * .5, q.x - this.x - c * .5); this.h = this.zat(this.x, this.y); this.pitch = .02; }
+  leave() { if (!this.on) return; this.on = false; this.ride = null; document.exitPointerLock?.(); document.body.classList.remove('walk'); this.body.visible = false; for (const b of this.boards) { b.g.visible = false; b.k = -1; } this.ctl.enabled = true; this.cam.near = 1.5; this.resize(); this.card(null); $('board').hidden = $('hint').hidden = true; this.back([this.x, this.y, this.yaw]); }
+  exit() { const b = this.live().find(b => b.id == this.ride); this.ride = null; if (b) { this.x = b.x + Math.sin(b.h) * 2.4 + Math.cos(b.h) * 2; this.y = b.y - Math.cos(b.h) * 2.4 + Math.sin(b.h) * 2; [this.x, this.y] = this.solid(this.x, this.y); } this.h = this.zat(this.x, this.y); }
+  update(dt, p) {
+    const k = this.keys, cam = this.cam, tgt = this.ctl.target; this.t = (this.t || 0) + dt; let eye = 1.68, roll = 0;
+    if (this.ride) {
+      const b = this.live().find(b => b.id == this.ride); if (!b) this.exit(); else { const d = Math.atan2(Math.sin(b.h - (this.rh ?? b.h)), Math.cos(b.h - (this.rh ?? b.h))); this.yaw += d; this.rh = b.h; const f = this.busAt(b), o = -.62; this.x = f[0] + Math.sin(f[2]) * -o; this.y = f[1] - Math.cos(f[2]) * -o; this.h = this.zat(f[0], f[1]); eye = 2.35 + Math.sin(this.t * 9) * .004 * Math.min(1, b.v / 5); }
+    } else {
+      this.rh = null; const fw = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0) - this.joy[1], sd = (k.d ? 1 : 0) - (k.a ? 1 : 0) + this.joy[0], rot = (k.arrowleft || k.q ? 1 : 0) - (k.arrowright ? 1 : 0); this.yaw += rot * dt * 1.9; const l = Math.max(1, Math.hypot(fw, sd)), jl = Math.hypot(...this.joy), sp = k.shift ? 7.5 : jl > .93 ? 4.6 : 2.7, c = Math.cos(this.yaw), s = Math.sin(this.yaw), wx = (c * fw + s * sd) / l * sp, wy = (s * fw - c * sd) / l * sp, a = 1 - Math.exp(-dt * 11); this.v[0] += (wx - this.v[0]) * a; this.v[1] += (wy - this.v[1]) * a;
+      const n = Math.ceil(Math.hypot(...this.v) * dt / .25) || 1; for (let i = 0; i < n; i++) { let x = this.x + this.v[0] * dt / n, y = this.y + this.v[1] * dt / n; const q = this.solid(x, y); x = q[0]; y = q[1]; for (const c of this.tr.cars) { const dx = x - c.x, dy = y - c.y; if (dx * dx + dy * dy > 16) continue; const u = dx * Math.cos(c.h) + dy * Math.sin(c.h), w = -dx * Math.sin(c.h) + dy * Math.cos(c.h); if (Math.abs(u) < c.len / 2 + .3 && Math.abs(w) < 1.2) { const s = Math.sign(w || 1) * 1.21 - w; x -= Math.sin(c.h) * s; y += Math.cos(c.h) * s; } } if (!this.wet(x, y) && x > this.bounds[0] + 30 && x < this.bounds[1] - 30 && y > this.bounds[2] + 30 && y < this.bounds[3] - 30) { this.x = x; this.y = y; } else this.v = [0, 0]; }
+      const g = this.zat(this.x, this.y); this.h += (g - this.h) * Math.min(1, dt * 12); const v = Math.hypot(...this.v); this.bob += v * dt * (v > 5 ? 2.1 : 2.5); if (!this.calm) eye += Math.sin(this.bob * 2) * .022 * Math.min(1, v / 2.5);
+    }
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch); cam.position.set(this.x, this.h + .27 + eye, -this.y); tgt.set(this.x + cy * cp * 24, cam.position.y + Math.sin(this.pitch) * 24, -(this.y + sy * cp * 24)); cam.up.set(0, 1, 0); cam.lookAt(tgt); tgt.y = this.h + 1.5;
+    this.body.visible = !this.ride; this.body.position.set(this.x, this.h + .27, -this.y); this.body.rotation.y = this.yaw - Math.PI / 2; const sw = Math.sin(this.bob) * Math.min(.55, Math.hypot(...this.v) * .2); this.legs[0].rotation.x = sw; this.legs[1].rotation.x = -sw;
+    if ((this.n = (this.n || 0) + 1) % 12 == 1) this.hud(p);
+  }
+  // překážka pro řidiče, když postava stojí ve vozovce
+  block() { if (!this.on || this.ride) return []; const o = []; for (const e of this.tr.near(this.x, this.y)) { const q = this.tr.proj(e, this.x, this.y); if (q[0] < (e.one ? e.lanes * 1.6 : 3.1) && !o.some(b => Math.cos(b.h - q[2]) > .9)) o.push({x: this.x, y: this.y, h: q[2], v: 0, len: 1, ped: 1}); } return o; }
+  hud(p) {
+    const P = this.mhd.plat, near = P.map(q => [Math.hypot(q.x - this.x, q.y - this.y), q]).filter(a => a[0] < 110 && a[1].lines.size).sort((a, b) => a[0] - b[0]);
+    // ulice, na které postava stojí
+    let b = [16, -1]; for (const e of this.tr.near(this.x, this.y)) if (e.name >= 0) { const d = this.tr.proj(e, this.x, this.y)[0]; if (d < b[0]) b = [d, e.name]; } const nm = b[1] >= 0 ? this.names[b[1]] : this.place(this.x, this.y) || ''; if (nm) this.street = nm; $('street').textContent = this.ride ? '' : this.street;
+    this.boards.forEach((d, i) => { const q = near[i]; d.g.visible = !!q && !this.ride; if (!q) { d.k = -1; return; } this.draw(d, q[1], p); });
+    // karta s odjezdy u nejbližší zastávky
+    if (this.ride) { const r = this.live().find(b => b.id == this.ride); if (r) { if (this.auto != 'r') { this.auto = 'r'; this.card({bus: r.id}); } const bt = $('board'); bt.hidden = !r.stand; bt.textContent = 'Vystoupit'; } return; }
+    const n = near[0]; if (n && n[0] < 22) { if (this.auto !== n[1].i) { this.auto = n[1].i; this.card({stop: this.mhd.names.get(n[1].n), k: n[1].i}); } } else if (this.auto != null && (!n || n[0] > 32)) { this.auto = null; this.card(null); }
+    let can = null; for (const b of this.live()) if (b.stand) { const dx = this.x - b.x, dy = this.y - b.y, u = dx * Math.cos(b.h) + dy * Math.sin(b.h), w = dx * Math.sin(b.h) - dy * Math.cos(b.h); if (Math.abs(u) < b.len * .62 && w > 0 && w < 6) can = b; } this.can = can; const bt = $('board'); bt.hidden = !can; if (can) bt.textContent = `Nastoupit do ${can.l.line} směr ${can.l.to}` + (this.mobile ? '' : ' (E)');
+  }
+  draw(d, q, p) {
+    const m = p.s / 60, s = q.i + '|' + Math.floor(p.s / 15) + '|' + p.d; if (d.s == s) return; d.s = s; d.k = q.i; const led = q.f & 2, L = this.mhd.next([q.i], p, 5), c = d.cv.getContext('2d');
+    c.fillStyle = led ? '#0b0c0d' : '#f6f3ea'; c.fillRect(0, 0, 512, 320); c.fillStyle = '#c8202b'; c.fillRect(0, 0, 512, 54); c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.font = '700 30px Overpass,system-ui,sans-serif'; const fit = (t, w) => { if (c.measureText(t).width <= w) return t; while (t && c.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }; c.fillText(fit(q.n, 390), 14, 30); c.textAlign = 'right'; c.fillText(hm(m), 500, 30); c.textAlign = 'left'; const ink = led ? '#ffb43a' : '#1d1a17';
+    L.forEach(([t, l], i) => { const y = 82 + i * 46, w = Math.floor(t - m); c.font = '800 32px Overpass,system-ui,sans-serif'; if (led) c.fillStyle = ink; else { c.fillStyle = l.kind == 'T' ? '#c8202b' : '#2f6fb5'; c.fillRect(12, y - 19, 58, 38); c.fillStyle = '#fff'; } c.textAlign = 'center'; c.fillText(l.line, 41, y + 2); c.textAlign = 'left'; c.fillStyle = ink; c.font = '600 28px Overpass,system-ui,sans-serif'; c.fillText(fit(l.to, 290), 84, y + 2); c.textAlign = 'right'; c.font = '800 30px Overpass,system-ui,sans-serif'; c.fillText(w < 1 ? 'teď' : w < 60 ? w + ' min' : hm(t), 500, y + 2); c.textAlign = 'left'; });
+    if (!L.length) { c.fillStyle = ink; c.font = '600 28px Overpass,system-ui,sans-serif'; c.fillText('Teď odsud nic nejede', 16, 100); } c.fillStyle = led ? '#8a8a86' : '#6d665e'; c.font = '500 19px Overpass,system-ui,sans-serif'; c.fillText('podle jízdního řádu', 14, 304); d.t.needsUpdate = true;
+    const h = q.h; d.g.position.set(q.x - Math.cos(h) * .78, this.zat(q.x, q.y) + 1.72, -(q.y - Math.sin(h) * .78)); d.g.rotation.y = h + Math.PI / 2; d.m.color.setScalar(led ? 1 : clamp(1 - this.U.night.value * .45, .5, 1) * .92);
+  }
+}

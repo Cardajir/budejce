@@ -1,0 +1,82 @@
+// Zem zblízka: vozovky vedlejších ulic, chodníky s obrubníky, ploty, živé ploty, zdi a mobiliář podle OSM.
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {tiled, box, cyl} from './street.js';
+const lerp = (a, b, t) => a + (b - a) * t, CS = 160;
+
+const BASE = [5, 4.5, 4.25, 3.75, 3.5, 3, 3.2, 2.6, 2, 4.4];
+export const streetHalf = r => r[1] == 6 && Math.hypot(r[0][0], r[0][1]) < 2300 ? 4.4 : r[1] == 8 ? (r[3] ? 1.8 : 2.2) : BASE[r[1]];
+export const parkAt = r => r[1] == 4 ? 4.55 : Math.max(streetHalf(r) - 1, 3.45);
+
+export class Streets {
+  constructor(net, zat, patch, std, world, u) {
+    this.zat = zat; this.world = world; this.cells = new Map(); this.live = new Map(); this.net = net;
+    net.roads.forEach((r, ri) => {
+      const p = r[0], n = p.length / 2, w = streetHalf(r); let len = 0; const D = [];
+      for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); let dx = p[b * 2] - p[a * 2], dy = p[b * 2 + 1] - p[a * 2 + 1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L; let f = 1; if (i && i < n - 1) { const ex = p[i * 2] - p[a * 2], ey = p[i * 2 + 1] - p[a * 2 + 1], e = Math.hypot(ex, ey) || 1; f = 1 / Math.max(.55, Math.abs((ex * dx + ey * dy) / e)); } D.push([p[i * 2], p[i * 2 + 1], -dy * f, dx * f]); }
+      for (let i = 1; i < n; i++) { const A = D[i - 1], B = D[i], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < .05) continue; const k = this.key((A[0] + B[0]) / 2, (A[1] + B[1]) / 2); (this.cells.get(k) || this.cells.set(k, []).get(k)).push({A, B, L, s: len, w, r, ri, e0: i == 1, e1: i == n - 1}); len += L; }
+    });
+    const f = `float a_=1.-smoothstep(150.,290.,distance(vW,cameraPosition));`;
+    this.mat = patch(std({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6}), {k: 'gs', u, vd: 'attribute vec4 gv;varying vec3 vR;flat varying float vK;', v: 'vR=gv.xyz;vK=gv.w;', fd: 'varying vec3 vR;flat varying float vK;', c: `${f}
+      float fw=fwidth(vR.x)+.001,e=vR.z-abs(vR.x);vec3 asp=texture2D(tAsph,vW.xz*.16).rgb*(.92+.2*ns(vW.xz*.12));vec3 c=asp;xR=mix(.88,.26,wet);float s=.45;
+      if(vK>.5&&vK<1.5||vK>2.5&&vK<3.5){vec2 q=vK<2.?vW.xz*vec2(5.,10.)+vec2(.5*mod(floor(vW.z*10.),2.),0.):vW.xz*.4;vec2 g=abs(fract(q)-.5);float j=smoothstep(.44,.5,max(g.x,g.y));c=vec3(.27,.255,.24)*(.8+.3*mix(.5,h1(floor(q)),smoothstep(.12,.02,fw)))*(1.-.45*j*smoothstep(.12,.02,fw));}
+      if(vK>1.5&&vK<2.5)c=texture2D(tCob,vW.xz*.42).rgb*.92;
+      if(vK>3.5)c=vec3(.33,.29,.23)*(.75+.4*ns(vW.xz*2.));
+      if(vK<.5){float pt=ns(vW.xz*.09+7.);c*=1.-.16*smoothstep(.55,.62,pt)+.1*smoothstep(.3,.2,pt);c*=1.-.1*smoothstep(.5,.0,abs(abs(vR.x)-1.45));c=mix(c,c*.72,smoothstep(.45,.0,e)*.7);}
+      vec3 oc=textureLod(oMap,(vec2(vW.x,-vW.z)-bnd.xz)/(bnd.yw-bnd.xz)*oUV.xy+oUV.zw,5.).rgb;c*=mix(1.,clamp(dot(oc,vec3(.333))/.2,.75,1.3),.4);
+      c*=mix(1.,.7,wet);diffuseColor=vec4(mix(c,vec3(.84,.87,.91),snow*mix(s,.85,smoothstep(1.2,.2,e))),a_*smoothstep(-.02,.12,e+ns(vW.xz*2.5)*.08));xE=diffuseColor.rgb*lampL(0.)*1.3;`});
+    this.walk = patch(std({transparent: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8}), {k: 'gw', u2: {}, vd: 'attribute vec4 gv;varying vec3 vR;flat varying float vK;', v: 'vR=gv.xyz;vK=gv.w;', fd: 'varying vec3 vR;flat varying float vK;', c: `${f}
+      float fw=max(fwidth(vW.x),fwidth(vW.z));vec3 c;if(vK>.5)c=vec3(.40,.385,.37)*(.8+.3*ns(vW.xz*9.));else{vec2 q=vec2(vR.y/.3,vR.x/.3),g=abs(fract(q)-.5);float j=smoothstep(.45,.49,max(g.x,g.y))*smoothstep(.1,.02,fw),h=h1(vec2(floor(vR.z+.5),3.)),nr=smoothstep(.15,.03,fw);
+       vec3 b=h<.45?vec3(.33,.32,.3):h<.7?vec3(.36,.3,.27):vec3(.2,.2,.205);c=b*(.88+.2*mix(.5,h1(floor(q)),nr))*(1.-.4*j);if(h>.7)c=texture2D(tAsph,vW.xz*.3).rgb*1.25;c*=.85+.3*ns(vW.xz*.6);}
+      xR=mix(.9,.35,wet);c*=mix(1.,.72,wet);diffuseColor=vec4(mix(c,vec3(.85,.88,.92),snow*.62*smoothstep(.2,.6,ns(vW.xz*.8)+.25)),a_);xE=diffuseColor.rgb*lampL(0.)*1.3;`});
+  }
+  key(x, y) { return Math.floor((x + 6400) / CS) * 256 + Math.floor((y + 6400) / CS); }
+  update(x, y, reach, all) {
+    const R = Math.ceil(reach / CS), want = new Set(); let best = null;
+    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const px = (Math.floor((x + 6400) / CS) + i + .5) * CS - 6400, py = (Math.floor((y + 6400) / CS) + j + .5) * CS - 6400, d = Math.hypot(px - x, py - y); if (d > reach + CS * .7) continue; const k = this.key(px, py); if (!this.cells.has(k)) continue; want.add(k); if (!this.live.has(k)) { if (all) this.live.set(k, this.make(k)); else if (!best || d < best[0]) best = [d, k]; } }
+    if (best) this.live.set(best[1], this.make(best[1]));
+    for (const [k, g] of this.live) { const v = want.has(k); if (!v && this.live.size > 60) { for (const m of g) { this.world.remove(m); m.geometry.dispose(); } this.live.delete(k); } else for (const m of g) m.visible = v; }
+  }
+  make(k) {
+    const P = [], G = [], wP = [], wG = [], wN = [], z = this.zat, segs = this.cells.get(k), near = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const s of this.cells.get(k + i * 256 + j) || []) if (s.r[1] != 9 && !s.r[9]) near.push(s);
+    const inRoad = (x, y, me) => { for (const s of near) { if (s.ri == me) continue; const dx = s.B[0] - s.A[0], dy = s.B[1] - s.A[1], t = ((x - s.A[0]) * dx + (y - s.A[1]) * dy) / (s.L * s.L); if (t < -.02 || t > 1.02) continue; if (Math.abs((x - s.A[0]) * dy - (y - s.A[1]) * dx) / s.L < s.w - .05) return true; } return false; };
+    for (const s of segs) {
+      const {A, B, L, r, w} = s, c = r[1], n = Math.ceil(L / 9), at = (t, o, h) => { const x = lerp(A[0], B[0], t) + lerp(A[2], B[2], t) * o, y = lerp(A[1], B[1], t) + lerp(A[3], B[3], t) * o; return [x, z(x, y) + h, -y]; };
+      if (r[9] > 0) continue;
+      if (c > 4) {
+        const lift = c == 9 ? .1 : c == 8 ? .13 : .16, sf = c == 9 && !r[8] ? 1 : r[8];
+        for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, v = [[a, 1], [a, -1], [b, -1], [b, 1]].map(([t, q]) => [...at(t, q * w, lift), q * w, s.s + t * L]); for (const q of [0, 1, 2, 0, 2, 3]) { const u = v[q]; P.push(u[0], u[1], u[2]); G.push(u[3], u[4], w, sf); } }
+        if (c < 9) for (const [on, t, d] of [[s.e0, 0, -1], [s.e1, 1, 1]]) if (on) { const o = at(t, 0, lift), dx = (B[0] - A[0]) / L * d, dy = (B[1] - A[1]) / L * d; for (let i = 0; i < 6; i++) { const g = q => { const a = -Math.PI / 2 + q * Math.PI / 6, x = o[0] + (dx * Math.cos(a) - dy * Math.sin(a)) * w, y = -o[2] + (dy * Math.cos(a) + dx * Math.sin(a)) * w; return [x, z(x, y) + lift, -y]; }; P.push(...o, ...g(i), ...g(i + 1)); G.push(0, 0, w, sf, w, 0, w, sf, w, 0, w, sf); } }
+      }
+      // chodník: v ulicích se zástavbou po obou stranách, pokud OSM neříká jinak
+      const sw = c > 7 || c < 2 ? 0 : r[7] || (c == 6 && Math.hypot(A[0], A[1]) < 2600 || c < 5 && Math.hypot(A[0], A[1]) < 2200 ? 3 : 0); if (!sw) continue; const W = 2.1, m = Math.max(1, Math.round(L / 2.4)), rw = c < 5 ? BASE[c] : w;
+      for (const [bit, q] of [[1, 1], [2, -1]]) {
+        if (!(sw & bit)) continue; let open = null; const flush = b => { if (open == null) return; const k = Math.max(1, Math.ceil((b - open) * L / 9)); for (let i = 0; i < k; i++) { const t0 = lerp(open, b, i / k), t1 = lerp(open, b, (i + 1) / k), h = .27, g = (t, o, y) => at(t, q * (rw + o), y); const face = (v, kd, nn, us) => { for (const i of [0, 1, 2, 0, 2, 3]) { wP.push(...v[i]); wG.push(us[i][0], s.s + us[i][1] * L, r[2] + 2, kd); wN.push(...nn); } }, S = q > 0 ? 1 : -1, or = a => S > 0 ? a : [a[1], a[0], a[3], a[2]];
+          face(or([g(t0, W, h), g(t0, .16, h), g(t1, .16, h), g(t1, W, h)]), 0, [0, 1, 0], or([[W, t0], [.16, t0], [.16, t1], [W, t1]])); face(or([g(t0, .16, h), g(t0, 0, h), g(t1, 0, h), g(t1, .16, h)]), 1, [0, 1, 0], or([[0, t0], [0, t0], [0, t1], [0, t1]])); face(or([g(t0, 0, h), g(t0, 0, .02), g(t1, 0, .02), g(t1, 0, h)]), 1, [-A[2] * q, 0, A[3] * q], or([[0, t0], [0, t0], [0, t1], [0, t1]])); } open = null; };
+        for (let i = 0; i < m; i++) { const t = (i + .5) / m, a = at(t, q * (rw + .3), 0), b = at(t, q * (rw + W - .3), 0); if (inRoad(a[0], -a[2], s.ri) || inRoad(b[0], -b[2], s.ri)) flush(i / m); else if (open == null) open = i / m; } flush(1);
+      }
+    }
+    const out = [], mk = (p, g, nn, m, o) => { if (!p.length) return; const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(p, 3)); q.setAttribute('gv', new T.Float32BufferAttribute(g, 4)); if (!nn) { nn = new Int8Array(p.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 127; q.setAttribute('normal', new T.BufferAttribute(nn, 3, true)); } else q.setAttribute('normal', new T.Float32BufferAttribute(nn, 3)); const h = new T.Mesh(q, m); h.receiveShadow = true; h.renderOrder = o; this.world.add(h); out.push(h); };
+    mk(P, G, null, this.mat, 1); mk(wP, wG, wN, this.walk, 2); return out;
+  }
+}
+
+export function furniture(D, zat, patch, std, cells, mobile) {
+  const G = new T.Group(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), SC = new T.Vector3(), far = mobile ? .55 : 1;
+  // ploty: 0 plot, 1 zeď, 2 živý plot, 3 opěrná zeď
+  const seg = [[], [], [], []]; D.barriers.forEach(([k, h, p], j) => { for (let i = 2; i < p.length; i += 2) { const L = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), n = Math.ceil(L / 14); for (let q = 0; q < n; q++) { const a = q / n, b = (q + 1) / n, X = t => p[i - 2] + (p[i] - p[i - 2]) * t, Y = t => p[i - 1] + (p[i + 1] - p[i - 1]) * t; seg[k].push([(X(a) + X(b)) / 2, (Y(a) + Y(b)) / 2, Math.atan2(p[i + 1] - p[i - 1], p[i] - p[i - 2]), L / n, h, zat(X(a), Y(a)), zat(X(b), Y(b)), j]); } } });
+  const set = d => (M, [x, y, a, L, h, z0, z1]) => { E.set(0, a, Math.atan2(z1 - z0, L), 'YXZ'); M.compose(V.set(x, (z0 + z1) / 2, -y), Q.setFromEuler(E), SC.set(L + .04, h, d)); }, ub = () => new T.BoxGeometry(1, 1.15, 1, 1, 1, 1).translate(0, .425, 0);
+  const co = 'vec3 c=diffuseColor.rgb;', fence = patch(std({side: T.DoubleSide}), {k: 'fe', vd: 'varying vec3 vF;flat varying float vS;', v: 'vF=vec3(position.x*length(instanceMatrix[0].xyz),position.y,length(instanceMatrix[1].xyz));vS=fract(sin(floor(instanceMatrix[3].x*.02)*12.9+floor(instanceMatrix[3].z*.02)*78.2)*437.);', fd: 'varying vec3 vF;flat varying float vS;',
+    c: `float h=vF.y*vF.z,w=fwidth(vF.x);vec3 c;float a=1.;if(vF.y<.2&&vS>.3){c=vec3(.42,.41,.39)*(.8+.3*ns(vW.xz*8.));}else if(vS<.45){float p=fract(vF.x*7.);a=max(step(.22,p),step(abs(h-.45),.05));a=mix(a,1.,smoothstep(.05,.15,w));c=mix(vec3(.27,.17,.1),vec3(.36,.33,.29),vS*2.)*(.75+.4*h1(vec2(floor(vF.x*7.),1.)));}else if(vS<.75){vec2 q=vec2(vF.x+h,vF.x-h)*12.;vec2 g=abs(fract(q)-.5);a=max(step(.42,max(g.x,g.y)),max(step(abs(fract(vF.x/2.5)-.5),.012),step(vF.y,.99)*step(.965,vF.y)));a=mix(a,step(.72,h1(floor(gl_FragCoord.xy))),smoothstep(.02,.06,w));c=vec3(.16,.24,.18);}else{float p=abs(fract(vF.x*8.)-.5);a=max(step(p,.09),max(step(abs(vF.y-.92),.02),step(abs(vF.y-.3),.02)));a=mix(a,step(.7,h1(floor(gl_FragCoord.xy))),smoothstep(.02,.07,w));c=vec3(.06,.065,.07);}if(a<.5)discard;diffuseColor.rgb=c;xE=c*lampL(h);`});
+  const wall = patch(std({}), {k: 'wl', c: 'vec3 c=vec3(.55,.52,.47)*(.75+.35*ns(vW.xz*.7+vW.y))*(.85+.2*ns(vec2(vW.x+vW.z,vW.y)*5.));diffuseColor.rgb=c;xE=c*lampL(1.);'}), hedge = patch(std({}), {k: 'he', c: 'vec3 p=vW*7.;float n=ns(p.xy+p.z)*.6+ns(p.zy*2.1+p.x)*.5;diffuseColor.rgb=mix(vec3(.03,.06,.018),vec3(.10,.17,.05),n)*(.55+.5*step(.2,n));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.88),snow*.5*smoothstep(.4,.8,n));xE=diffuseColor.rgb*lampL(1.);'});
+  for (const [k, m, d, g] of [[0, fence, .05, new T.PlaneGeometry(1, 1).translate(0, .5, 0)], [1, wall, .25, ub()], [2, hedge, .75, ub()], [3, wall, .35, ub()]]) G.add(tiled(seg[k], g, m, cells, (k ? 420 : 300) * far, set(d), true, 320));
+  // mobiliář
+  const vm = patch(std({vertexColors: true}), {k: 'fu', c: 'xE=diffuseColor.rgb*lampL(.6)*1.2;xR=.6;'}), hd = (x, y) => { let b = [1e9, 0]; for (const [a, c, h] of D.near(x, y)) { const d = Math.hypot(a - x, c - y); if (d < b[0]) b = [d, h]; } return b[1]; }, F = {
+    bench: [[box(1.7, .05, .13, 0, .46, .02, 0x8a5a32), box(1.7, .05, .13, 0, .46, .19, 0x8a5a32), box(1.7, .12, .04, 0, .66, -.13, 0x8a5a32), box(1.7, .12, .04, 0, .83, -.17, 0x8a5a32), box(.06, .85, .06, -.65, .42, -.12, 0x26282a), box(.06, .85, .06, .65, .42, -.12, 0x26282a), box(.06, .45, .06, -.65, .22, .2, 0x26282a), box(.06, .45, .06, .65, .22, .2, 0x26282a)], 260],
+    waste_basket: [[cyl(.2, .62, 0, .55, 0, 0x3a4640, 10), cyl(.035, .9, 0, .45, -.22, 0x26282a)], 220], post_box: [[box(.42, .62, .3, 0, 1.15, 0, 0xe88a12), box(.3, .05, .02, 0, 1.33, .155, 0x20211f), box(.08, .9, .08, 0, .45, -.1, 0x4a4d50)], 260],
+    bicycle_parking: [[-.8, 0, .8].map(x => mergeGeometries([cyl(.025, .8, x, .4, -.3, 0x8d9295), cyl(.025, .8, x, .4, .3, 0x8d9295), box(.05, .05, .65, x, .8, 0, 0x8d9295)])), 220].map((q, i) => q), street_cabinet: [[box(.9, 1.15, .35, 0, .58, 0, 0x8f9590), box(.96, .06, .4, 0, 1.17, 0, 0x6e736f)], 240],
+    flagpole: [[cyl(.05, 8, 0, 4, 0, 0xd4d7d8)], 500], planter: [[cyl(.45, .5, 0, .25, 0, 0x77736b, 10), cyl(.4, .5, 0, .7, 0, 0x2f4f24, 7)], 260]
+  };
+  for (const [k, [g, d]] of Object.entries(F)) { const l = D.furn[k] || []; if (!l.length) continue; G.add(tiled(l, mergeGeometries(g), vm, cells, d * far, (M, [x, y, dir]) => { const a = dir >= 0 ? Math.PI - dir * Math.PI / 180 : hd(x, y); M.makeRotationY(a).setPosition(x, zat(x, y) + .03, -y); }, k != 'waste_basket', 320)); }
+  return G;
+}
