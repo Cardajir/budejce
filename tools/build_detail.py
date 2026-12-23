@@ -139,9 +139,21 @@ def main():
             g = LineString([xy(p) for p in e['geometry']]).simplify(.15); ht = re.match(r'\d+(\.\d+)?', t.get('height', ''))
             lines.append([('fence', 'wall', 'hedge', 'retaining_wall').index(w), round(min(float(ht[0]), 3.5), 1) if ht else [1.5, 1.7, 1.3, .7][('fence', 'wall', 'hedge', 'retaining_wall').index(w)], np.round(np.array(g.coords), 1).ravel().tolist()])
     print({k: len(v) for k, v in f.items()}, 'plotů', len(lines))
-    out = b''; bins = {}
+    # přístřešky (nástupiště, čerpací stanice): střecha na sloupech místo plného domu
+    can = []
+    for i, t in enumerate(tag):
+        if t.get('building') not in ('roof', 'carport', 'canopy') or H[i] < 2.2 or area[i] < 12: continue
+        c = list(P[i].minimum_rotated_rectangle.exterior.coords); a, b_, d = c[0], c[1], c[3]
+        if math.dist(a, b_) < math.dist(a, d): b_, d = d, b_
+        L, W = math.dist(a, b_), math.dist(a, d); n = max(2, round(L / 8)); q = []
+        for u in range(n):
+            for v in ([.5] if W < 7 else [.12, .88]):
+                s = (u + .5) / n; x, y = a[0] + (b_[0] - a[0]) * s + (d[0] - a[0]) * v, a[1] + (b_[1] - a[1]) * s + (d[1] - a[1]) * v
+                if P[i].contains(Point(x, y)): q += [round(float(x), 1), round(float(y), 1)]
+        can.append([i, q])
+    print('přístřešků', len(can)); out = b''; bins = {}
     for k, a in dict(fc=fc.astype('<u4'), st=(st | (b['st'] & 240)).astype('u1'), lv=lv.astype('u1'), we=E).items():
         bins[k] = [len(out), {'<u4': 'u4', '|u1': 'u1'}[a.dtype.str], len(a)]; out += a.tobytes()
-    open(D + 'detail.bin', 'wb').write(out); json.dump(dict(bins=bins, names=list(names), shops=shops, furn=f, barriers=lines), open(D + 'detail.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    open(D + 'detail.bin', 'wb').write(out); json.dump(dict(bins=bins, names=list(names), shops=shops, furn=f, barriers=lines, canopies=can), open(D + 'detail.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 
 if __name__ == '__main__': main()

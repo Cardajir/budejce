@@ -1,6 +1,7 @@
 // Domy: hmota podle ČÚZK, styl a počet podlaží podle OSM/RÚIAN, průčelí kreslí shader (okna mají skutečnou hloubku),
 // v blízkosti kamery se přidají římsy, okapy, svody, balkony, markýzy a vývěsní štíty skutečných obchodů.
 import * as T from 'three';
+import {tiled} from './street.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
 
 export const S = {HOUSE: 0, OLD: 1, PANEL: 2, HALL: 3, SHED: 4, MODERN: 5, CHURCH: 6, TOWER: 7, TENEMENT: 8, BRICKS: 9, RETAIL: 10, GLASS: 11};
@@ -18,8 +19,8 @@ const ground = (st, fl, H) => (st == 1 || st == 8) && fl > 1 ? Math.min(4.3, H /
 const SP = [3.1, 2.5, 3, 6, 3.1, 2.6, 5.5, 3.1, 2.7, 3, 5, 1.6];
 
 export class Buildings {
-  constructor({B, D, C, bounds, zat, patch, std, tiles, world, U, arcade}) {
-    Object.assign(this, {zat, patch, std, world, U}); const b = this.b = {...B}, N = this.N = b.st.length; b.we = D.we; b.st = D.st; b.fl = D.lv; b.fc = D.fc;
+  constructor({B, D, C, cells, bounds, zat, patch, std, tiles, world, U, arcade}) {
+    Object.assign(this, {zat, patch, std, world, U, cells}); const b = this.b = {...B}, N = this.N = b.st.length; b.we = D.we; b.st = D.st; b.fl = D.lv; b.fc = D.fc; this.canopy = new Map(C.canopies); for (const i of this.canopy.keys()) b.base[i] = b.eave[i] - 40;
     [this.X0, this.X1, this.Y0, this.Y1] = bounds; this.shops = new Map(); this.names = C.names; for (const s of C.shops) (this.shops.get(s[0]) || this.shops.set(s[0], []).get(s[0])).push(s);
     this.tiles = tiles; this.RP = new Uint32Array(N); this.RI = new Uint32Array(N); this.VI = new Uint32Array(N); this.FI = new Uint32Array(N); this.nW = new Uint32Array(N); this.near = new Map(); let ri = 0, rp = 0, vi = 0, fi = 0;
     for (let i = 0; i < N; i++) {
@@ -35,7 +36,7 @@ export class Buildings {
     for (let i = 0; i < N; i++) { const t = clamp((b.c[i * 2] / 100 - X0) / TW | 0, 0, 15) + W * clamp((b.c[i * 2 + 1] / 100 - Y0) / TH | 0, 0, 15); (grid.get(t) || grid.set(t, []).get(t)).push(i); }
     for (const t of this.tiles) t.mat = this.material(t.u);
     for (const [tk, ids] of grid) {
-      let nv = 0, ni = 0; for (const i of ids) { const r = (b.nf[i] + b.ng[i]) * 3; nv += this.nW[i] * 4 + r; ni += this.nW[i] * 6 + r; }
+      let nv = 0, ni = 0; for (const i of ids) { const r = (b.nf[i] + b.ng[i]) * 3; nv += this.nW[i] * 4 + r; ni += this.nW[i] * 6 + r; if (this.canopy.has(i)) { nv += r; ni += r; } }
       const P = new Float32Array(nv * 3), NR = new Int8Array(nv * 4), CL = new Uint8Array(nv * 4), UV = new Float32Array(nv * 4), A = new Uint8Array(nv * 4), IX = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
       const open = [], put = (x, y, z, nx, ny, nz, u, w, l, h, c, a, f) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; NR[v * 4] = nx * 127; NR[v * 4 + 1] = ny * 127; NR[v * 4 + 2] = nz * 127; CL.set(c, v * 4); UV[v * 4] = u; UV[v * 4 + 1] = w; UV[v * 4 + 2] = l; UV[v * 4 + 3] = h; A.set(a, v * 4); A[v * 4 + 3] = f; v++; };
       for (const i of ids) {
@@ -49,7 +50,7 @@ export class Buildings {
           for (let e = 0; e < n; e++) {
             const s = o + e, t = o + (e + 1) % n, ax = cx + b.rp[s * 2] / 100, ay = cy + b.rp[s * 2 + 1] / 100, bx = cx + b.rp[t * 2] / 100, by = cy + b.rp[t * 2 + 1] / 100, L = Math.hypot(bx - ax, by - ay), nx = (by - ay) / (L || 1), nz = (bx - ax) / (L || 1);
             const mx = (ax + bx) / 2 - 16, my = (ay + by) / 2 + 22, dd = Math.hypot(mx, my), we = b.we[s];
-            const f = st == 1 && dd < 98 && (mx * nx - my * nz) / dd < -.6 && H > 6 ? 2 : we & 1 ? 5 : sh && sh.some(q => q[1] == s - e0) ? 6 : we & 2 ? 3 : 0;
+            const f = st == 1 && dd < 98 && (mx * nx - my * nz) / dd < -.6 && H > 6 ? 2 : this.canopy.has(i) || we & 1 ? 5 : sh && sh.some(q => q[1] == s - e0) ? 6 : we & 2 ? 3 : 0;
             const s0 = v; if (f == 6) open.push([i, s - e0, v]); put(ax, base, -ay, nx, 0, nz, 0, 0, L, H, wc, a, f); put(bx, base, -by, nx, 0, nz, L, 0, L, H, wc, a, f); put(bx, top, -by, nx, 0, nz, L, H, L, H, wc, a, f); put(ax, top, -ay, nx, 0, nz, 0, H, L, H, wc, a, f); IX.set([s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3], q); q += 6;
           }
           o += n;
@@ -70,12 +71,14 @@ export class Buildings {
           const [p, r, s] = g, ux = r[0] - p[0], uy = r[1] - p[1], uz = r[2] - p[2], wx = s[0] - p[0], wy = s[1] - p[1], wz = s[2] - p[2]; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
           const roof = f < nf, h = Math.hypot(nx, nz); let tx = 1, tz = 0; if (h > .02) { tx = nz / h; tz = -nx / h; } const by = h, bx = -nx * ny / (h || 1), bz = -nz * ny / (h || 1);
           for (const w of g) { const u = w[0] * tx + w[2] * tz, vv = h > .02 ? (w[0] - cx) * bx + w[1] * by + (w[2] + cy) * bz : w[2]; if (roof) put(...w, nx, ny, nz, h > .02 ? u : w[0], vv, flat ? 1 : 0, w[1] - z, rcc, a, 1); else put(...w, nx, ny, nz, (w[0] - cx) * tx + (w[2] + cy) * tz, w[1] - top, 0, H, wc, a, 4); IX[q++] = v - 1; }
+          if (this.canopy.has(i)) for (const w of [g[0], g[2], g[1]]) { put(w[0], w[1] - .38, w[2], -nx, -ny, -nz, 0, 0, 0, H, wc, a, 5); IX[q++] = v - 1; }
         }
       }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(NR, 4, true)); g.setAttribute('color', new T.BufferAttribute(CL, 4, true)); g.setAttribute('buv', new T.BufferAttribute(UV, 4)); g.setAttribute('inf', new T.BufferAttribute(A, 4)); g.setIndex(new T.BufferAttribute(IX, 1));
       const m = new T.Mesh(g, this.tiles[tk].mat); m.castShadow = m.receiveShadow = true; this.world.add(m); for (const q of open) this.shopV.set(q[0] + '|' + q[1], [g.attributes.inf, q[2]]); if (++tn % 30 == 0) await progress(tn / grid.size);
     }
-    this.chimneys(); this.detailInit();
+    this.chimneys(); this.detailInit(); const po = []; for (const [i, q] of this.canopy) for (let k = 0; k < q.length; k += 2) po.push([q[k], q[k + 1], b.eave[i] / 100 - .2, b.z[i] / 100]);
+    this.world.add(tiled(po, new T.CylinderGeometry(.12, .12, 1, 8).translate(0, .5, 0), this.std({color: 0x6d7674, roughness: .6}), this.cells, 900, (m, [x, y, h, z]) => m.makeScale(1, h + .3, 1).setPosition(x, z - .3, -y)));
   }
   // výloha: 6 neznámá doba, 7 otevřeno, 8 zavřeno
   setShop(i, e, f) { const q = this.shopV.get(i + '|' + e); if (!q || q[0].array[q[1] * 4 + 3] == f) return; for (let k = 0; k < 4; k++) q[0].array[(q[1] + k) * 4 + 3] = f; q[0].needsUpdate = true; }
@@ -226,7 +229,7 @@ export class Buildings {
       const st = b.st[i] & 15, flat = b.st[i] & 16, sd = b.seed[i], s8 = sd & 255, cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, z = b.z[i] / 100, base = z + b.base[i] / 100, top = z + b.eave[i] / 100, H = top - base, fl = clamp(b.fl[i] || 1, 1, 60); if (H < 2 || b.base[i] > 100 && H < 3) continue;
       const wc = [...this.colW.subarray(i * 3, i * 3 + 3)].map(v => v / 255), rc = [...this.colR.subarray(i * 3, i * 3 + 3)].map(v => v / 255), orn = st == 1 || st == 8, trim = orn ? wc.map(v => Math.min(.92, v * .55 + .42)) : wc.map(v => v * .95), zinc = [.42, .44, .45], cop = [.33, .2, .13], gut = s8 % 3 ? zinc : cop, g0 = ground(st, fl, H), fh = fl > 1 ? (H - g0) / (fl - 1) : H;
       const n = b.rl[this.RI[i]], o = this.RP[i], pt = j => [cx + b.rp[(o + (j + n) % n) * 2] / 100, cy + b.rp[(o + (j + n) % n) * 2 + 1] / 100], sh = this.shops.get(i);
-      let area = 0; for (let e = 0; e < n; e++) { const p = pt(e), q = pt(e + 1); area += p[0] * q[1] - q[0] * p[1]; } if (Math.abs(area) < 50 && st == 4) continue;
+      let area = 0; for (let e = 0; e < n; e++) { const p = pt(e), q = pt(e + 1); area += p[0] * q[1] - q[0] * p[1]; } if (Math.abs(area) < 50 && st == 4 || this.canopy.has(i)) continue;
       for (let e = 0; e < n; e++) {
         const we = b.we[o + e], [ax, ay] = pt(e), [bx, by] = pt(e + 1), L = Math.hypot(bx - ax, by - ay); if (L < .4) continue; const ux = (bx - ax) / L, uy = (by - ay) / L, nx = uy, ny = -ux, nn = [nx, 0, -ny];
         // bod na stěně: u podél, d od stěny, h výška
