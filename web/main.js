@@ -278,7 +278,7 @@ let comp=null,bloom;
 function post(){if(MOBILE||Q.has('nopost'))return;const z=ren.getDrawingBufferSize(new T.Vector2()),rt=new T.WebGLRenderTarget(z.x,z.y,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(z.x,z.y,T.FloatType)});comp=new EffectComposer(ren,rt);comp.addPass(new RenderPass(scene,cam));bloom=new UnrealBloomPass(new T.Vector2(z.x/2,z.y/2),.3,.55,1);comp.addPass(bloom);comp.addPass(new OutputPass())}
 let frame=0,pt=0,fpsA=0,fpsN=0,dpr=Math.min(devicePixelRatio,MOBILE?1.6:2),keys={};
 function resize(){ren.setPixelRatio(dpr);ren.setSize(innerWidth,innerHeight,false);if(comp){comp.setPixelRatio(dpr);comp.setSize(innerWidth,innerHeight)}cam.aspect=innerWidth/innerHeight;cam.fov=walk?.on?(cam.aspect<.8?74:62):cam.aspect<.8?58:46;cam.updateProjectionMatrix();lampPts.material.uniforms.px.value=innerHeight*dpr/(2*Math.tan(cam.fov*Math.PI/360))}
-let lightT=-1e9;
+let lightT=-1e9,reach=MOBILE?.75:1;   // dohled drobných předmětů, na pomalém zařízení se zkrátí
 function tick(now,force){const dt=Math.min(.1,(now-pt)/1000||.016);pt=now;frame++;const w=Date.now();if(!force)simT+=(w-last)*speed;last=w;U.time.value+=dt;const p=prague(simT);
  if(force||now-lightT>(speed>1?60:1000)){lightT=now;light(simT,p);$('clock').textContent=hm(p.s/60|0);if(document.activeElement!=$('time'))$('time').value=p.s/60|0;$('sub').textContent=new Date(Date.UTC(p.y,p.m-1,p.d)).toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})+(sim?`, simulace: ${SIM[sim][0]}`:WX.temp!=null?`, ${Math.round(WX.temp)} °C`:'');$('now').classList.toggle('on',speed==1&&Math.abs(simT-w)<5000);upd()}
  {const m=p.d*1440+(p.s/60|0);if(places&&m!=shopT){shopT=m;setShops(p)}}if(frame%15==4&&snd.on)hear(p);
@@ -290,9 +290,9 @@ function tick(now,force){const dt=Math.min(.1,(now-pt)/1000||.016);pt=now;frame+
  ctl.target.x=clamp(ctl.target.x,X0,X1);ctl.target.z=clamp(ctl.target.z,-Y1,-Y0);const g=zat(ctl.target.x,-ctl.target.z);if(!fly&&ctl.target.y<g+1)ctl.target.y=g+1;ctl.update()}const cg=zat(cam.position.x,-cam.position.z)+1.7;if(cam.position.y<cg)cam.position.y=cg;
  if(hiM){const t=(now-hiM.userData.t)/9000;if(t>1){scene.remove(hiM);hiM.geometry.dispose();hiM=null}else hiM.material.opacity=.5*(1-t*t)}
  skyMesh.position.copy(cam.position);rainP.material.uniforms.cp.value.copy(cam.position);
- for(const c of cells){const n=Math.hypot(c.x-cam.position.x,cam.position.y*.8,c.z-cam.position.z)<c.d;c.hi.visible=n;if(c.lo)c.lo.visible=!n}
+ for(const c of cells){const n=Math.hypot(c.x-cam.position.x,cam.position.y*.8,c.z-cam.position.z)<c.d*reach;c.hi.visible=n;if(c.lo)c.lo.visible=!n}
  if(frame%20==1)stream();if(frame%6==2||force){const h=cam.position.y-zat(cam.position.x,-cam.position.z),r=h>330?0:MOBILE?150:260,dx=ctl.target.x-cam.position.x,dz=ctl.target.z-cam.position.z,l=Math.hypot(dx,dz)||1,m=Math.min(l,r*.6);if(bld.update(cam.position.x+dx/l*m,-(cam.position.z+dz/l*m),r,force))dirtyS=true;gs.update(cam.position.x+dx/l*m,-(cam.position.z+dz/l*m),h>300?0:MOBILE?180:300,force)}cam.updateMatrixWorld();shadow();if(comp){bloom.strength=lerp(.06,.34,U.night.value);comp.render()}else ren.render(scene,cam);if(frame%2||force)drawLabels();
- if(!TEST){fpsA+=dt;if(++fpsN==50){const a=fpsA/50;if(a>.034&&dpr>.8){dpr=Math.max(.8,dpr*.85);resize()}fpsA=fpsN=0}}}
+ if(!TEST){fpsA+=dt;if(++fpsN==50){const a=fpsA/50;if(a>.034){if(reach>.55)reach=Math.max(.55,reach-.1);else if(dpr>.8){dpr=Math.max(.8,dpr*.85);resize()}}fpsA=fpsN=0}}}
 async function main(){
  C=JSON.parse(new TextDecoder().decode(await get('data/city.json')));[X0,X1,Y0,Y1]=C.bounds;CELL=C.cell;NX=C.nx;NY=C.ny;U.bnd.value.set(X0,X1,Y0,Y1);
  const names=['buildings','water','roads','trees','lamps'],J=u=>get(u).then(b=>JSON.parse(new TextDecoder().decode(b))),detP=J('data/detail.json'),detB=get('data/detail.bin'),netP=Promise.all([J('data/mhd.json'),J('data/net.json')]),trP=J('data/trains.json'),R=await Promise.all([...names.map(n=>get(`data/${n}.bin`)),get('data/terrain.bin'),...['orto/all.webp','data/water.png','tex/roof.webp','tex/asphalt.webp','tex/cobble.webp','tex/grass.webp','tex/plaster.webp'].map(img)]);
