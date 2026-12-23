@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8">
+<title>České Budějovice ve 3D</title>
+<meta name="claude:search" content="Interaktivní 3D model Českých Budějovic v prohlížeči. Město jde procházet, měnit denní dobu, sledovat trolejbusy a autobusy podle jízdního řádu a zobrazit odjezdy ze zastávek. Digitální dvojče města, 3D mapa, simulace MHD.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--glass:rgba(27,20,19,.78);--ink:#fff8f1;--mut:#d3c5bb;--red:#e23a2e;--line:rgba(255,248,241,.16);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1413;color:var(--ink);font:16px/1.4 Overpass,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0 14px;border-radius:10px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+.g{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:14px}
+#head{position:fixed;left:16px;top:calc(14px + var(--t));text-shadow:0 1px 12px rgba(0,0,0,.65);pointer-events:none}
+#head h1{margin:0;font-size:clamp(21px,3.4vw,32px);font-weight:800;line-height:1.05}
+#clock{font-size:clamp(38px,7vw,66px);font-weight:800;line-height:1.02;font-variant-numeric:tabular-nums}
+#sub{font-size:15px}
+#tools{position:fixed;right:12px;top:calc(12px + var(--t));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#places,#info{padding:6px;display:grid;width:min(250px,64vw)}
+#places button{text-align:left}#places button:hover{background:var(--line)}
+#bar{position:fixed;left:50%;bottom:calc(12px + var(--b));transform:translateX(-50%);width:min(780px,calc(100vw - 20px));padding:6px 8px;display:flex;align-items:center;gap:6px}
+#bar input{flex:1;accent-color:var(--red);height:44px;margin:0}
+#now.on{background:var(--red);font-weight:600}
+#card{position:fixed;left:12px;bottom:calc(84px + var(--b));width:min(340px,calc(100vw - 24px));padding:14px 16px;max-height:46vh;overflow:auto}
+#card h2{margin:0 40px 2px 0;font-size:20px;line-height:1.15}#card p{margin:4px 0;color:var(--mut);font-size:15px}
+#card ul{list-style:none;margin:8px 0 0;padding:0}#card li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+#card li span:nth-child(2){flex:1}#card li b:last-child{font-variant-numeric:tabular-nums}
+#x{position:absolute;right:6px;top:6px}
+.n{display:inline-block;background:var(--red);font-weight:800;min-width:28px;text-align:center;border-radius:6px;padding:2px 6px}
+#lab{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#lab>*{position:absolute;left:0;top:0;will-change:transform;white-space:nowrap}
+.bus{pointer-events:auto;min-height:0;min-width:0;padding:7px;border-radius:9px}.bus i{display:block;font-style:normal;background:var(--red);font-weight:800;font-size:15px;line-height:1;padding:6px 8px 4px;border-radius:7px;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.stop{pointer-events:auto;min-height:0;padding:8px;font-size:13px}.stop i{display:block;font-style:normal;background:#fff8f1;color:#241a18;font-weight:600;padding:3px 7px 1px;border-radius:5px}
+.place{font-weight:800;font-size:15px;text-shadow:0 0 6px #000,0 1px 3px #000}
+#load{position:fixed;inset:0;background:#8f2a20;display:grid;place-content:center;padding:28px;transition:opacity .7s;z-index:9}
+#load h1{font-size:clamp(36px,9vw,76px);line-height:1;margin:0 0 14px;font-weight:800}#load p{margin:0 0 18px}
+#load div{height:8px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}#load i{display:block;height:100%;width:0;background:#fff8f1}
+#info{padding:14px 16px;width:min(330px,82vw);font-size:14px;max-height:60vh;overflow:auto}#info p{margin:0 0 9px}#info a{color:inherit}
+@media(max-width:600px){#speed{padding:0 8px}#bar button{padding:0 10px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"}}</script>
+</head><body>
+<div id="load"><h1>České Budějovice</h1><p id="lt">Stahuju město…</p><div><i id="lp"></i></div></div>
+<div id="lab"></div>
+<div id="head"><h1>České Budějovice</h1><div id="clock">--:--</div><div id="sub"></div></div>
+<div id="tools"><button class="g" id="bp" aria-expanded="false">Místa</button><div class="g" id="places" hidden></div><button class="g" id="bi" aria-expanded="false">O modelu</button>
+<div class="g" id="info" hidden>
+<p><b>MHD jede podle jízdního řádu</b> DPMČB (linky 3, 5 a 9, platnost do 31. 12. 2026). Nejsou to živé polohy vozidel ani zpoždění.</p>
+<p>Auta na ulicích jsou ilustrační. Slunce a denní doba odpovídají skutečnému času.</p>
+<p id="wx"></p>
+<p>Půdorysy, ulice, stromy a zastávky jsou skutečné. U většiny domů je výška a tvar střechy odhad podle typu a počtu pater, barvy fasád a okna jsou generované.</p>
+<p>Data: © přispěvatelé <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://overturemaps.org">Overture Maps</a>, Microsoft ML Buildings, výškopis SRTM. Textury: <a href="https://polyhaven.com">Poly Haven</a>. Počasí: <a href="https://open-meteo.com">Open-Meteo</a>.</p></div></div>
+<div class="g" id="card" hidden></div>
+<div class="g" id="bar"><button id="now" class="on">Teď</button><input id="time" type="range" min="0" max="1439" aria-label="Denní doba"><button id="speed" aria-label="Rychlost času">1×</button></div>
+<script type="module" src="main.js"></script>
+</body></html>
