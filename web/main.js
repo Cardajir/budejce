@@ -6,11 +6,15 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import{treeGeometries,treeMaterials}from'./trees.js';
+import{BUS,CARS,BusFleet,CarFleet,carModel,carPaint}from'./vehicles.js';
+import{Traffic}from'./traffic.js';
+import{Mhd}from'./mhd.js';
+import{streetNames,wires,crossings,Lights,platforms}from'./street.js';
 const $=i=>document.getElementById(i), clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t, sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const Q=new URLSearchParams(location.search), TEST=Q.has('test'), MOBILE=matchMedia('(pointer:coarse)').matches;
 const step=()=>new Promise(r=>setTimeout(r,0));
 // ---------- načtení
-let done=0;const TOTAL=16e6;
+let done=0;const TOTAL=18.5e6;
 async function get(u){const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);const rd=r.body.getReader(),c=[];let n=0;for(;;){const{done:d,value:v}=await rd.read();if(d)break;c.push(v);n+=v.length;done+=v.length;$('lp').style.width=clamp(done/TOTAL*80,0,80)+'%'}const b=new Uint8Array(n);let o=0;for(const x of c){b.set(x,o);o+=x.length}return b.buffer}
 const img=async u=>createImageBitmap(new Blob([await get(u)]),{imageOrientation:'flipY'});
 const TY={u1:Uint8Array,u2:Uint16Array,u4:Uint32Array,i2:Int16Array,i4:Int32Array};
@@ -32,7 +36,7 @@ const HASH=`float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);re
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}`;
 const ORTO=`uniform sampler2D oMap;uniform vec4 oUV;
 vec3 orto(vec3 w){vec2 q=(vec2(w.x,-w.z)-bnd.xz)/(bnd.yw-bnd.xz);vec3 c=texture2D(oMap,q*oUV.xy+oUV.zw).rgb;c=pow(c,vec3(1.12))*1.42;float l=dot(c,vec3(.3,.55,.15));float g=smoothstep(.0,.035,c.g-max(c.r*1.02,c.b*1.05));return mix(c,mix(vec3(l)*vec3(1.32,1.1,.74),c,.3),g*(1.-leaf)*.8);}`;
-function patch(m,o){m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,o.u||{});
+function patch(m,o){m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,o.u||{},o.u2||{});
  s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nvarying vec3 vW;${o.vd||''}`).replace('#include <begin_vertex>',`#include <begin_vertex>\n${o.v||''}`).replace('#include <project_vertex>',`#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvW=(modelMatrix*q).xyz;}`);
  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 vW;uniform float time,night,snow,wet,hour,leaf;uniform vec3 leafCol;uniform vec4 bnd;uniform sampler2D lampMap,tRoof,tAsph,tCob,tGrass,tPla,waterMap;vec3 xE;float xR;${HASH}${o.u?ORTO:''}${o.fd||''}\nvec3 lampL(float h){vec2 q=(vec2(vW.x,-vW.z)-bnd.xz)/(bnd.yw-bnd.xz);return vec3(1.,.66,.34)*texture2D(lampMap,q).r*night*exp(-max(h,0.)/7.);}`)
  .replace('#include <color_fragment>',`#include <color_fragment>\nxE=vec3(0.);xR=.9;{${o.c||''}}`)
@@ -205,60 +209,34 @@ function landmarks(){const fx=16,fy=-22,y=zat(fx,fy)+.1,st=patch(std({color:0xcf
  for(let i=0;i<4;i++){const a=ang+i*Math.PI/2,q=new T.Mesh(new T.CircleGeometry(1.9,32),mt),r=6.35;q.position.set(tx+Math.cos(a)*r,zat(tx,ty)+41,-(ty+Math.sin(a)*r));q.rotation.y=Math.PI/2+a;world.add(q)}}
 let clockTex,clockC,clockM,clockMin=-1;
 function drawClock(s){const m=s/60|0;if(m==clockMin)return;clockMin=m;const c=clockC;c.clearRect(0,0,256,256);c.save();c.translate(128,128);c.fillStyle='#e9e2cf';c.beginPath();c.arc(0,0,124,0,7);c.fill();c.strokeStyle='#8a6a2c';c.lineWidth=9;c.stroke();c.strokeStyle='#1c1712';for(let i=0;i<12;i++){c.rotate(Math.PI/6);c.lineWidth=9;c.beginPath();c.moveTo(0,-108);c.lineTo(0,-86);c.stroke()}for(const[a,l,w]of[[m/720,62,13],[m/60,94,8]]){c.save();c.rotate(a*Math.PI*2);c.lineWidth=w;c.beginPath();c.moveTo(0,12);c.lineTo(0,-l);c.stroke();c.restore()}c.restore();clockTex.needsUpdate=true}
-// ---------- vozidla
-// em: 1 sklo, 2 světlo, 3 karoserie autobusu, 4 karoserie auta (okna a dveře kreslí shader podle polohy na voze)
-const vmat=()=>patch(std({vertexColors:true}),{k:'vh',vd:'attribute float em;varying float vE;varying vec3 vP;varying vec3 vN;',v:'vE=em;vP=position;vN=normal;',fd:'varying float vE;varying vec3 vP;varying vec3 vN;',c:`
- vec3 c=diffuseColor.rgb;xR=.32;float gl=vE>.5&&vE<1.5?1.:0.,y=vP.y;float w=fwidth(y)+.012,wz=fwidth(vP.z)+.012;
- if(vE>2.5&&vE<3.5){c=mix(vec3(.55,.035,.02),vec3(.82,.8,.76),smoothstep(2.5-w,2.5+w,y));c=mix(c,vec3(.82,.8,.76),smoothstep(w,0.,abs(y-1.17)-.05));c=mix(vec3(.03),c,smoothstep(.42-w,.42+w,y));
-  if(abs(vN.x)>.6){float q=abs(fract(vP.z/1.45)-.5)*1.45;gl=smoothstep(1.28-w,1.28+w,y)*smoothstep(2.46+w,2.46-w,y)*mix(1.,smoothstep(.035,.035+wz,.725-q),.85);
-   if(vP.x<0.){float d=abs(mod(vP.z+1.6,3.9)-1.95);float in_=smoothstep(.62+wz,.62,d)*smoothstep(.5-w,.5+w,y)*smoothstep(2.5+w,2.5-w,y);gl=mix(gl,smoothstep(.03,.03+wz,d)*smoothstep(.58+wz,.58-wz,d),in_);c=mix(c,vec3(.05),in_);}}
-  else if(abs(vN.y)<.6)gl=smoothstep(1.15-w,1.15+w,y)*smoothstep(2.62+w,2.62-w,y)*smoothstep(1.18,1.1,abs(vP.x));}
- if(vE>3.5){float sd=abs(vN.x);float top=smoothstep(.93-w,.93+w,y)*smoothstep(1.4+w,1.4-w,y);gl=sd>.6?top*smoothstep(.03,.03+wz,abs(vP.z+.1))*smoothstep(1.62,1.5,abs(vP.z+.35)+(y-.93)*1.05):top*smoothstep(.95,.7,abs(vN.y)*.9);c=mix(vec3(.025),c,smoothstep(.3,.36,y));
-  if(sd>.6)c*=1.-.45*smoothstep(wz,0.,min(abs(vP.z+.1),abs(abs(vP.z+.1)-1.)))*step(.35,y);c*=.96;}
- c=mix(c,vec3(.022,.028,.034),gl);xR=mix(xR,.07,gl);
- xE=c*lampL(1.)*1.2;if(vE>.5&&vE<3.5)xE+=gl*vec3(1.,.9,.7)*night*.38;
- if(vE>1.5&&vE<2.5){c=diffuseColor.rgb;xE+=c*(night*2.2+.12);}
- diffuseColor.rgb=c;`});
-function box(w,h,d,x,y,z,c,e=0){const g=new T.BoxGeometry(w,h,d).translate(x,y,z).toNonIndexed(),n=g.attributes.position.count,k=new T.Color(c),a=new Float32Array(n*3);for(let i=0;i<n;i++)k.toArray(a,i*3);g.setAttribute('color',new T.BufferAttribute(a,3));g.setAttribute('em',new T.BufferAttribute(new Float32Array(n).fill(e),1));g.deleteAttribute('uv');return g}
-function paintV(g,e){g=g.index?g.toNonIndexed():g;const n=g.attributes.position.count;g.deleteAttribute('uv');g.setAttribute('color',new T.BufferAttribute(new Float32Array(n*3).fill(1),3));g.setAttribute('em',new T.BufferAttribute(new Float32Array(n).fill(e),1));return g}
-function wheels(zs,r,w){return zs.flatMap(z=>[-1,1].map(s=>{const g=new T.CylinderGeometry(r,r,.28,12).rotateZ(Math.PI/2).translate(s*w,r,z).toNonIndexed(),n=g.attributes.position.count;g.setAttribute('color',new T.BufferAttribute(new Float32Array(n*3).fill(.03),3));g.setAttribute('em',new T.BufferAttribute(new Float32Array(n),1));g.deleteAttribute('uv');return g}))}
-// osa z = směr jízdy
-function busGeo(L,front){const h=L/2,sh=new T.Shape(),r=.3,W=1.17,b0=.38,t0=2.92;sh.moveTo(-W,b0);sh.lineTo(W,b0);sh.lineTo(W,t0-r);sh.quadraticCurveTo(W,t0,W-r*1.3,t0);sh.lineTo(-W+r*1.3,t0);sh.quadraticCurveTo(-W,t0,-W,t0-r);
- const G=[paintV(new T.ExtrudeGeometry(sh,{depth:L-.2,bevelSize:.08,bevelThickness:.1,bevelSegments:2,curveSegments:4}).translate(0,0,-h+.1),3),box(1.7,.26,L*.34,0,3.1,L*.12,0xd8d4cc),box(1.5,.2,L*.16,0,3.06,-L*.28,0xc9c5bd)];
- G.push(...wheels(front?[h-2.4,-h+2]:[-h+2.2],.48,1.13));if(front)G.push(box(1.5,.24,.05,0,2.78,h+.03,0xffa43a,2),box(.35,.2,.06,-.9,.8,h+.03,0xfff1d0,2),box(.35,.2,.06,.9,.8,h+.03,0xfff1d0,2));
- else{G.push(box(.22,.4,.06,-1.05,1.1,-h-.03,0xff1a10,2),box(.22,.4,.06,1.05,1.1,-h-.03,0xff1a10,2),box(2.2,2.3,.9,0,1.75,h+.35,0x26282a));for(const s of[-.32,.32]){const p=box(.05,.05,5.6,s,0,-2.8,0x222222).rotateX(.36).translate(0,3.15,h*.5);G.push(p)}}return mergeGeometries(G)}
-const carGeo=(()=>{const sh=new T.Shape([[-2.1,.36],[2.05,.34],[2.12,.62],[1.95,.8],[.95,.95],[.3,1.4],[-.95,1.43],[-1.75,1.02],[-2.12,.96],[-2.16,.6]].map(p=>new T.Vector2(...p)));
- const g=new T.ExtrudeGeometry(sh,{depth:1.6,bevelSize:.05,bevelThickness:.08,bevelSegments:2}).translate(0,0,-.8).rotateY(-Math.PI/2),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)*(1-Math.max(0,p.getY(i)-.9)*.36));g.computeVertexNormals();
- return mergeGeometries([paintV(g,4),...wheels([1.32,-1.3],.32,.79),box(.4,.13,.06,-.6,.72,2.12,0xfff1d6,2),box(.4,.13,.06,.6,.72,2.12,0xfff1d6,2),box(.3,.16,.06,-.66,.84,-2.18,0xff140c,2),box(.3,.16,.06,.66,.84,-2.18,0xff140c,2)])})();
-let busF,busR,busS,cars,beams;const MAXB=150,NC=MOBILE?500:900;
-function vehicles(){const m=vmat();busF=new T.InstancedMesh(busGeo(9.6,true),m,MAXB);busR=new T.InstancedMesh(busGeo(7.4,false),m,MAXB);busS=new T.InstancedMesh(mergeGeometries([busGeo(11.6,true),box(.22,.4,.06,-1.05,1.1,-5.83,0xff1a10,2),box(.22,.4,.06,1.05,1.1,-5.83,0xff1a10,2)]),m,MAXB);cars=new T.InstancedMesh(carGeo,m,NC);
- const bg=new T.PlaneGeometry(4.6,13).rotateX(-Math.PI/2).translate(0,.45,9),bm=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{night:U.night},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',fragmentShader:'uniform float night;varying vec2 u;void main(){float a=smoothstep(.5,.05,abs(u.x-.5))*smoothstep(1.,.6,u.y)*u.y*u.y;gl_FragColor=vec4(vec3(1.,.9,.7)*a*night*.42,1.);}'});
- beams=new T.InstancedMesh(bg,bm,NC+MAXB);for(const v of[busF,busR,busS,cars,beams]){v.frustumCulled=false;v.castShadow=v!=beams;world.add(v)}
- const cl=[0xe8e8e6,0x24272b,0x8c9196,0x9c1f1a,0x27405f,0xc9ccd0,0x4a4e52,0x3d5a46],c=new T.Color();for(let i=0;i<NC;i++)cars.setColorAt(i,c.setHex(cl[i*7%8]));graph();for(let i=0;i<NC;i++)CR.push(spawn())}
-const CR=[],node=new Map();let pick=[];
-const key=p=>Math.round(p[0]*10)+','+Math.round(p[1]*10);
-function graph(){roads.forEach((r,i)=>{let l=0;r.p.forEach((p,k)=>{if(k)l+=Math.hypot(p[0]-r.p[k-1][0],p[1]-r.p[k-1][1]);const q=key(p);(node.get(q)||node.set(q,[]).get(q)).push([i,k])});const w=[3,4,6,5,4,1.1,1,.4,.15][r.c];for(let z=0;z<l*w/90;z++)pick.push(i)})}
-const spawn=()=>{const i=pick[Math.random()*pick.length|0],r=roads[i],n=r.p.length,d=r.o||Math.random()<.5?1:-1,k=d>0?Math.random()*(n-1)|0:1+Math.random()*(n-1)|0;return{r:i,k,d,s:0,v:0,h:null}};
-const VK=[27,22,15,14,13,9.5,10,5,4];
-function drive(c,dt){let g=9;for(;g--;){const r=roads[c.r],a=r.p[c.k],b=r.p[c.k+c.d];if(!b){Object.assign(c,spawn());continue}const L=Math.hypot(b[0]-a[0],b[1]-a[1])||.01,w=VK[r.c]*(.85+(c.j??=Math.random()*.25));c.v+=clamp(w-c.v,-4*dt,2*dt);if(g==8)c.s+=c.v*dt;
-  if(c.s<L){const t=c.s/L;c.x=lerp(a[0],b[0],t);c.y=lerp(a[1],b[1],t);const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);if(c.h===null)c.h=ang;let e=ang-c.h;e-=Math.round(e/6.2832)*6.2832;c.h+=e*Math.min(1,dt*5);c.w=r.o?0:RW[r.c]*.25;return}
-  c.s-=L;c.k+=c.d;const op=node.get(key(b))||[],end=!r.p[c.k+c.d];if(op.length>1&&(end||Math.random()<.35)){const o=op.filter(([i])=>i!=c.r&&(roads[i].c<8||Math.random()<.1)).flatMap(([i,k])=>[[i,k,1],[i,k,-1]].filter(([i,k,d])=>roads[i].p[k+d]&&!(roads[i].o&&d<0)));if(o.length){[c.r,c.k,c.d]=o[Math.random()*o.length|0];c.v*=.6}else if(end)Object.assign(c,spawn())}else if(end)Object.assign(c,spawn())}}
-// ---------- MHD podle jízdního řádu
-let LN,T0;const stops=new Map(),DAY=new Map();
-function prepMHD(){const M=C.mhd;T0=Date.parse(M.start);LN=M.lines.map(l=>{const p=[];for(let i=0;i<l.path.length;i+=2)p.push([l.path[i],l.path[i+1]]);const s=[0];for(let i=1;i<p.length;i++)s.push(s[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return{...l,p,s}});
- for(const l of LN)for(const s of l.stops){const e=stops.get(s[0])||stops.set(s[0],{n:s[0],x:0,y:0,k:0}).get(s[0]),q=at(l,s[1]);e.x+=q[0];e.y+=q[1];e.k++}for(const s of stops.values()){s.x/=s.k;s.y/=s.k}}
-const NDAYS=()=>C.mhd.services[0].length*4,runsOn=(s,i)=>parseInt(C.mhd.services[s][i>>2],16)>>(i&3)&1;
-// jízdní řád sahá do konce roku 2027, mimo něj se použije stejný den v týdnu
-function dayIdx(p,add=0){let i=Math.round((Date.UTC(p.y,p.m-1,p.d)-T0)/864e5)+add;const n=NDAYS()-3;while(i<0)i+=7;while(i>n)i-=7;return i}
-function dayTrips(i){if(!DAY.has(i)){if(DAY.size>6)DAY.clear();const o=[];LN.forEach((l,li)=>{for(const[m,f,s]of l.trips)if(runsOn(s,i))o.push({l,li,m,tm:l.off[f]})});DAY.set(i,o)}return DAY.get(i)}
-function at(l,d){const s=l.s;d=clamp(d,0,s[s.length-1]);let a=0,b=s.length-1;while(b-a>1){const m=a+b>>1;s[m]<=d?a=m:b=m}const t=(d-s[a])/((s[b]-s[a])||1),p=l.p[a],q=l.p[b]||p;return[lerp(p[0],q[0],t),lerp(p[1],q[1],t)]}
-function trips(p){const o=[];for(const[add,ds]of[[0,0],[-1,86400]])for(const t of dayTrips(dayIdx(p,add))){const e=p.s+ds-t.m*60,tm=t.tm,z=tm.length-1;if(e<tm[0]*60-20||e>tm[z]*60+25)continue;const S=t.l.stops;let k=0;while(k<z-1&&e>=tm[k+1]*60)k++;const A=S[k],Z=S[k+1],span=Math.max(20,(tm[k+1]-tm[k])*60),t0=tm[k]*60+(k?Math.min(18,span*.25):0),x=clamp((e-t0)/(tm[k]*60+span-t0),0,1);const g=clamp(x<.12?x*x/.24/.88:x>.88?1-(1-x)**2/.24/.88:(x-.06)/.88,0,1);
-  o.push({id:t.li+'-'+t.m+'-'+add,l:t.l,tm,m:t.m,d:lerp(A[1],Z[1],g),next:x<=0?k:k+1,stand:x<=0||x>=1})}return o}
-const Mx=new T.Matrix4(),Eq=new T.Quaternion(),Up=new T.Vector3(0,1,0),V1=new T.Vector3(1,1,1),VP=new T.Vector3();
-function place(mesh,i,x,y,h,off){x+=Math.sin(h)*off;y-=Math.cos(h)*off;Eq.setFromAxisAngle(Up,h+Math.PI/2);Mx.compose(VP.set(x,zat(x,y)+.24,-y),Eq,V1);mesh.setMatrixAt(i,Mx);return[x,y]}
-const zero=new T.Matrix4().makeScale(0,0,0);let live=[],sel=null,follow=false;
-function moveBuses(p){live=trips(p).slice(0,MAXB);live.forEach((b,i)=>{const seg=(c,L)=>{const a=at(b.l,c+L/2),z=at(b.l,c-L/2);let h=Math.atan2(a[1]-z[1],a[0]-z[0]);if(a[0]==z[0]&&a[1]==z[1]){const q=at(b.l,c+3),w=at(b.l,c-3);h=Math.atan2(q[1]-w[1],q[0]-w[0])}return[(a[0]+z[0])/2,(a[1]+z[1])/2,h]};const E=b.l.s[b.l.s.length-1],D=clamp(b.d,Math.min(14,E/2),Math.max(E-6,E/2)),f=seg(D,7);[b.x,b.y]=place(b.l.kind=='T'?busF:busS,i,...f,1.75);if(b.l.kind=='T'){place(busR,i,...seg(D-9.2,6),1.75);busS.setMatrixAt(i,zero)}else{busF.setMatrixAt(i,zero);busR.setMatrixAt(i,zero)}place(beams,i,...f,1.75);b.h=f[2]});for(let i=live.length;i<MAXB;i++){busF.setMatrixAt(i,zero);busR.setMatrixAt(i,zero);busS.setMatrixAt(i,zero);beams.setMatrixAt(i,zero)}busS.instanceMatrix.needsUpdate=busF.instanceMatrix.needsUpdate=busR.instanceMatrix.needsUpdate=true}
-function moveCars(dt,hr){const den=hr<5?.07:hr<6?.25:hr<9?1:hr<14?.7:hr<18?1:hr<20?.6:hr<22?.35:.18,n=NC*den|0;for(let i=0;i<NC;i++){if(i<n){const c=CR[i];drive(c,dt);if(c.x===undefined){cars.setMatrixAt(i,zero);beams.setMatrixAt(MAXB+i,zero);continue}place(cars,i,c.x,c.y,c.h,c.w);place(beams,MAXB+i,c.x,c.y,c.h,c.w)}else{cars.setMatrixAt(i,zero);beams.setMatrixAt(MAXB+i,zero)}}cars.instanceMatrix.needsUpdate=beams.instanceMatrix.needsUpdate=true}
+// ---------- vozidla a ulice: MHD podle řádu, auta podle sčítání dopravy
+let mhd,NET,tr,buses,cars,beams,lights,names,wired;const MAXB=150,NC=MOBILE?420:1100;
+const Mx=new T.Matrix4(),Eq=new T.Quaternion(),Up=new T.Vector3(0,1,0),V1=new T.Vector3(1,1,1),VP=new T.Vector3();let live=[],follow=false;
+const pose=(x,y,h,p=0)=>{Eq.setFromEuler(EU.set(-p,h+Math.PI/2,0,'YXZ'));return Mx.compose(VP.set(x,zat(x,y)+.24,-y),Eq,V1)},EU=new T.Euler();
+function vehicles(M,N){NET=N;mhd=new Mhd(M);tr=new Traffic(N,NC);
+ buses=new BusFleet(patch,std,U,[...new Set(mhd.lines.map(l=>l.line))],MOBILE);cars=MOBILE?new CarFleet(patch,std,30,300,80):new CarFleet(patch,std);world.add(buses.group,cars.group);
+ const bg=new T.PlaneGeometry(4.6,15).rotateX(-Math.PI/2).translate(0,.12,8.6),bm=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{night:U.night},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',fragmentShader:'uniform float night;varying vec2 u;void main(){float a=smoothstep(.5,.05,abs(u.x-.5))*smoothstep(1.,.6,u.y)*u.y*u.y;gl_FragColor=vec4(vec3(1.,.95,.84)*a*night*.42,1.);}'});
+ beams=new T.InstancedMesh(bg,bm,NC+MAXB);beams.frustumCulled=false;world.add(beams);
+ wired=new Set;for(const r of N.roads)if(r[6]){const p=r[0];for(let i=2;i<p.length;i+=2){const n=Math.ceil(Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1])/8);for(let k=0;k<=n;k++)wired.add(((p[i-2]+(p[i]-p[i-2])*k/n)/16|0)*4096+((p[i-1]+(p[i+1]-p[i-1])*k/n)/16|0))}}
+ world.add(wires(N,zat,std,cells),crossings(N,zat,patch,std,cells,tr),platforms(M.platforms,zat,patch,std,cells));lights=new Lights(tr,zat,std,cells);world.add(lights.group);names=streetNames(N,zat,U);scene.add(names)}
+// pod trolejí jede trolejbus se zvednutými sběrači, jinde na baterii
+const under=(x,y)=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)if(wired.has(((x/16|0)+i)*4096+(y/16|0)+j))return true;return false};
+function moveBuses(p,dt=0){live=mhd.live(p,dt).slice(0,MAXB);buses.begin();let nb=0;for(const b of live){const t=BUS[b.ty],F=Math.min(b.l.len,Math.max(b.d+1.2,Math.min(t.L,b.l.len))),a=x=>mhd.at(b.l,F-x),dir=(q,w)=>Math.atan2(q[1]-w[1],q[0]-w[0]),sl=(q,h)=>Math.atan((zat(q[0]+Math.cos(h)*4,q[1]+Math.sin(h)*4)-zat(q[0]-Math.cos(h)*4,q[1]-Math.sin(h)*4))/8);
+  const A=a(t.ax[0]),B=a(t.ax[1]);let h=dir(A,B);const P=buses.types[b.ty].parts,on=(o,h,d)=>[o[0]-Math.cos(h)*d,o[1]-Math.sin(h)*d],c=on(A,h,P[0].c-t.ax[0]);
+  buses.put(b.ty,0,pose(...c,h,sl(c,h)),b.l.line,b.brake);[b.x,b.y]=c;b.h=h;if(U.night.value>.05)beams.setMatrixAt(nb++,pose(...on(c,h,-P[0].l/2+1.6),h));
+  if(t.joint){const jm=(t.joint[0]+t.joint[1])/2,J=on(A,h,jm-t.ax[0]),R=a(t.ax[2]);let g=dir(J,R);const d=Math.atan2(Math.sin(g-h),Math.cos(g-h));g=h+clamp(d,-.85,.85);const r=on(J,g,P[1].c-jm);buses.put(b.ty,1,pose(...r,g,sl(r,g)),b.l.line,b.brake);if(t.trolley)buses.pole(under(...r)&&!b.dead,Mx)}}
+ buses.end();beams.userData.n=nb}
+// zaparkovaná auta: v obytných ulicích víc v noci, u práce a obchodů víc ve dne
+let PK=null;
+function parkSpots(){PK=new Map();const no=new Set;for(const L of[NET.crossings,NET.signals,NET.giveway,mhd.plat.map(q=>[q.x,q.y])])for(const q of L)no.add((q[0]/14|0)*4096+(q[1]/14|0));const R=s=>{const x=Math.sin(s*127.1)*43758.5453;return x-Math.floor(x)};let id=0;
+ for(const r of NET.roads){if(r[1]<4||r[1]>7||r[6]||r[8]>3||r[9])continue;const p=r[0],w=r[1]==4?2.9:r[1]==7?2.1:2.6,inner=Math.hypot(p[0],p[1])<1100,sd=R(id+++.5)<.5?1:-1;for(let i=2;i<p.length;i+=2){const dx=p[i]-p[i-2],dy=p[i+1]-p[i-1],L=Math.hypot(dx,dy),h=Math.atan2(dy,dx);for(let d=9;d<L-9;d+=5.6){const x=p[i-2]+dx*d/L,y=p[i-1]+dy*d/L;id++;
+  if(no.has((x/14|0)*4096+(y/14|0)))continue;for(const s of r[3]?[sd]:R(r[2]+3)<.4?[1,-1]:[sd]){const e=R(id*1.7+s),X=x-Math.sin(h)*(w+1.15)*s+Math.cos(h)*(R(id+.3)-.5)*.6,Y=y+Math.cos(h)*(w+1.15)*s,k=(X/200|0)*4096+(Y/200|0);(PK.get(k)||PK.set(k,[]).get(k)).push([X,Y,(s>0&&!r[3]?h+Math.PI:h)+(R(id+.9)-.5)*.04,e,inner,carModel(R(id*3.3+s)),carPaint(R(id*5.1+s))])}}}}}
+function moveCars(dt,p){const hr=p.s/3600,wd=new Date(Date.UTC(p.y,p.m-1,p.d)).getUTCDay(),cx=cam.position.x,cz=cam.position.z,H=Math.max(10,cam.position.y-zat(cx,-cz)),look=clamp(H*1.1,60,1400),dx=ctl.target.x-cx,dz=ctl.target.z-cz,L=Math.hypot(dx,dz)||1,fx=cx+dx/L*Math.min(L,look),fz=cz+dz/L*Math.min(L,look);
+ tr.region(fx,-fz,clamp(H*6,700,4200),hr,wd==0||wd==6);const sd=Math.min(dt*speed,.5),n=Math.ceil(sd/.12)||1,B=live.map(b=>({x:b.x,y:b.y,h:b.h,v:b.v,len:b.len}));for(let i=0;i<n;i++)tr.step(sd/n,B,cx,-cz);
+ cars.begin(cx,cz);let nb=beams.userData.n||0;const nt=U.night.value>.05,far=(MOBILE?1500:2600)**2;
+ for(const c of tr.cars){const u=c.x-cx,v=-c.y-cz;if(u*u+v*v>far)continue;cars.put(c.m,c.paint,pose(c.x,c.y,c.h),c.brake);if(nt&&u*u+v*v<8e5&&nb<NC+MAXB)beams.setMatrixAt(nb++,pose(c.x+Math.cos(c.h)*1.1,c.y+Math.sin(c.h)*1.1,c.h))}
+ PK||parkSpots();if(H<420){const home=hr<6||hr>19?.8:hr<8||hr>16?.66:.46,work=hr>7&&hr<17?.86:hr<22?.62:.4,r2=(MOBILE?170:330)**2;for(let i=-2;i<3;i++)for(let j=-2;j<3;j++)for(const q of PK.get(((fx/200|0)+i)*4096+(-fz/200|0)+j)||[]){const u=q[0]-cx,v=-q[1]-cz;if(q[3]<(q[4]?work:home)&&u*u+v*v<r2)cars.put(q[5],q[6],pose(q[0],q[1],q[2]),-1)}}
+ cars.end();beams.count=nb;beams.visible=nb>0;beams.instanceMatrix.needsUpdate=true;if(frame%3==1)lights.update(cx,cz)}
 // ---------- obloha
 function sky(){skyM=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{sd:{value:new T.Vector3(0,1,0)},alt:{value:.5},cloud:{value:.3},time:U.time,hz:{value:new T.Color()},disc:{value:1},md:{value:new T.Vector3(0,-1,0)},wind:{value:3}},vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p;}',fragmentShader:`uniform vec3 sd,hz;uniform float alt,cloud,time,disc,wind;uniform vec3 md;varying vec3 d;${HASH}
  float fb(vec2 p){float a=0.,w=.5;for(int i=0;i<5;i++){a+=w*ns(p);p=p*2.03+7.;w*=.5;}return a;}
@@ -300,7 +278,7 @@ function go(p,ms=2200){const[,x,y,dx,dy,h]=p,t=new T.Vector3(x,zat(x,y)+(h<20?4:
 // ---------- popisky a karty
 const lab=[],busEl=new Map();const el=(tag,cls,txt,cb)=>{const e=document.createElement(tag);e.className=cls;const i=document.createElement(cls=='place'?'span':'i');i.textContent=txt;e.append(i);if(cb)e.addEventListener('click',cb);$('lab').append(e);return e};
 function labels(){for(const[n,x,y,h]of[['Černá věž',117,86,76],['Náměstí Přemysla Otakara II.',16,-22,14],['Hlavní nádraží',1060,-60,26],['Výstaviště',-1130,290,22],['Vodárenská věž',-376,-815,55],['Bílá věž',-151,72,56],['Máj',-2750,1150,45],['Rožnov',-600,-3050,25],['Budvar',330,2050,35]])lab.push({e:el('span','place',n),x,y,h,max:n.length<8?6000:2600,min:60});
- for(const s of stops.values())if(s.n!='Náměstí Přemysla Otakara II.')lab.push({e:el('button','stop',s.n,()=>card({stop:s})),x:s.x,y:s.y,h:5,max:850,min:0})}
+ for(const s of mhd.names.values()){lab.push({e:el('button','stop',s.n,()=>card({stop:s})),x:s.x,y:s.y,h:5,max:900,min:s.p.length>1?190:0});if(s.p.length>1)for(const q of s.p){const e=el('button','stop',s.n,()=>card({stop:s,k:q.i}));if(q.dir){const d=document.createElement('small');d.textContent='→ '+q.dir;e.firstChild.append(d)}lab.push({e,x:q.x,y:q.y,h:3.6,max:210,min:0})}}}
 const PV=new T.Vector3();
 function put(e,x,y,h,max,min){PV.set(x,zat(x,y)+h,-y);const d=PV.distanceTo(cam.position);PV.project(cam);const sx=(PV.x+1)*innerWidth/2,sy=(1-PV.y)*innerHeight/2,v=PV.z<1&&PV.z>-1&&!(sx<350&&sy<165)&&!(sx>innerWidth-190&&sy<150)&&d<max&&d>min&&Math.abs(PV.x)<1.05&&Math.abs(PV.y)<1.05;e.hidden=!v;if(v){e.style.transform=`translate(${((PV.x+1)*innerWidth/2).toFixed(1)}px,${((1-PV.y)*innerHeight/2).toFixed(1)}px) translate(-50%,-100%)`;e.style.zIndex=10000-d|0}}
 let used=[];
@@ -309,8 +287,10 @@ const hm=m=>String((m/60|0)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
 let cur=null,ck='';
 function card(c){cur=c;ck='';if(!c){$('card').hidden=true;follow=false}else upd()}
 function upd(){if(!cur)return;const p=prague(simT),box=$('card'),mk=(t,x,k)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(k)e.className=k;return e};let k,h=[];
- if(cur.bus){const b=live.find(b=>b.id==cur.bus);if(!b)return card(null);k=b.id+b.next+follow;if(k==ck)return;const t=mk('h2');t.append(mk('span',b.l.line,'n'),' '+b.l.to);const l=mk('ul');b.l.stops.forEach((s,i)=>{if(i<b.next||i>b.next+4)return;const li=mk('li');li.append(mk('span'),mk('span',s[0]),mk('b',hm(b.m+b.tm[i])));l.append(li)});h=[t,mk('p','Poloha podle jízdního řádu, ne z GPS'),l];const f=mk('button',follow?'Přestat sledovat':'Sledovat');f.onclick=()=>{follow=!follow;ck='';upd()};h.push(f)}
- else{const s=cur.stop,m=p.s/60;k=s.n+(m|0)+p.d;if(k==ck)return;const o=[];for(const[a,da]of[[0,0],[1,1440]])for(const t of dayTrips(dayIdx(p,a))){const i=t.l.stops.findIndex(q=>q[0]==s.n);if(i<0||i==t.l.stops.length-1)continue;const z=t.m+t.tm[i]+da;if(z>=m&&z<m+600)o.push([z,t.l])}o.sort((a,b)=>a[0]-b[0]);const l=mk('ul');for(const[t,q]of o.slice(0,8)){const li=mk('li');li.append(mk('span',q.line,'n'),mk('span',q.to),mk('b',hm(t)));l.append(li)}h=[mk('h2',s.n),mk('p',o.length?'Nejbližší odjezdy podle řádu':'V nejbližších hodinách odsud nic nejede'),l]}
+ if(cur.bus){const b=live.find(b=>b.id==cur.bus);if(!b)return card(null);k=b.id+b.next+follow;if(k==ck)return;const t=mk('h2');t.append(mk('span',b.l.line,'n'),' '+b.l.to);const l=mk('ul');b.l.stops.forEach((s,i)=>{if(i<b.next||i>b.next+4)return;const li=mk('li');li.append(mk('span'),mk('span',s[0]),mk('b',hm(b.m+b.tm[i])));l.append(li)});const y=BUS[b.ty];h=[t,mk('p',`${y.name}, ${y.note}. Typ podle obvyklého nasazení na lince, poloha podle jízdního řádu, ne z GPS.`),l];const f=mk('button',follow?'Přestat sledovat':'Sledovat');f.onclick=()=>{follow=!follow;ck='';upd()};h.push(f)}
+else{const s=cur.stop,m=p.s/60,K=cur.k!=null?[cur.k]:s.p.map(q=>q.i);k=s.n+(m|0)+p.d+K;if(k==ck)return;const o=mhd.next(K,p),l=mk('ul');for(const[t,q,,id]of o){const li=mk('li'),w=Math.floor(t-m),r=live.find(b=>b.id==id);li.append(mk('span',q.line,'n '+(q.kind=='T'?'':'a')),mk('span',q.to),mk('b',w<1?'teď':w<30?w+' min':hm(((t%1440)+1440)%1440)));if(r){li.className='go';li.tabIndex=0;li.title='Ukázat vůz';li.onclick=()=>{follow=true;idle=false;card({bus:id})}}l.append(li)}
+  h=[mk('h2',s.n)];if(s.p.length>1){const d=mk('div',null,'dirs'),bt=(x,i)=>{const b=mk('button',x);b.setAttribute('aria-pressed',(cur.k??null)==i);b.onclick=()=>{cur.k=i;ck='';upd()};d.append(b)};bt('Všechny směry',null);for(const q of s.p)if(q.dir)bt((q.ref?q.ref+': ':'')+'→ '+q.dir,q.i);h.push(d)}
+  h.push(mk('p',o.length?'Odjezdy podle jízdního řádu':'V nejbližších hodinách odsud nic nejede'),l)}
  ck=k;const x=mk('button','✕');x.id='x';x.setAttribute('aria-label','Zavřít');x.onclick=()=>card(null);box.replaceChildren(x,...h);box.hidden=false}
 // ---------- smyčka
 let comp=null,bloom;
@@ -320,7 +300,7 @@ function resize(){ren.setPixelRatio(dpr);ren.setSize(innerWidth,innerHeight,fals
 let lightT=-1e9;
 function tick(now,force){const dt=Math.min(.1,(now-pt)/1000||.016);pt=now;frame++;const w=Date.now();if(!force)simT+=(w-last)*speed;last=w;U.time.value+=dt;const p=prague(simT);
  if(force||now-lightT>(speed>1?60:1000)){lightT=now;light(simT,p);$('clock').textContent=hm(p.s/60|0);if(document.activeElement!=$('time'))$('time').value=p.s/60|0;$('sub').textContent=new Date(Date.UTC(p.y,p.m-1,p.d)).toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})+(WX.temp!=null?`, ${Math.round(WX.temp)} °C`:'');$('now').classList.toggle('on',speed==1&&Math.abs(simT-w)<5000);upd()}
- moveBuses(p);moveCars(dt,p.s/3600);
+ moveBuses(p,dt*speed);moveCars(dt,p);names.material.uniforms.ph.value=innerHeight/(2*Math.tan(cam.fov*Math.PI/360));
  if(fly){const t=clamp((now-fly.s)/fly.ms,0,1),e=t<.5?4*t**3:1-(-2*t+2)**3/2;ctl.target.lerpVectors(fly.a,fly.t,e);cam.position.lerpVectors(fly.b,fly.c,e);if(t>=1)fly=null}
  else if(follow&&cur?.bus){const b=live.find(b=>b.id==cur.bus);if(b){const t=PV.set(b.x,zat(b.x,b.y)+2.5,-b.y),d=t.clone().sub(ctl.target);if(d.length()>150){const q=['',b.x,b.y,-Math.cos(b.h)*42,-Math.sin(b.h)*42,24];go(q,1400);follow=true}else{const m=d.multiplyScalar(Math.min(1,dt*6));ctl.target.add(m);cam.position.add(m)}}}
  else if(idle&&!TEST&&!matchMedia('(prefers-reduced-motion:reduce)').matches)cam.position.sub(ctl.target).applyAxisAngle(Up,dt*.018).add(ctl.target);
@@ -332,7 +312,7 @@ function tick(now,force){const dt=Math.min(.1,(now-pt)/1000||.016);pt=now;frame+
  if(!TEST){fpsA+=dt;if(++fpsN==50){const a=fpsA/50;if(a>.034&&dpr>.8){dpr=Math.max(.8,dpr*.85);resize()}fpsA=fpsN=0}}}
 async function main(){
  C=JSON.parse(new TextDecoder().decode(await get('data/city.json')));[X0,X1,Y0,Y1]=C.bounds;CELL=C.cell;NX=C.nx;NY=C.ny;U.bnd.value.set(X0,X1,Y0,Y1);
- const names=['buildings','water','roads','trees','lamps'],R=await Promise.all([...names.map(n=>get(`data/${n}.bin`)),get('data/terrain.bin'),...['orto/all.webp','data/water.png','tex/roof.jpg','tex/asphalt.jpg','tex/cobble.jpg','tex/grass.jpg','tex/plaster.jpg'].map(img)]);
+ const names=['buildings','water','roads','trees','lamps'],J=u=>get(u).then(b=>JSON.parse(new TextDecoder().decode(b))),netP=Promise.all([J('data/mhd.json'),J('data/net.json')]),R=await Promise.all([...names.map(n=>get(`data/${n}.bin`)),get('data/terrain.bin'),...['orto/all.webp','data/water.png','tex/roof.jpg','tex/asphalt.jpg','tex/cobble.jpg','tex/grass.jpg','tex/plaster.jpg'].map(img)]);
  names.forEach((n,i)=>{B[n]={};for(const[k,[o,t,c]]of Object.entries(C.bins[n]))B[n][k]=new TY[t](R[i],o,c)});HT=new Int16Array(R[5]);
  $('lt').textContent='Stavím domy, ulice a stromy…';await step();
  ren=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',reversedDepthBuffer:true,preserveDrawingBuffer:TEST});ren.domElement.setAttribute('aria-label','3D model města');ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;ren.shadowMap.autoUpdate=false;ren.toneMapping=T.ACESFilmicToneMapping;document.body.prepend(ren.domElement);
@@ -340,7 +320,7 @@ async function main(){
  baseTex=tex(R[6],true,false);U.waterMap.value=tex(R[7],false,false);U.tRoof.value=tex(R[8]);U.tAsph.value=tex(R[9]);U.tCob.value=tex(R[10]);U.tGrass.value=tex(R[11]);U.tPla.value=tex(R[12]);orto();tiles[0].u0={oMap:{value:baseTex},oUV:{value:new T.Vector4(1,1,0,0)}};
  hemi=new T.HemisphereLight();sunL=new T.DirectionalLight();sunL.castShadow=true;sunL.shadow.mapSize.setScalar(MOBILE?2048:4096);sunL.shadow.camera.near=1;sunL.shadow.bias=-.0004;sunL.userData.d=new T.Vector3(0,1,0);scene.add(hemi,sunL,sunL.target);
  skyMesh=sky();scene.add(skyMesh);
- lamps();terrain();water();await step();roadsMesh();await step();await buildings();chimneys();trees();await step();vehicles();landmarks();precip();prepMHD();
+ lamps();terrain();water();await step();roadsMesh();await step();await buildings();chimneys();trees();await step();vehicles(...await netP);landmarks();precip();
  ctl=new MapControls(cam,ren.domElement);Object.assign(ctl,{enableDamping:true,dampingFactor:.08,minDistance:7,maxDistance:6500,maxPolarAngle:1.53,zoomToCursor:!MOBILE});
  ctl.addEventListener('start',()=>{idle=false;fly=null});labels();go(PL[1],0);resize();post();resize();addEventListener('resize',resize);
  for(const p of PL){const b=document.createElement('button');b.textContent=p[0];b.onclick=()=>{idle=false;go(p);if(innerWidth<700)tog('bp','places',false)};$('places').append(b)}
@@ -349,6 +329,6 @@ async function main(){
  $('time').oninput=e=>{const p=prague(simT);simT+=(e.target.value*60-p.s)*1000;lightT=-1e9};$('time').onchange=e=>e.target.blur();
  const sp=[1,10,60,600];$('speed').onclick=()=>{speed=sp[(sp.indexOf(speed)+1)%4];$('speed').textContent=speed+'×'};$('now').onclick=()=>{simT=Date.now();speed=1;$('speed').textContent='1×';lightT=-1e9};
  addEventListener('keydown',e=>{if(e.target.tagName!='INPUT'){keys[e.key.toLowerCase()]=1;if('wasd'.includes(e.key.toLowerCase()))idle=false}if(e.key=='Escape')card(null)});addEventListener('keyup',e=>delete keys[e.key.toLowerCase()]);
- $('lp').style.width='100%';if(TEST){window.city={async tiles(){for(let i=0;i<120;i++){stream();await new Promise(r=>setTimeout(r,50));if(!pend&&i>2)break}return TX.size},PL,go,cam,ctl,ren,scene,U,WX,cells,card,stops,get live(){return live},shot(t,p,wx){if(t)simT=+new Date(t);if(p=='bus'){moveBuses(prague(simT));const q=live.filter(b=>!b.stand).sort((a,b)=>(b.l.kind=='T')-(a.l.kind=='T')||Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y))[0];go(['',q.x,q.y,-Math.cos(q.h)*24+9*Math.sin(q.h),-Math.sin(q.h)*24-9*Math.cos(q.h),10],0);card({bus:q.id})}else if(p)go(p,0);HR=null;if(wx)Object.assign(WX,wx);envKey='';dirtyS=true;for(let i=0;i<2;i++)tick(performance.now(),true);return ren.info.render}};$('load').remove();return}
+ $('lp').style.width='100%';if(TEST){window.city={async tiles(){for(let i=0;i<120;i++){stream();await new Promise(r=>setTimeout(r,50));if(!pend&&i>2)break}return TX.size},PL,go,cam,ctl,ren,scene,U,WX,cells,card,mhd,tr,NET,zat,upd,get live(){return live},shot(t,p,wx){if(t)simT=+new Date(t);if(p=='bus'){moveBuses(prague(simT));const q=live.filter(b=>!b.stand).sort((a,b)=>(b.l.kind=='T')-(a.l.kind=='T')||Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y))[0];go(['',q.x,q.y,-Math.cos(q.h)*24+9*Math.sin(q.h),-Math.sin(q.h)*24-9*Math.cos(q.h),10],0);card({bus:q.id})}else if(p)go(p,0);HR=null;if(wx)Object.assign(WX,wx);for(let i=0;i<60;i++){cam.updateMatrixWorld();moveBuses(prague(simT),.5);moveCars(.5,prague(simT))}envKey='';dirtyS=true;for(let i=0;i<2;i++)tick(performance.now(),true);return ren.info.render}};$('load').remove();return}
  weather();setInterval(weather,15*6e4);pt=performance.now();last=Date.now();ren.setAnimationLoop(tick);$('load').style.opacity=0;setTimeout(()=>$('load').remove(),800)}
 main().catch(e=>{console.error(e);$('lt').textContent='Model se nepodařilo spustit: '+e.message});
