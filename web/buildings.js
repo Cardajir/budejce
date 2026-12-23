@@ -139,7 +139,7 @@ export class Buildings {
    }
    if(orn){
     float cor=ln(v-g0+.06,.11,fw.y)*step(1.5,fl);
-    if(st==8.||(si&3)==1){if(row<.5&&!shop&&vI.w!=2.){vec2 bq=vec2(vB.x/.9+.5*mod(floor(v/.42),2.),v/.42);float jn=max(ln(fract(bq.y)-.5,.05,fw.y/.42),ln(fract(bq.x)-.5,.03,fw.x/.9)*step(.5,h1(vec2(sd,11.))));c*=1.-.24*jn;}}
+    if(st==8.||(si&3)==1){if(row<.5&&!shop&&vI.w!=2.){vec2 bq=vec2(vB.x/.9+.5*mod(floor(v/.42),2.),v/.42);float jn=max(ln(abs(fract(bq.y+.5)-.5),.05,fw.y/.42),ln(fract(bq.x)-.5,.03,fw.x/.9)*step(.5,h1(vec2(sd,11.))));c*=1.-.16*jn;}}
     if((si&7)<3&&fl>1.5&&row>.5){float pi=smoothstep(.2+fw.x,.2-fw.x,abs(abs(p.x)-cw*.5));c=mix(c,trim,pi*.7);c*=1.-.12*ln(abs(abs(p.x)-cw*.5)-.2,.02,fw.x);}
     if(st==8.&&(si&15)<5&&row>.5){vec3 bk=vec3(.56,.27,.18)*(.8+.35*h1(floor(vec2(vB.x*4.+.5*mod(floor(v*13.),2.),v*13.))));c=mix(c,mix(bk,vec3(.5,.28,.2),far),.92);}
     c=mix(c,trim,cor*.85);c*=1.-.25*ln(v-g0+.2,.03,fw.y);
@@ -179,14 +179,14 @@ export class Buildings {
      float lit=step(1.-ev,rn);vec3 warm=mix(vec3(1.,.62,.28),vec3(1.,.86,.62),h1(vec2(rn,3.)));if(st==3.||st==5.||st==10.||st==11.||h1(vec2(rn,8.))>.93)warm=vec3(.82,.92,1.);if(shop&&row<.5)warm=vec3(1.,.88,.7);
      // za sklem: záclona, závěs, roleta nebo pohled do místnosti
      vec2 r2=q+pv*.12;vec3 rm=near>.01?mix(vec3(.3,.27,.24),room(q,pv,vec4(-cw*.5,cw*.5,0.,rh-.1),shop?5.:3.6,rn*37.+row),near):vec3(.3,.27,.24);float day=1.-night;
-     vec3 ins=rm*mix(.02,.16,day)*(shop&&row<.5?1.9:1.),em=rm*warm*lit*1.25;
+     vec3 ins=rm*mix(.02,.16,day)*(shop&&row<.5?1.9:1.),em=rm*warm*lit*(shop&&row<.5?.62:1.25);
      if(st!=3.&&st!=6.&&st!=7.&&!(shop&&row<.5)&&st!=10.&&st!=11.){
       float kc=h1(vec2(rn,5.)),fold=.8+.2*sin(r2.x*46.+ns(vec2(r2.x*7.,rn*30.))*5.)*near;
       if(kc<.5){float lace=smoothstep(ce.y-h.y+.02,ce.y-h.y+.12,r2.y+.05*sin(r2.x*20.))*(kc<.2?step(r2.y,ce.y+h.y*.3):1.);ins=mix(ins,vec3(.5,.5,.48)*fold*mix(.12,.62,day),lace*.72);em=mix(em,warm*lit*fold*.62,lace*.7);}
       if(kc>.3&&kc<.75){float cu=smoothstep(h.x*.62-.02,h.x*.62+.05,abs(r2.x-ce.x));vec3 cc=mix(vec3(.55,.42,.28),mix(vec3(.4,.2,.17),vec3(.3,.38,.42),h1(vec2(rn,6.))),h1(vec2(rn,9.)));ins=mix(ins,cc*fold*mix(.05,.42,day),cu);em=mix(em,cc*warm*lit*fold*.55,cu);}
       if(kc>.84){float bl=step(ce.y+h.y-2.*h.y*(.3+.7*h1(vec2(rn,4.))),r2.y);vec3 bc=vec3(.66,.64,.6)*(.8+.2*step(.3,fract(r2.y*22.))*near);ins=mix(ins,bc*mix(.1,.6,day),bl);em*=1.-.85*bl;}
      }
-     if(shop&&row<.5){float pr=step(q.y,ce.y-h.y*.25)*step(.45,h1(floor(vec2(r2.x*3.,sd+ci))));ins=mix(ins,.5*vec3(h1(vec2(floor(r2.x*3.),1.+sd)),h1(vec2(floor(r2.x*3.),2.+sd)),h1(vec2(floor(r2.x*3.),3.+sd)))*mix(.15,.6,day),pr*near*.8);}
+     if(shop&&row<.5){vec2 g=vec2(floor(r2.x*7.),floor(r2.y*3.2));float k=h1(g+sd+ci*3.);float pr=step(k,.62)*step(q.y,ce.y+h.y*(-.35+.9*h1(vec2(floor(r2.x*.9),sd+ci))))*step(.12,fract(r2.x*7.))*step(.16,fract(r2.y*3.2));vec3 gc=mix(vec3(.55,.5,.42),.62*vec3(h1(g+1.),h1(g+2.),h1(g+3.)),.55);ins=mix(ins,gc*mix(.12,.42,day),pr*near*.75);em=mix(em,gc*warm*lit,pr*near*.6);}
      float gl=win*(1.-fr);c=mix(c,mix(ins,frm,fr),win);xR=mix(xR,mix(.05,.45,fr),win);
      xE+=gl*em*night*(shop&&row<.5?1.1:.8)*(.6+.6*h1(vec2(rn,1.)));xN+=(vec3(h1(vec2(rn,21.)),h1(vec2(rn,22.)),h1(vec2(rn,23.)))-.5)*.035*gl;
      float sill=bx(p,ce-vec2(0.,h.y+.05),vec2(h.x+.09,.035),fw);if(st!=3.&&st<9.5&&!shop){c=mix(c,vec3(.72,.71,.69),sill*.9);c*=1.-.3*bx(p,ce-vec2(0.,h.y+.13),vec2(h.x+.07,.04),fw);float dr=smoothstep(h.x+.1,h.x-.2,abs(p.x-ce.x))*smoothstep(1.3,0.,ce.y-h.y-.2-p.y)*step(p.y,ce.y-h.y-.2);c*=1.-.1*dr*ns(vec2(vB.x*9.,sd));}

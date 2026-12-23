@@ -15,3 +15,4 @@ get stops.json "(node[highway=bus_stop]($B);node[public_transport]($B);way[publi
 get road.json "(node[highway~'^(traffic_signals|crossing|give_way|stop|mini_roundabout|street_lamp)\$']($B);way[highway]($B););out body geom;"
 get furn.json "(node[amenity~'^(bench|waste_basket|fountain|post_box|bicycle_parking|cafe|restaurant|pub|bar|fast_food|pharmacy|bank)\$']($B);node[shop]($B);way[amenity=parking]($B););out body geom;"
 get bld.json "(way[building]($B);way['building:part']($B););out body geom;"
+get rail.json "(way[railway~'^(rail|platform)\$']($B);node[railway~'^(stop|halt|station|buffer_stop|signal|level_crossing)\$']($B););out body geom;"

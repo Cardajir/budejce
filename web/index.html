@@ -44,11 +44,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 #walk{position:fixed;right:12px;bottom:calc(84px + var(--b));background:var(--red);font-weight:700;padding:3px 18px 0}
 #leave,#stick,#street{display:none}
 .walk #walk,.walk #sub{display:none}.walk #leave{display:block;position:fixed;right:12px;bottom:calc(84px + var(--b))}
-.walk #street{display:block;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + var(--b));font-weight:800;font-size:19px;text-shadow:0 0 8px #000,0 1px 3px #000;white-space:nowrap;pointer-events:none}
+.walk #street{display:block;position:fixed;left:17px;top:calc(48px + var(--t));font-weight:800;font-size:18px;text-shadow:0 0 8px #000,0 1px 3px #000;white-space:nowrap;pointer-events:none}
 #board{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(118px + var(--b));background:var(--ink);color:#241a18;font-weight:700;padding:3px 20px 0;max-width:calc(100vw - 32px);z-index:3}
 #hint{position:fixed;left:50%;top:38%;transform:translateX(-50%);margin:0;padding:14px 18px;width:min(420px,86vw);text-align:center;pointer-events:none}
 .walk #head h1{display:none}.walk #clock{font-size:34px}
-.walk #card{top:calc(62px + var(--t));bottom:auto;width:min(300px,calc(100vw - 190px));padding:10px 12px;max-height:44vh;font-size:14px}.walk #card h2{font-size:17px}.walk #card p{font-size:12px}.walk #card li{padding:4px 0;gap:8px}.walk #card .dirs{display:none}
+.walk #card li:nth-child(n+6){display:none}.walk #card{top:calc(84px + var(--t));bottom:auto;width:min(300px,calc(100vw - 190px));padding:10px 12px;max-height:44vh;font-size:14px}.walk #card h2{font-size:17px}.walk #card p{font-size:12px}.walk #card li{padding:4px 0;gap:8px}.walk #card .dirs{display:none}
 @media(pointer:coarse){.walk #stick{display:block;position:fixed;left:22px;bottom:calc(96px + var(--b));width:124px;height:124px;border-radius:50%;background:rgba(27,20,19,.38);border:2px solid rgba(255,248,241,.4);touch-action:none}#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,248,241,.8)}}
 @media(max-width:600px){#speed{padding:0 8px}#bar button{padding:0 10px}}
 </style>

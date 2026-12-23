@@ -49,8 +49,8 @@ export class Walk {
   }
   // postaví postavu na chodník u nejbližší ulice, čelem podél ní
   to(x, y) {
-    this.ride = null; let b = [1e9]; for (let r = 0; r < 400 && b[0] > 1e8; r += 40) for (let a = 0; a < 6.3; a += r ? .6 : 7) for (const e of this.tr.near(x + Math.cos(a) * r, y + Math.sin(a) * r)) { if (e.c < 2) continue; const q = this.tr.proj(e, x, y); if (q[0] < b[0]) b = [...q, e]; }
-    if (b[3] && b[0] > 0) { const p = this.tr.pos(b[3], b[1], 0), h = b[2], o = this.half(b[3].c) + 1.1; const cx = p[0] - Math.sin(h) * (b[3].one ? 0 : 1.55), cy = p[1] + Math.cos(h) * (b[3].one ? 0 : 1.55); if (b[0] < 45) { x = cx + Math.sin(h) * o; y = cy - Math.cos(h) * o; } this.yaw = h; }
+    this.ride = null; const b = this.gs.nearest(x, y, r => r[1] > 1 && !r[9]);
+    if (b[0] < 200) { const {A, B, L, w, r} = b[1], h = Math.atan2(B[1] - A[1], B[0] - A[0]); this.yaw = h; if (b[0] < 45) { const o = r[1] > 7 ? .6 : w + 1.1; x = A[0] + (B[0] - A[0]) * b[2] + Math.sin(h) * o; y = A[1] + (B[1] - A[1]) * b[2] - Math.cos(h) * o; } }
     [this.x, this.y] = this.solid(x, y); this.pitch = .03; this.h = this.zat(this.x, this.y); this.v = [0, 0];
   }
   // postaví se k označníku čelem k tabuli s odjezdy
@@ -75,7 +75,7 @@ export class Walk {
   hud(p) {
     const P = this.mhd.plat, near = P.map(q => [Math.hypot(q.x - this.x, q.y - this.y), q]).filter(a => a[0] < 110 && a[1].lines.size).sort((a, b) => a[0] - b[0]);
     // ulice, na které postava stojí
-    let b = [16, -1]; for (const e of this.tr.near(this.x, this.y)) if (e.name >= 0) { const d = this.tr.proj(e, this.x, this.y)[0]; if (d < b[0]) b = [d, e.name]; } const nm = b[1] >= 0 ? this.names[b[1]] : this.place(this.x, this.y) || ''; if (nm) this.street = nm; $('street').textContent = this.ride ? '' : this.street;
+    const b = this.gs.nearest(this.x, this.y, r => r[2] >= 0), nm = this.place(this.x, this.y) || (b[0] < 18 ? this.names[b[1].r[2]] : ''); if (nm) this.street = nm; $('street').textContent = this.ride ? '' : this.street;
     this.boards.forEach((d, i) => { const q = near[i]; d.g.visible = !!q && !this.ride; if (!q) { d.k = -1; return; } this.draw(d, q[1], p); });
     // karta s odjezdy u nejbližší zastávky
     if (this.ride) { const r = this.live().find(b => b.id == this.ride); if (r) { if (this.auto != 'r') { this.auto = 'r'; this.card({bus: r.id}); } const bt = $('board'); bt.hidden = !r.stand; bt.textContent = 'Vystoupit'; } return; }
