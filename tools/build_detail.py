@@ -18,6 +18,33 @@ def colour(s):
     s = (s or '').strip().lower(); s = NAMED.get(s, s.lstrip('#'))
     return int(s, 16) + (1 << 24) if re.fullmatch('[0-9a-f]{6}', s) else 0
 
+DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+
+def hours(v):
+    """Otevírací doba z OSM: 8 dnů (po až ne, svátek), každý den dvojice minut. None, když zápis neumíme přečíst."""
+    if not v: return None
+    v = v.strip().replace('–', '-').rstrip(';')
+    if v == '24/7': return [[[0, 1440]]] * 8
+    out = [[] for _ in range(7)] + [None]
+    for rule in re.split(r'\s*;\s*', v):
+        m = re.match(r'^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?\s*,?\s*)*)\s*(.*)$', rule)
+        if not m: return None
+        days, t = m[1], m[2].strip(); D = set()
+        for a, b in re.findall(r'(Mo|Tu|We|Th|Fr|Sa|Su|PH)(?:-(Mo|Tu|We|Th|Fr|Sa|Su))?', days):
+            if a == 'PH': D.add(7); continue
+            i = DAYS.index(a); D.add(i)
+            while b and i != DAYS.index(b): i = (i + 1) % 7; D.add(i)
+        if not days: D = set(range(7))
+        if t in ('off', 'closed'): iv = []
+        else:
+            iv = []
+            for q in re.split(r'\s*,\s*', t):
+                h = re.fullmatch(r'(\d{1,2}):(\d\d)\s*-\s*(\d{1,2}):(\d\d)', q)
+                if not h: return None
+                a, b = int(h[1]) * 60 + int(h[2]), int(h[3]) * 60 + int(h[4]); iv.append([a, b if b > a else b + 1440])
+        for d in D: out[d] = iv
+    return out
+
 def main():
     c = json.load(open(D + 'city.json')); raw = open(D + 'buildings.bin', 'rb').read(); T = dict(i4='<i4', i2='<i2', u2='<u2', u1='u1', u4='<u4')
     b = {k: np.frombuffer(raw, T[t], n, o) for k, (o, t, n) in c['bins']['buildings'].items()}
@@ -98,9 +125,9 @@ def main():
         c_ = wt.query(Point(p), predicate='dwithin', distance=26)
         if not len(c_): continue
         c_ = good[c_]; s = S.distance(WL[c_], Point(p)) + np.where(E[np.array(ED)[c_]] & 2, 0, 9); j = c_[s.argmin()]; t0 = float(np.dot(p - M[j], [-OUT[j, 1], OUT[j, 0]]) + LEN[j] / 2)
-        shops.append([int(OWN[j]), int(ED[j] - first[OWN[j]]), round(min(max(t0, 1.6), max(1.6, LEN[j] - 1.6)), 1), names.setdefault(n, len(names)), k])
+        shops.append([int(OWN[j]), int(ED[j] - first[OWN[j]]), round(min(max(t0, 1.6), max(1.6, LEN[j] - 1.6)), 1), names.setdefault(n, len(names)), k, hours(t.get('opening_hours'))])
     seen = {}; shops = [seen.setdefault((s[0], s[1], round(s[2] / 4)), s) for s in shops if (s[0], s[1], round(s[2] / 4)) not in seen]
-    print('obchodů a podniků', len(shops))
+    print('obchodů a podniků', len(shops), 's otevírací dobou', sum(s[5] is not None for s in shops))
     f = collections.defaultdict(list); lines = []
     road = load('road')
     for e in furn:

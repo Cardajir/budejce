@@ -355,75 +355,8 @@ def main():
     ring=np.array([[16+r*math.cos(a),-22+r*math.sin(a)] for r,n in((25,8),(48,12)) for a in np.arange(n)*2*math.pi/n])
     lp=np.vstack([lamps,gen,ring]);lp=lp[(lp[:,0]>X0)&(lp[:,0]<X1)&(lp[:,1]>Y0)&(lp[:,1]<Y1)];print('lamp',len(lp),'z toho zmapovaných',len(lamps))
     M['lamps']=dump('lamps',dict(p=i32(lp,10).ravel()))
-    # --- MHD: trasy po skutečných ulicích
-    node={};N=[];I=[];J=[];C=[]
-    def nid(c):
-        k=(round(c[0]*10),round(c[1]*10))
-        if k not in node: node[k]=len(N);N.append(c)
-        return node[k]
-    F=dict(motorway=.9,trunk=.85,primary=.85,secondary=.85,tertiary=.9,residential=1.25,unclassified=1.1,living_street=1.8,service=1.7,pedestrian=4)
-    for g,cl,on in E:
-        for l in lines(g):
-            cc=np.asarray(S.segmentize(l,12).coords);ids=[nid(c) for c in cc]
-            for a,b in zip(ids,ids[1:]):
-                d=math.dist(N[a],N[b])*F.get(cl,1.3)+.01;I.append(a);J.append(b);C.append(d)
-                if on: d=d*12+60   # protisměr jen jako nouze (vyhrazené pruhy BUS)
-                I.append(b);J.append(a);C.append(d)
-    N=np.array(N);
-    order=np.argsort(-np.array(C));d={};[d.__setitem__((I[k],J[k]),C[k]) for k in order]
-    G=csr_matrix((list(d.values()),([a for a,_ in d],[b for _,b in d])),shape=(len(N),)*2);kt=cKDTree(N)
-    norm=lambda s:re.sub(r'[^a-zá-ž0-9]','',s.lower().replace('české budějovice','').replace('–','-'))
-    ST={}
-    for x in T('infrastructure'):
-        if x['class'] in('bus_stop','stop_position','platform') and name(x):
-            ST.setdefault(norm(name(x)),[]).append(geo(x).centroid.coords[0])
-    mh=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'mhd.json')));LN=[];miss=set();cache={}
-    AL={'skuherského':'skuherského'};inner=box(X0+40,Y0+40,X1-40,Y1-40)
-    keys=sorted(ST)
-    def find(n):
-        k=norm(n.lower().replace('nám.','náměstí').replace('obch.','obchodní').replace('rozc.','rozcestí'))
-        if k in ST: return ST[k]
-        z=[q for q in keys if len(k)>5 and (q.endswith(k) or k.endswith(q) and len(q)>5)]
-        return ST[z[0]] if z else None
-    def leg(cs):
-        key=tuple(tuple(c) for c in cs)
-        if key in cache: return cache[key]
-        cost=[{c:(0,None) for c in cs[0]}];pred=[]
-        for a,b in zip(cs,cs[1:]):
-            D,P=dijkstra(G,indices=a,return_predecessors=True,limit=14000);row={}
-            for c in b: row[c]=min((cost[-1][s_][0]+D[i,c],s_) for i,s_ in enumerate(a))
-            cost.append(row);pred.append((a,P))
-        e=min(cost[-1],key=lambda c:cost[-1][c][0])
-        if not math.isfinite(cost[-1][e][0]): cache[key]=None;return None
-        full=[]
-        for k in range(len(cs)-1,0,-1):
-            s_=cost[k][e][1];a,P=pred[k-1];r=[e];n=e
-            while n!=s_: n=P[a.index(s_),n];r.append(n)
-            full.append(r[::-1]);e=s_
-        co=[N[full[-1][0]]];dist=[0.];L_=0.
-        for r in full[::-1]:
-            g=np.asarray(LineString(N[r]).simplify(.7).coords) if len(r)>1 else N[r]
-            for q in g[1:]: L_+=math.dist(co[-1],q);co.append(q)
-            dist.append(L_)
-        cache[key]=(np.array(co),dist);return cache[key]
-    vmax=[]
-    for p in mh['patterns']:
-        cand=[]
-        for n in p['stops']:
-            q=find(n);q=[c for c in q or [] if inner.contains(Point(c))]
-            if not find(n): miss.add(n)
-            cand.append(sorted(set(kt.query(np.array(q))[1].tolist())) if q else None)
-        ix=[i for i,c in enumerate(cand) if c]
-        if len(ix)<2: continue
-        r=leg([cand[i] for i in ix])
-        if not r: print('nespojitá trasa',p['line'],p['stops'][0],p['stops'][-1]);continue
-        co,dist=r
-        off=p['off'][0];kmh=max((b-a)/max(1,off[j]-off[i])*.06 for a,b,i,j in zip(dist,dist[1:],ix,ix[1:]));vmax.append((round(kmh),p['line'],p['stops'][ix[0]],p['stops'][ix[-1]]))
-        LN.append(dict(line=p['line'],kind=p['kind'],to=p['stops'][-1],path=np.round(co,1).ravel().tolist(),stops=[[p['stops'][i],round(q,1)] for i,q in zip(ix,dist)],off=[[o[i] for i in ix] for o in p['off']],trips=[[a+0,b,c] for a,b,c in p['trips']]))
-    print('tras MHD',len(LN),'z',len(mh['patterns']),'bez polohy:',sorted(miss));print('nejrychlejší úseky km/h',sorted(vmax,reverse=True)[:12])
-    allst=[(name(x),geo(x).centroid.coords[0]) for x in T('infrastructure') if x['class']=='bus_stop']
-    allst=[[n or '',round(p[0],1),round(p[1],1)] for n,p in allst if X0<p[0]<X1 and Y0<p[1]<Y1]
+    # trasy MHD, zastávky a síť ulic připravuje build_net.py
     lab=[[b['nm'],round(b['c'][0]),round(b['c'][1]),round(b['eave'])] for b in R if b['nm'] and b['A']>50]
     (H*100).round().astype(np.int16).tofile(OUT+'terrain.bin')
-    json.dump(dict(bounds=[X0,X1,Y0,Y1],cell=CELL,nx=NX,ny=NY,baseAlt=BASE,origin=[LON0,LAT0],bins=M,mhd=dict(source=mh['source'],start=mh['start'],services=mh['services'],lines=LN),stops=allst,labels=lab),open(OUT+'city.json','w'),ensure_ascii=False,separators=(',',':'))
+    json.dump(dict(bounds=[X0,X1,Y0,Y1],cell=CELL,nx=NX,ny=NY,baseAlt=BASE,origin=[LON0,LAT0],bins=M,labels=lab),open(OUT+'city.json','w'),ensure_ascii=False,separators=(',',':'))
 if __name__=='__main__': main()

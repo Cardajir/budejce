@@ -26,7 +26,7 @@ export class Buildings {
       this.RI[i] = ri; this.RP[i] = rp; this.VI[i] = vi; this.FI[i] = fi; let e = 0; for (let k = 0; k < b.nr[i]; k++) e += b.rl[ri++]; rp += e; this.nW[i] = e; vi += b.nv[i]; fi += b.nf[i] + b.ng[i];
       const k = this.key(b.c[i * 2] / 100, b.c[i * 2 + 1] / 100); (this.near.get(k) || this.near.set(k, []).get(k)).push(i);
     }
-    this.colW = new Uint8Array(N * 3); this.colR = new Uint8Array(N * 3); this.chim = [];
+    this.colW = new Uint8Array(N * 3); this.colR = new Uint8Array(N * 3); this.chim = []; this.shopV = new Map();
   }
   key(x, y) { return Math.floor((x + 6000) / 100) * 256 + Math.floor((y + 6000) / 100); }
   style(i) { return this.b.st[i] & 15; }
@@ -37,7 +37,7 @@ export class Buildings {
     for (const [tk, ids] of grid) {
       let nv = 0, ni = 0; for (const i of ids) { const r = (b.nf[i] + b.ng[i]) * 3; nv += this.nW[i] * 4 + r; ni += this.nW[i] * 6 + r; }
       const P = new Float32Array(nv * 3), NR = new Int8Array(nv * 4), CL = new Uint8Array(nv * 4), UV = new Float32Array(nv * 4), A = new Uint8Array(nv * 4), IX = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
-      const put = (x, y, z, nx, ny, nz, u, w, l, h, c, a, f) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; NR[v * 4] = nx * 127; NR[v * 4 + 1] = ny * 127; NR[v * 4 + 2] = nz * 127; CL.set(c, v * 4); UV[v * 4] = u; UV[v * 4 + 1] = w; UV[v * 4 + 2] = l; UV[v * 4 + 3] = h; A.set(a, v * 4); A[v * 4 + 3] = f; v++; };
+      const open = [], put = (x, y, z, nx, ny, nz, u, w, l, h, c, a, f) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; NR[v * 4] = nx * 127; NR[v * 4 + 1] = ny * 127; NR[v * 4 + 2] = nz * 127; CL.set(c, v * 4); UV[v * 4] = u; UV[v * 4 + 1] = w; UV[v * 4 + 2] = l; UV[v * 4 + 3] = h; A.set(a, v * 4); A[v * 4 + 3] = f; v++; };
       for (const i of ids) {
         const cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, z = b.z[i] / 100, base = z + b.base[i] / 100, top = z + b.eave[i] / 100, st = b.st[i] & 15, flat = b.st[i] & 16, sd = b.seed[i], H = top - base;
         const th = Math.hypot(cx + 62, cy + 44) < 27 && st == 1, mon = Math.hypot(cx - 117, cy - 86) < 14;   // radnice, Černá věž
@@ -50,7 +50,7 @@ export class Buildings {
             const s = o + e, t = o + (e + 1) % n, ax = cx + b.rp[s * 2] / 100, ay = cy + b.rp[s * 2 + 1] / 100, bx = cx + b.rp[t * 2] / 100, by = cy + b.rp[t * 2 + 1] / 100, L = Math.hypot(bx - ax, by - ay), nx = (by - ay) / (L || 1), nz = (bx - ax) / (L || 1);
             const mx = (ax + bx) / 2 - 16, my = (ay + by) / 2 + 22, dd = Math.hypot(mx, my), we = b.we[s];
             const f = st == 1 && dd < 98 && (mx * nx - my * nz) / dd < -.6 && H > 6 ? 2 : we & 1 ? 5 : sh && sh.some(q => q[1] == s - e0) ? 6 : we & 2 ? 3 : 0;
-            const s0 = v; put(ax, base, -ay, nx, 0, nz, 0, 0, L, H, wc, a, f); put(bx, base, -by, nx, 0, nz, L, 0, L, H, wc, a, f); put(bx, top, -by, nx, 0, nz, L, H, L, H, wc, a, f); put(ax, top, -ay, nx, 0, nz, 0, H, L, H, wc, a, f); IX.set([s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3], q); q += 6;
+            const s0 = v; if (f == 6) open.push([i, s - e0, v]); put(ax, base, -ay, nx, 0, nz, 0, 0, L, H, wc, a, f); put(bx, base, -by, nx, 0, nz, L, 0, L, H, wc, a, f); put(bx, top, -by, nx, 0, nz, L, H, L, H, wc, a, f); put(ax, top, -ay, nx, 0, nz, 0, H, L, H, wc, a, f); IX.set([s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3], q); q += 6;
           }
           o += n;
         }
@@ -73,10 +73,12 @@ export class Buildings {
         }
       }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(NR, 4, true)); g.setAttribute('color', new T.BufferAttribute(CL, 4, true)); g.setAttribute('buv', new T.BufferAttribute(UV, 4)); g.setAttribute('inf', new T.BufferAttribute(A, 4)); g.setIndex(new T.BufferAttribute(IX, 1));
-      const m = new T.Mesh(g, this.tiles[tk].mat); m.castShadow = m.receiveShadow = true; this.world.add(m); if (++tn % 30 == 0) await progress(tn / grid.size);
+      const m = new T.Mesh(g, this.tiles[tk].mat); m.castShadow = m.receiveShadow = true; this.world.add(m); for (const q of open) this.shopV.set(q[0] + '|' + q[1], [g.attributes.inf, q[2]]); if (++tn % 30 == 0) await progress(tn / grid.size);
     }
     this.chimneys(); this.detailInit();
   }
+  // výloha: 6 neznámá doba, 7 otevřeno, 8 zavřeno
+  setShop(i, e, f) { const q = this.shopV.get(i + '|' + e); if (!q || q[0].array[q[1] * 4 + 3] == f) return; for (let k = 0; k < 4; k++) q[0].array[(q[1] + k) * 4 + 3] = f; q[0].needsUpdate = true; }
   chimneys() {
     const g = new T.BoxGeometry(1, 1, 1), m = new T.InstancedMesh(g, this.patch(this.std({}), {k: 'ch', c: `diffuseColor.rgb*=.8+.35*ns(vW.xy*3.+vW.z);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85),snow*.35);xE=diffuseColor.rgb*lampL(9.);`}), this.chim.length * 2), M = new T.Matrix4(), c = new T.Color();
     this.chim.forEach(([x, y, r, a, b, k], i) => { M.makeScale(r * 2, b - a, r * 1.5).setPosition(x, (a + b) / 2, -y); m.setMatrixAt(i * 2, M); m.setColorAt(i * 2, c.setRGB(k[0] / 255, k[1] / 255, k[2] / 255, T.SRGBColorSpace)); M.makeScale(r * 2.35, .12, r * 1.85).setPosition(x, b - .06, -y); m.setMatrixAt(i * 2 + 1, M); m.setColorAt(i * 2 + 1, c.setRGB(.5, .48, .45, T.SRGBColorSpace)); });
@@ -102,7 +104,7 @@ export class Buildings {
   else{if(st<5.5||st>7.5)c=mix(c*.7,orto(vW),.9);xR=mix(.93,.4,wet);c*=1.-.18*ln(fract(vB.x)-.5,.02,fw.x)*step(fw.x,.2);}
   c*=mix(1.,.75,wet);c=mix(c,vec3(.88,.91,.95),snow*(vB.z<.5?.86:.95));xE=c*lampL(vB.w)*.5;
  }else{
-  float H=vB.w,L=vB.z,v=vB.y,fl=max(1.,vI.z),far=smoothstep(.06,.25,fw.x);bool gab=vI.w==4.,front=vI.w>1.5&&vI.w!=4.&&vI.w!=5.,shop=vI.w==6.;
+  float H=vB.w,L=vB.z,v=vB.y,fl=max(1.,vI.z),far=smoothstep(.06,.25,fw.x);bool gab=vI.w==4.,front=vI.w>1.5&&vI.w!=4.&&vI.w!=5.,shop=vI.w>5.5,shut=vI.w>7.5,opn=vI.w>6.5&&vI.w<7.5;
   bool orn=st==1.||st==8.;float g0=orn&&fl>1.5?min(4.3,H/fl*1.2):H/fl,fh=fl>1.5?(H-g0)/(fl-1.):H;
   vec3 V=normalize(vW-cameraPosition),Tn=vec3(vG.z,0.,-vG.x);vec2 pv=vec2(dot(V,Tn),V.y)/max(.09,-dot(V,vG));
   vec3 trim=mix(vec3(.93,.91,.86),c*1.18,step(.55,h1(vec2(sd,4.))));vec3 base=c;
@@ -175,7 +177,7 @@ export class Buildings {
      xE+=win*tl*night*vec3(1.,.8,.52)*.7;
     }else{
      float fr=max(smoothstep(.075+fw.x,.075-fw.x,min(e.x,e.y)),0.);if(mull>.5)fr=max(fr,mull>2.5?ln(fract(q.x/1.2)-.5,.03,fw.x/1.2):mull>1.5?0.:ln(q.x-ce.x,.045,fw.x));if(trans>.5)fr=max(fr,ln(q.y-ce.y-h.y*.32,.04,fw.y));fr*=mix(1.,.6,far);
-     float ev=hour<4.?.05:hour<6.?.12:hour<8.?.42:hour<17.?.25:hour<22.?.52:hour<23.?.32:.14;if(st==3.||st==5.||st==11.)ev*=.45;if(st==6.||st==7.)ev=0.;if(shop&&row<.5||st==10.)ev=hour>7.&&hour<20.?.97:.35;
+     float ev=hour<4.?.05:hour<6.?.12:hour<8.?.42:hour<17.?.25:hour<22.?.52:hour<23.?.32:.14;if(st==3.||st==5.||st==11.)ev*=.45;if(st==6.||st==7.)ev=0.;if(shop&&row<.5||st==10.)ev=opn?1.:shut?.1:hour>7.&&hour<20.?.97:.35;
      float lit=step(1.-ev,rn);vec3 warm=mix(vec3(1.,.62,.28),vec3(1.,.86,.62),h1(vec2(rn,3.)));if(st==3.||st==5.||st==10.||st==11.||h1(vec2(rn,8.))>.93)warm=vec3(.82,.92,1.);if(shop&&row<.5)warm=vec3(1.,.88,.7);
      // za sklem: záclona, závěs, roleta nebo pohled do místnosti
      vec2 r2=q+pv*.12;vec3 rm=near>.01?mix(vec3(.3,.27,.24),room(q,pv,vec4(-cw*.5,cw*.5,0.,rh-.1),shop?5.:3.6,rn*37.+row),near):vec3(.3,.27,.24);float day=1.-night;
@@ -188,7 +190,7 @@ export class Buildings {
      }
      if(shop&&row<.5){vec2 g=vec2(floor(r2.x*7.),floor(r2.y*3.2));float k=h1(g+sd+ci*3.);float pr=step(k,.62)*step(q.y,ce.y+h.y*(-.35+.9*h1(vec2(floor(r2.x*.9),sd+ci))))*step(.12,fract(r2.x*7.))*step(.16,fract(r2.y*3.2));vec3 gc=mix(vec3(.55,.5,.42),.62*vec3(h1(g+1.),h1(g+2.),h1(g+3.)),.55);ins=mix(ins,gc*mix(.12,.42,day),pr*near*.75);em=mix(em,gc*warm*lit,pr*near*.6);}
      float gl=win*(1.-fr);c=mix(c,mix(ins,frm,fr),win);xR=mix(xR,mix(.05,.45,fr),win);
-     xE+=gl*em*night*(shop&&row<.5?1.1:.8)*(.6+.6*h1(vec2(rn,1.)));xN+=(vec3(h1(vec2(rn,21.)),h1(vec2(rn,22.)),h1(vec2(rn,23.)))-.5)*.035*gl;
+     xE+=gl*em*night*(shop&&row<.5?(shut?.35:1.1):.8)*(.6+.6*h1(vec2(rn,1.)));xN+=(vec3(h1(vec2(rn,21.)),h1(vec2(rn,22.)),h1(vec2(rn,23.)))-.5)*.035*gl;
      float sill=bx(p,ce-vec2(0.,h.y+.05),vec2(h.x+.09,.035),fw);if(st!=3.&&st<9.5&&!shop){c=mix(c,vec3(.72,.71,.69),sill*.9);c*=1.-.3*bx(p,ce-vec2(0.,h.y+.13),vec2(h.x+.07,.04),fw);float dr=smoothstep(h.x+.1,h.x-.2,abs(p.x-ce.x))*smoothstep(1.3,0.,ce.y-h.y-.2-p.y)*step(p.y,ce.y-h.y-.2);c*=1.-.1*dr*ns(vec2(vB.x*9.,sd));}
     }
    }

@@ -18,8 +18,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 #clock{font-size:clamp(38px,7vw,66px);font-weight:800;line-height:1.02;font-variant-numeric:tabular-nums}
 #sub{font-size:15px}
 #tools{position:fixed;right:12px;top:calc(12px + var(--t));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-#places,#info{padding:6px;display:grid;width:min(250px,64vw)}
-#pl,#found{display:grid}#found p{margin:8px 14px}#found small{color:var(--mut);margin-left:8px;font-size:13px}#q{font:inherit;color:inherit;background:var(--line);border:0;border-radius:10px;padding:0 12px;height:44px;margin-bottom:4px;width:100%}#q::placeholder{color:var(--mut)}#places{max-height:min(70vh,560px);overflow:auto}#places button{text-align:left}#places button:hover{background:var(--line)}
+#places,#info{padding:6px;display:grid;width:min(300px,78vw)}
+#pl,#found{display:grid}.ok{color:#8fdc9a!important}.no{color:#ff9c8f!important}#conn{border-bottom:1px solid var(--line);margin-bottom:4px}#conn summary{padding:11px 14px;cursor:pointer;font-weight:600}#conn>div{position:relative;margin:0 6px 6px}#conn input{font:inherit;color:inherit;background:var(--line);border:0;border-radius:10px;padding:0 12px;height:42px;width:100%}#conn input::placeholder{color:var(--mut)}.row{display:flex;gap:6px}.row button:first-child{flex:1;background:var(--red);font-weight:700;text-align:center!important}.sug{position:absolute;left:0;right:0;top:44px;background:#2b201e;border-radius:10px;z-index:4;display:grid;box-shadow:0 8px 24px rgba(0,0,0,.5)}.trip{display:block;width:100%;padding:9px 10px;border-top:1px solid var(--line);border-radius:0;font-size:14px;line-height:1.35}.trip b{font-size:16px}.trip b span{font-weight:400;color:var(--mut);font-size:14px}.trip div{margin-top:5px}.trip .n{font-size:13px}.n.w{background:none}#cres p{margin:6px 10px;color:var(--mut);font-size:13px}#cx{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--b))}#snd[aria-pressed=true]{color:#8fdc9a}#shop{display:none}.walk #shop{display:block;position:fixed;left:17px;top:calc(71px + var(--t));font-size:14px;text-shadow:0 0 6px #000,0 1px 3px #000;pointer-events:none}#found p{margin:8px 14px}#found small{color:var(--mut);margin-left:8px;font-size:13px}#q{font:inherit;color:inherit;background:var(--line);border:0;border-radius:10px;padding:0 12px;height:44px;margin-bottom:4px;width:100%}#q::placeholder{color:var(--mut)}#places{max-height:min(70vh,560px);overflow:auto}#places button{text-align:left}#places button:hover{background:var(--line)}
 #bar{position:fixed;left:50%;bottom:calc(12px + var(--b));transform:translateX(-50%);width:min(780px,calc(100vw - 20px));padding:6px 8px;display:flex;align-items:center;gap:6px}
 #bar input{flex:1;accent-color:var(--red);height:44px;margin:0}
 #now.on{background:var(--red);font-weight:600}
@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 .bus{pointer-events:auto;min-height:0;min-width:0;padding:7px;border-radius:9px}.bus i{display:block;font-style:normal;background:var(--red);font-weight:800;font-size:15px;line-height:1;padding:6px 8px 4px;border-radius:7px;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .stop{pointer-events:auto;min-height:0;padding:8px;font-size:13px}.stop i{display:block;font-style:normal;background:#fff8f1;color:#241a18;font-weight:600;padding:3px 7px 1px;border-radius:5px}
 .stop small{display:block;font-weight:400;font-size:11px;line-height:1.25;max-width:190px;overflow:hidden;text-overflow:ellipsis}
-.n.a{background:#2f6fb5}#card li.go{cursor:pointer}#card li.go:hover{background:var(--line)}
+.n.a{background:#2f6fb5}.n.v,.train i{background:#1d5c46!important}.n.v{white-space:nowrap}button.place{pointer-events:auto;text-decoration:underline;text-underline-offset:3px;min-height:0;padding:6px}#tools:has(#places:not([hidden]))~#walk,#places:not([hidden])~button{display:none}#card li.go{cursor:pointer}#card li.go:hover{background:var(--line)}
 .dirs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.dirs button{min-height:36px;padding:2px 10px;font-size:14px;border:1px solid var(--line);text-align:left}.dirs [aria-pressed=true]{background:var(--ink);color:#241a18}
 .place{font-weight:800;font-size:15px;text-shadow:0 0 6px #000,0 1px 3px #000}
 #load{position:fixed;inset:0;background:#8f2a20;display:grid;place-content:center;padding:28px;transition:opacity .7s;z-index:9}
@@ -48,7 +48,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 #board{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(118px + var(--b));background:var(--ink);color:#241a18;font-weight:700;padding:3px 20px 0;max-width:calc(100vw - 32px);z-index:3}
 #hint{position:fixed;left:50%;top:38%;transform:translateX(-50%);margin:0;padding:14px 18px;width:min(420px,86vw);text-align:center;pointer-events:none}
 .walk #head h1{display:none}.walk #clock{font-size:34px}
-.walk #card li:nth-child(n+6){display:none}.walk #card{top:calc(84px + var(--t));bottom:auto;width:min(300px,calc(100vw - 190px));padding:10px 12px;max-height:44vh;font-size:14px}.walk #card h2{font-size:17px}.walk #card p{font-size:12px}.walk #card li{padding:4px 0;gap:8px}.walk #card .dirs{display:none}
+.walk #card li:nth-child(n+6){display:none}.walk #card{top:calc(98px + var(--t));bottom:auto;width:min(300px,calc(100vw - 190px));padding:10px 12px;max-height:44vh;font-size:14px}.walk #card h2{font-size:17px}.walk #card p{font-size:12px}.walk #card li{padding:4px 0;gap:8px}.walk #card .dirs{display:none}
 @media(pointer:coarse){.walk #stick{display:block;position:fixed;left:22px;bottom:calc(96px + var(--b));width:124px;height:124px;border-radius:50%;background:rgba(27,20,19,.38);border:2px solid rgba(255,248,241,.4);touch-action:none}#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,248,241,.8)}}
 @media(max-width:600px){#speed{padding:0 8px}#bar button{padding:0 10px}}
 </style>
@@ -57,7 +57,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 <div id="load"><h1>České Budějovice</h1><p id="lt">Stahuju město…</p><div><i id="lp"></i></div></div>
 <div id="lab"></div>
 <div id="head"><h1>České Budějovice</h1><div id="clock">--:--</div><div id="sub"></div></div>
-<div id="tools"><button class="g" id="bp" aria-expanded="false">Hledat a místa</button><div class="g" id="places" hidden><input id="q" type="search" placeholder="Ulice nebo zastávka" aria-label="Hledat ulici nebo zastávku" autocomplete="off" enterkeyhint="search"><div id="found" aria-live="polite"></div><div id="pl"></div></div><button class="g" id="bi" aria-expanded="false">O modelu</button>
+<div id="tools"><button class="g" id="bp" aria-expanded="false">Hledat a místa</button><div class="g" id="places" hidden><input id="q" type="search" placeholder="Ulice, zastávka nebo obchod" aria-label="Hledat ulici, zastávku nebo obchod" autocomplete="off" enterkeyhint="search"><div id="found" aria-live="polite"></div>
+<details id="conn"><summary>Spojení MHD</summary><div><input id="cf" placeholder="Odkud (zastávka)" aria-label="Odkud" autocomplete="off"></div><div><input id="ct" placeholder="Kam (zastávka)" aria-label="Kam" autocomplete="off"></div><div class="row"><button id="cgo">Najít spojení</button><button id="csw" aria-label="Prohodit směr">⇅</button></div><div id="cres" aria-live="polite"></div></details><div id="pl"></div></div><button class="g" id="bi" aria-expanded="false">O modelu</button><button class="g" id="snd" aria-pressed="false">Zvuk</button>
 <div class="g" id="info" hidden>
 <p><b>MHD jede podle oficiálního jízdního řádu</b> (všechny městské linky, řády do konce roku 2027). Nejsou to živé polohy z GPS a nevidí zpoždění.</p>
 <p>Auta na ulicích jsou ilustrační, jejich počet se řídí denní dobou.</p>
@@ -65,7 +66,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 <p>Povrch a střechy jsou z leteckého snímku, výšky domů a stromů z měření ČÚZK. Fasády a okna jsou generované.</p>
 <p>Data: © ČÚZK (<a href="https://creativecommons.org/licenses/by/4.0/deed.cs">CC BY 4.0</a>, upraveno), © přispěvatelé <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://overturemaps.org">Overture Maps</a>, Microsoft ML Buildings, CIS JŘ. Textury: <a href="https://polyhaven.com">Poly Haven</a>. Počasí: <a href="https://open-meteo.com">Open-Meteo</a>.</p></div></div>
 <div class="g" id="card" hidden></div>
-<button class="g" id="walk">Projít se městem</button><button class="g" id="leave">Zpět na mapu</button><div id="street" aria-live="polite"></div><button id="board" hidden></button><p class="g" id="hint" hidden></p><div id="stick" aria-label="Chůze"><i></i></div>
+<button class="g" id="walk">Projít se městem</button><button class="g" id="leave">Zpět na mapu</button><div id="street" aria-live="polite"></div><div id="shop"></div><button class="g" id="cx" hidden>Skrýt trasu</button><button id="board" hidden></button><p class="g" id="hint" hidden></p><div id="stick" aria-label="Chůze"><i></i></div>
 <div class="g" id="bar"><button id="now" class="on">Teď</button><input id="time" type="range" min="0" max="1439" aria-label="Denní doba"><button id="speed" aria-label="Rychlost času">1×</button></div>
 <script type="module" src="main.js"></script>
 </body></html>
