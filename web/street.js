@@ -22,7 +22,8 @@ export function streetNames(net, zat, U) {
      void main(){float q=distance(a.xyz,cameraPosition);o=show*smoothstep(d.y,d.y*.8,q)*smoothstep(14.,26.,q);
       vec3 r=vec3(cos(a.w),0.,-sin(a.w)),f=vec3(-sin(a.w),0.,-cos(a.w));vec3 vr=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
       if(dot(r,vr)<0.){r=-r;f=-f;}
-      float s=clamp(q*17./ph,1.7,26.);vec3 p=a.xyz+r*position.x*s*d.x+f*position.y*s;u=b.xy+(position.xy+.5)*b.zw;
+      float s=clamp(q*21./ph,1.5,34.);vec3 e=normalize(cameraPosition-a.xyz);float k=1./clamp(sqrt(e.y*e.y+(1.-e.y*e.y)*pow(dot(normalize(vec2(e.x,e.z)+1e-5),r.xz),2.)),.42,1.);
+      float kx=1./clamp(sqrt(1.-pow(dot(e,r),2.)),.5,1.);vec3 p=a.xyz+r*position.x*s*d.x*kx+f*position.y*s*k;u=b.xy+(position.xy+.5)*b.zw;
       gl_Position=o<.02?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `uniform sampler2D map;varying vec2 u;varying float o;void main(){vec4 t=texture2D(map,u);gl_FragColor=vec4(vec3(1.,.985,.95)*smoothstep(.2,.8,t.r/max(t.a,.01)),t.a*o*.96);}`
   }));

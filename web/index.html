@@ -19,7 +19,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 #sub{font-size:15px}
 #tools{position:fixed;right:12px;top:calc(12px + var(--t));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #places,#info{padding:6px;display:grid;width:min(250px,64vw)}
-#places button{text-align:left}#places button:hover{background:var(--line)}
+#pl,#found{display:grid}#found p{margin:8px 14px}#found small{color:var(--mut);margin-left:8px;font-size:13px}#q{font:inherit;color:inherit;background:var(--line);border:0;border-radius:10px;padding:0 12px;height:44px;margin-bottom:4px;width:100%}#q::placeholder{color:var(--mut)}#places{max-height:min(70vh,560px);overflow:auto}#places button{text-align:left}#places button:hover{background:var(--line)}
 #bar{position:fixed;left:50%;bottom:calc(12px + var(--b));transform:translateX(-50%);width:min(780px,calc(100vw - 20px));padding:6px 8px;display:flex;align-items:center;gap:6px}
 #bar input{flex:1;accent-color:var(--red);height:44px;margin:0}
 #now.on{background:var(--red);font-weight:600}
@@ -48,7 +48,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 <div id="load"><h1>České Budějovice</h1><p id="lt">Stahuju město…</p><div><i id="lp"></i></div></div>
 <div id="lab"></div>
 <div id="head"><h1>České Budějovice</h1><div id="clock">--:--</div><div id="sub"></div></div>
-<div id="tools"><button class="g" id="bp" aria-expanded="false">Místa</button><div class="g" id="places" hidden></div><button class="g" id="bi" aria-expanded="false">O modelu</button>
+<div id="tools"><button class="g" id="bp" aria-expanded="false">Hledat a místa</button><div class="g" id="places" hidden><input id="q" type="search" placeholder="Ulice nebo zastávka" aria-label="Hledat ulici nebo zastávku" autocomplete="off" enterkeyhint="search"><div id="found" aria-live="polite"></div><div id="pl"></div></div><button class="g" id="bi" aria-expanded="false">O modelu</button>
 <div class="g" id="info" hidden>
 <p><b>MHD jede podle oficiálního jízdního řádu</b> (všechny městské linky, řády do konce roku 2027). Nejsou to živé polohy z GPS a nevidí zpoždění.</p>
 <p>Auta na ulicích jsou ilustrační, jejich počet se řídí denní dobou.</p>
