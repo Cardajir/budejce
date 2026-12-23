@@ -55,7 +55,7 @@ export class Walk {
   }
   // postaví se k označníku čelem k tabuli s odjezdy
   toStop(q) { const c = Math.cos(q.h), s = Math.sin(q.h); [this.x, this.y] = this.solid(q.x - c * 3.4 + s * .5, q.y - s * 3.4 - c * .5); this.yaw = Math.atan2(q.y - this.y - s * .5, q.x - this.x - c * .5); this.h = this.zat(this.x, this.y); this.pitch = .02; }
-  leave() { if (!this.on) return; this.on = false; this.ride = null; document.exitPointerLock?.(); document.body.classList.remove('walk'); this.body.visible = false; for (const b of this.boards) { b.g.visible = false; b.k = -1; } this.ctl.enabled = true; this.cam.near = 1.5; this.resize(); this.card(null); $('board').hidden = $('hint').hidden = true; this.back([this.x, this.y, this.yaw]); }
+  leave() { if (!this.on) return; this.on = false; this.ride = null; this.auto = null; document.exitPointerLock?.(); document.body.classList.remove('walk'); this.body.visible = false; for (const b of this.boards) { b.g.visible = false; b.k = -1; } this.ctl.enabled = true; this.cam.near = 1.5; this.resize(); this.card(null); $('board').hidden = $('hint').hidden = true; this.back([this.x, this.y, this.yaw]); }
   exit() { const b = this.live().find(b => b.id == this.ride); this.ride = null; if (b) { this.x = b.x + Math.sin(b.h) * 2.4 + Math.cos(b.h) * 2; this.y = b.y - Math.cos(b.h) * 2.4 + Math.sin(b.h) * 2; [this.x, this.y] = this.solid(this.x, this.y); } this.h = this.zat(this.x, this.y); }
   update(dt, p) {
     const k = this.keys, cam = this.cam, tgt = this.ctl.target; this.t = (this.t || 0) + dt; let eye = 1.68, roll = 0;

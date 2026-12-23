@@ -108,7 +108,7 @@ export class Lights {
 // ---------- zastávky: označník, u některých přístřešek s lavičkou (podle OSM)
 export function platforms(PL, zat, patch, std, cells) {
   const G = new T.Group(), mat = patch(std({vertexColors: true, roughness: .5}), {k: 'pf', c: 'xE=diffuseColor.rgb*lampL(1.5)*1.3;xR=.5;'});
-  const sign = mergeGeometries([cyl(.045, 3, 0, 1.5, 0, 0x7d8488), box(.5, .5, .05, .27, 2.72, 0, 0xf2f2ee), box(.42, .42, .07, .27, 2.72, 0, 0xd3202b), box(.5, .12, .05, .27, 2.38, 0, 0xf2f2ee), box(.4, .62, .06, .24, 1.55, 0, 0xe9e7e0), box(.34, .5, .075, .24, 1.55, 0, 0xffffff)]);
+  const sign = mergeGeometries([cyl(.045, 3, 0, 1.5, 0, 0x7d8488), box(.5, .5, .05, .27, 2.72, 0, 0xf2f2ee), box(.42, .42, .07, .27, 2.72, 0, 0xd3202b), box(.29, .2, .08, .27, 2.74, 0, 0xffffff), box(.24, .085, .09, .27, 2.765, 0, 0xd3202b), box(.055, .045, .08, .19, 2.625, 0, 0xffffff), box(.055, .045, .08, .35, 2.625, 0, 0xffffff), box(.5, .12, .05, .27, 2.38, 0, 0xf2f2ee), box(.4, .62, .06, .24, 1.55, 0, 0xe9e7e0), box(.34, .5, .075, .24, 1.55, 0, 0xffffff)]);
   const face = (M, x, y, h) => M.makeRotationY(h - Math.PI / 2).setPosition(x, zat(x, y) + .1, -y);
   G.add(tiled(PL.map(p => [p[1], p[2], p[3]]), sign, mat, cells, 420, (M, p) => face(M, ...p)));
   const sh = mergeGeometries([box(3.8, .08, 1.5, 0, 2.5, 0, 0x4d5357), box(3.9, .14, .06, 0, 2.5, .76, 0xb51d26), ...[-1.8, 0, 1.8].map(x => box(.07, 2.5, .07, x, 1.25, -.66, 0x4d5357)), ...[-1.8, 1.8].map(x => box(.07, 2.5, .07, x, 1.25, .62, 0x4d5357)), box(2.6, .06, .4, -.2, .48, -.4, 0x9a6b3c), box(.06, .45, .3, -1.2, .23, -.4, 0x4d5357), box(.06, .45, .3, .8, .23, -.4, 0x4d5357)]);

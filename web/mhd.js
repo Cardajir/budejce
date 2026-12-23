@@ -6,6 +6,8 @@ export class Mhd {
   constructor(M) {
     this.M = M; this.t0 = Date.parse(M.start); this.day = new Map(); this.shift = new Map();
     this.lines = M.lines.map(l => {
+      // jízdní řád píše obec a zastávku bez mezery: „Homole,Nové Homole“
+      const sp = n => n.replace(/,(?=\S)/g, ', '); l.to = sp(l.to); for (const q of l.stops) q[0] = sp(q[0]);
       const c = []; for (let i = 0; i < l.path.length; i += 2) c.push([l.path[i], l.path[i + 1]]);
       const s = [0]; for (let i = 1; i < c.length; i++) s.push(s[i - 1] + Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]));
       // trasa vede osou ulice, vůz jede v pravém pruhu
@@ -22,7 +24,7 @@ export class Mhd {
       q.lines.set(l.line, l.kind); q.to.set(l.to, (q.to.get(l.to) || 0) + w);
     });
     this.names = new Map();
-    for (const q of this.plat) { const e = this.names.get(q.n) || this.names.set(q.n, {n: q.n, x: 0, y: 0, p: []}).get(q.n); e.p.push(q); q.dir = [...q.to].sort((a, b) => b[1] - a[1]).slice(0, 2).map(t => t[0].replace(/^Litvínovice,|^Hrdějovice,/, '')).join(' / '); }
+    for (const q of this.plat) { const e = this.names.get(q.n) || this.names.set(q.n, {n: q.n, x: 0, y: 0, p: []}).get(q.n); e.p.push(q); q.dir = [...q.to].sort((a, b) => b[1] - a[1]).slice(0, 2).map(t => t[0].replace(/^(Litvínovice|Hrdějovice), /, '')).join(' / '); }
     for (const e of this.names.values()) { e.x = e.p.reduce((a, q) => a + q.x, 0) / e.p.length; e.y = e.p.reduce((a, q) => a + q.y, 0) / e.p.length; }
   }
   runs(s, i) { return parseInt(this.M.services[s][i >> 2], 16) >> (i & 3) & 1; }
