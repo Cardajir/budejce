@@ -47,11 +47,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 <div id="head"><h1>České Budějovice</h1><div id="clock">--:--</div><div id="sub"></div></div>
 <div id="tools"><button class="g" id="bp" aria-expanded="false">Místa</button><div class="g" id="places" hidden></div><button class="g" id="bi" aria-expanded="false">O modelu</button>
 <div class="g" id="info" hidden>
-<p><b>MHD jede podle jízdního řádu</b> DPMČB (linky 3, 5 a 9, platnost do 31. 12. 2026). Nejsou to živé polohy vozidel ani zpoždění.</p>
-<p>Auta na ulicích jsou ilustrační. Slunce a denní doba odpovídají skutečnému času.</p>
-<p id="wx"></p>
-<p>Půdorysy, ulice, stromy a zastávky jsou skutečné. U většiny domů je výška a tvar střechy odhad podle typu a počtu pater, barvy fasád a okna jsou generované.</p>
-<p>Data: © přispěvatelé <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://overturemaps.org">Overture Maps</a>, Microsoft ML Buildings, výškopis SRTM. Textury: <a href="https://polyhaven.com">Poly Haven</a>. Počasí: <a href="https://open-meteo.com">Open-Meteo</a>.</p></div></div>
+<p><b>MHD jede podle oficiálního jízdního řádu</b> (všechny městské linky, řády do konce roku 2027). Nejsou to živé polohy z GPS a nevidí zpoždění.</p>
+<p>Auta na ulicích jsou ilustrační, jejich počet se řídí denní dobou.</p>
+<p>Slunce, měsíc a denní doba odpovídají skutečnosti. <span id="wx"></span></p>
+<p>Povrch a střechy jsou z leteckého snímku, výšky domů a stromů z měření ČÚZK. Fasády a okna jsou generované.</p>
+<p>Data: © ČÚZK (<a href="https://creativecommons.org/licenses/by/4.0/deed.cs">CC BY 4.0</a>, upraveno), © přispěvatelé <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://overturemaps.org">Overture Maps</a>, Microsoft ML Buildings, CIS JŘ. Textury: <a href="https://polyhaven.com">Poly Haven</a>. Počasí: <a href="https://open-meteo.com">Open-Meteo</a>.</p></div></div>
 <div class="g" id="card" hidden></div>
 <div class="g" id="bar"><button id="now" class="on">Teď</button><input id="time" type="range" min="0" max="1439" aria-label="Denní doba"><button id="speed" aria-label="Rychlost času">1×</button></div>
 <script type="module" src="main.js"></script>

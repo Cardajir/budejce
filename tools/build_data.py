@@ -1,4 +1,4 @@
-"""Z Overture Maps (/tmp/ov) a výškopisu SRTM (/tmp/elev) připraví kompaktní data pro prohlížeč."""
+"""Z Overture Maps (/tmp/ov) a výškopisu ČÚZK (/tmp/cuzk) připraví kompaktní data pro prohlížeč."""
 import json, math, gzip, os, re, sys, hashlib
 from multiprocessing import Pool
 import numpy as np, shapely as S, pyarrow.parquet as pq, mapbox_earcut as ec
@@ -11,7 +11,7 @@ from scipy.spatial import cKDTree
 OV='/tmp/ov/'; OUT=os.path.join(os.path.dirname(__file__),'../web/data/')
 LON0,LAT0=14.4741,48.97475
 KX=111320*math.cos(math.radians(LAT0)); KY=111200.
-X0,X1,Y0,Y1=-5000.,4600.,-4300.,4300.   # metry od středu náměstí
+X0,X1,Y0,Y1=-5000.,4600.,-4400.,4400.   # metry od středu náměstí
 CELL=25.; NX=int((X1-X0)/CELL)+1; NY=int((Y1-Y0)/CELL)+1
 rng=np.random.default_rng(7)
 def T(n): return pq.read_table(OV+n+'.parquet').to_pylist()
@@ -28,13 +28,31 @@ def lines(g):
     return [p for q in getattr(g,'geoms',[]) for p in lines(q)]
 def name(x): return (x['names'] or {}).get('primary') if x.get('names') else None
 # --- terén
-h=np.frombuffer(gzip.open('/tmp/elev/N48E014.hgt.gz').read(),'>i2').reshape(3601,3601).astype(float)
+DMR=np.load('/tmp/cuzk/dmr5g.npy');DSM=np.load('/tmp/cuzk/dmp.npy')      # řádek = metr od Y0, sloupec = metr od X0
+NDSM=np.clip(DSM-DMR,0,200)
 gx=X0+np.arange(NX)*CELL; gy=Y0+np.arange(NY)*CELL
-lo=(LON0+gx/KX-14)*3600; la=(49-(LAT0+gy/KY))*3600   # lat > 49 se ořízne na okraj dlaždice
-A,B=np.meshgrid(la,lo,indexing='ij')
-H=map_coordinates(gaussian_filter(h[:900,1200:2200],2.2),[np.clip(A,0,899),B-1200],order=1,mode='nearest')
-H=gaussian_filter(H,1.2)
+g_=gaussian_filter(DMR,5)
+H=map_coordinates(g_,np.meshgrid(np.clip(gy-Y0-.5,0,DMR.shape[0]-1),np.clip(gx-X0-.5,0,DMR.shape[1]-1),indexing='ij'),order=1,mode='nearest').astype(float)
 BASE=float(H[int(-Y0/CELL),int(-X0/CELL)]); H-=BASE
+def measure(p):
+    """výška okapu, hřebene a terénu pod půdorysem z laserového měření"""
+    from PIL import Image,ImageDraw
+    a,b,c,d=p.bounds;i0,j0=int(a-X0)-1,int(b-Y0)-1;w,h=int(c-a)+4,int(d-b)+4
+    if i0<0 or j0<0 or i0+w>NDSM.shape[1] or j0+h>NDSM.shape[0]: return None
+    def ras(q):
+        m=Image.new('1',(w,h));dr=ImageDraw.Draw(m)
+        for g in polys(q):
+            dr.polygon([(x-X0-i0-.5,y-Y0-j0-.5) for x,y in g.exterior.coords],fill=1)
+            for r in g.interiors: dr.polygon([(x-X0-i0-.5,y-Y0-j0-.5) for x,y in r.coords],fill=0)
+        return np.asarray(m)
+    n=NDSM[j0:j0+h,i0:i0+w];m=ras(p.buffer(-.4));v=n[m]
+    if len(v)<4: return None
+    inner=p.buffer(-2.2);core=v
+    if not inner.is_empty and inner.area>6:
+        k=ras(inner);core=n[k] if k.sum()>3 else v
+        e=n[ras(p.buffer(-.7))&~k];e=e if len(e)>3 else v
+    else: e=v
+    return float(np.percentile(e,45)),float(np.percentile(v,96)),float(np.median(core)),float(np.percentile(v,60)-np.percentile(v,20))
 def zat(x,y):
     x=np.asarray(x,float);y=np.asarray(y,float)
     fx=np.clip((x-X0)/CELL,0,NX-1.001); fy=np.clip((y-Y0)/CELL,0,NY-1.001)
@@ -88,6 +106,7 @@ def dome(p,hh,onion):
         for i in range(n):
             j=(i+1)%n;F+=[[k*n+i,k*n+j,(k+1)*n+j],[k*n+i,(k+1)*n+j,(k+1)*n+i]]
     return V,np.array(F)
+clamp=lambda x,a,b:max(a,min(b,x))
 STY=dict(house=0,old=1,panel=2,industrial=3,shed=4,modern=5,church=6,tower=7)
 def hexc(s):
     if not s: return 0
@@ -133,6 +152,16 @@ def one(a):
             slope={1:.95,0:.82,6:1.25,4:.6}.get(st,.6);maxh={1:7.5,0:5.5,6:15,4:3}.get(st,5)
             rh=x['roof_height']; base=x['min_height'] or 0; tot=x['height']
             gab=np.zeros((0,3),int);rv=rf=None;ph=0
+            me=measure(p) if not tot and not base else None
+            if me and me[1]>2.1 and not(st==4 and me[1]>9):
+                edge,top,med,spread=me;half=max(wid/2,1)
+                if not sh: kind='flat' if (top-edge<1.3 or st in(2,3,5) and top-med<2.2 or wid>34) else ('hipped' if kind=='hipped' or rect<=.86 else 'gabled')
+                if kind=='flat': eave=max(med,2.2)
+                elif kind in('gabled','hipped'):
+                    rr=clamp((top-edge)*1.35,1.2,min(half*1.5,16 if st==6 else 9));rh=rr;eave=max(top-rr,2.1)
+                else: eave=max(top-(rh or 3),2.2)
+                if st in(0,1,2,5): fl=max(1,round((eave-.4)/fh))
+            else: me=None
             if kind in('onion','dome','pyramidal') and A<400:
                 ph=rh or (3 if kind!='pyramidal' else max(3,math.sqrt(A)*(1.1 if st in(6,7) else .5)))
                 if kind=='pyramidal':
@@ -188,7 +217,7 @@ def i32(a,s=100): return np.round(np.asarray(a,float)*s).astype(np.int32)
 def i16(a,s=100): return np.clip(np.round(np.asarray(a,float)*s),-32767,32767).astype(np.int16)
 def main():
     os.makedirs(OUT,exist_ok=True);M={}
-    R=buildings();print('budov',len(R),flush=True)
+    R=buildings();print('budov',len(R),'plochých',sum(b['flat'] for b in R),'medián okapu',np.median([b['eave'] for b in R]),flush=True)
     M['buildings']=dump('buildings',dict(
         c=i32([b['c'] for b in R]).ravel(),
         z=i16([min(zat(*(b['rings'][0]+b['c']).T))-.2 for b in R]),
@@ -225,8 +254,8 @@ def main():
             if cl in('park','garden','cemetery','grass'): greens.append(p)
             if k==9: resid.append(p)
     from PIL import Image,ImageDraw
-    TW=4096;TH=int(TW*(Y1-Y0)/(X1-X0)); im=Image.new('L',(TW,TH),12);dr=ImageDraw.Draw(im); wm=Image.new('L',(TW,TH),0);dw=ImageDraw.Draw(wm)
-    px=lambda c:[((a-X0)/(X1-X0)*TW,(Y1-b)/(Y1-Y0)*TH) for a,b in c]
+    TW=4096;TH_=int(TW*(Y1-Y0)/(X1-X0)); im=Image.new('L',(TW,TH_),12);dr=ImageDraw.Draw(im); wm=Image.new('L',(TW,TH_),0);dw=ImageDraw.Draw(wm)
+    px=lambda c:[((a-X0)/(X1-X0)*TW,(Y1-b)/(Y1-Y0)*TH_) for a,b in c]
     rank={9:0,10:1,7:2,6:3,8:4,11:4,1:5}
     for k,p in sorted([l for l in L if l[0] in rank],key=lambda l:(rank[l[0]],-l[1].area)): dr.polygon(px(p.exterior.coords),fill=k)
     for p in WP:
@@ -236,9 +265,9 @@ def main():
     a=np.asarray(im);rgb=np.zeros((*a.shape,3),np.uint8)
     for k,c in lut.items(): rgb[a==k]=c
     rgb=np.asarray(Image.fromarray(rgb).convert('RGB'))
-    n=gaussian_filter(rng.normal(size=(TH//8,TW//8)),3);n/=n.std();n=np.asarray(Image.fromarray(n.astype(np.float32)).resize((TW,TH),Image.BILINEAR))
+    n=gaussian_filter(rng.normal(size=(TH_//8,TW//8)),3);n/=n.std();n=np.asarray(Image.fromarray(n.astype(np.float32)).resize((TW,TH_),Image.BILINEAR))
     rgb=np.clip(rgb*(1+.06*n[...,None]),0,255).astype(np.uint8)
-    Image.fromarray(rgb).save(OUT+'ground.jpg',quality=82); wm.save(OUT+'water.png')
+    wm.save(OUT+'water.png')
     # plochy rozřezané přesně na trojúhelníky terénu
     def drape(ps,kinds):
         V=[];K=[]
@@ -258,15 +287,7 @@ def main():
                     if s.area<.05: continue
                     v,t=tri(S.geometry.polygon.orient(s));V+=list(v[t]);K+=[k]*len(t)
         return np.array(V),np.array(K,np.uint8)
-    hard=[(k,p) for k,p in L if k in(1,2,3,4,5)];o={1:0,5:1,2:2,3:3,4:4};hard.sort(key=lambda l:o[l[0]])
-    HP=[];HK=[]
     wt=S.STRtree(WP)
-    for k,p in hard:
-        for i in wt.query(p): p=p.difference(WP[i])
-        for q in polys(p):
-            if q.area>10: HP.append(S.simplify(q,.25));HK.append(k)
-    v,k=drape(HP,HK);print('plochy tri',len(v))
-    M['areas']=dump('areas',dict(p=i32(v).ravel(),k=k))
     rings=[S.geometry.polygon.orient(p) for p in WP]; rr=[np.asarray(r.coords)[:-1] for p in rings for r in [p.exterior,*p.interiors]]
     wv,_=drape(WP,[0]*len(WP));print('voda tri',len(wv))
     M['water']=dump('water',dict(p=i32(wv).ravel(),rl=np.array([len(r) for r in rr],np.uint16),rp=i32(np.vstack(rr)).ravel()))
@@ -305,24 +326,21 @@ def main():
             for t,d in((bt,1.8),(rt,.3),(wt,1.5)): bad[t.query(q,predicate='dwithin',distance=d)[0]]=True
             P=P[~bad]
         pts.extend(P);kinds.extend([k]*len(P))
-    for x in T('land'):
-        g=geo(x)
-        if x['class']=='tree': add([g.centroid.coords[0]],0,False)
-        elif x['class']=='tree_row':
-            for l in lines(g): add([l.interpolate(d).coords[0] for d in np.arange(2,l.length,8.5)],0,False)
-    paved=S.STRtree([p for k,p in L if k in(2,3,4,5)])
-    def scatter(ps,dens,k):
-        for p in ps:
-            n=rng.poisson(p.area*dens)
-            if n==0: continue
-            a,b,c,d=p.bounds;m=int(n*(c-a)*(d-b)/p.area)+4;q=np.c_[rng.uniform(a,c,m),rng.uniform(b,d,m)]
-            S.prepare(p);q=q[S.contains_xy(p,q)]
-            if len(q): q=np.delete(q,np.unique(paved.query(S.points(q),predicate='within')[0]),0)
-            if len(q): add(q[:n],k)
-    fd=min(1/55,26000/sum(p.area for p in forests));scatter(forests,fd,1)
-    scatter(greens,1/700,0);scatter(resid,1/650,2)
+    from scipy.ndimage import maximum_filter
+    C2=NDSM.copy();sm=gaussian_filter(C2,.8);pk=(maximum_filter(sm,size=5)==sm)&(C2>3.2)&(C2<38)
+    J,I=np.nonzero(pk);hh=C2[J,I];Q=np.c_[X0+I+.5,Y0+J+.5]
+    om=np.asarray(Image.open(os.path.join(OUT,'../orto/all.webp')).convert('RGB')).astype(int)
+    oc=om[np.clip(((Y1-Q[:,1])/(Y1-Y0)*om.shape[0]).astype(int),0,om.shape[0]-1),np.clip(((Q[:,0]-X0)/(X1-X0)*4096).astype(int),0,4095)]
+    ok=(oc[:,1]>=oc[:,0]-3)&(oc[:,1]>oc[:,2]);Q=Q[ok];hh=hh[ok];sp_=S.points(Q);bad=np.zeros(len(Q),bool)
+    for t,d in((bt,1.2),(wt,.1)): bad[t.query(sp_,predicate='dwithin',distance=d)[0]]=True
+    major=S.STRtree([l.buffer(w/2-.6) for (l,w),c in zip(rgeo,rc) if c<9 or c==16]);bad[major.query(sp_,predicate='within')[0]]=True
+    sq=np.hypot(Q[:,0]-16,Q[:,1]+22);bad|=(sq<14)|(sq<66)&(hh<5)
+    Q=Q[~bad];hh=hh[~bad];fr=np.zeros(len(Q),bool);fr[S.STRtree(forests).query(S.points(Q),predicate='within')[0]]=True
+    print('naměřených stromů',len(Q),'z toho v lese',fr.sum())
+    far=np.hypot(*Q.T);pr=np.where(fr,.30,1.)*np.clip(2600/(far+200),.35,1);keep=rng.random(len(Q))<pr*min(1,62000/pr.sum());Q=Q[keep];hh=hh[keep];fr=fr[keep]
+    pts=list(Q);kinds=list(np.where(fr,1,0));TH=np.clip(hh*6,0,255).astype(np.uint8)
     pts=np.array(pts);kinds=np.array(kinds,np.uint8);print('stromů',len(pts))
-    M['trees']=dump('trees',dict(p=i32(pts,10).ravel(),k=kinds,s=rng.integers(0,255,len(pts)).astype(np.uint8)))
+    M['trees']=dump('trees',dict(p=i32(pts,10).ravel(),k=kinds,s=rng.integers(0,255,len(pts)).astype(np.uint8),h=TH))
     lamps=[geo(x).centroid.coords[0] for x in T('infrastructure') if x['class']=='street_lamp']
     have=cKDTree(np.array(lamps)) if lamps else None;gen=[]
     for l,cid,w in [(l,c,w) for (l,w),c in zip(rgeo,rc)]:
@@ -359,44 +377,53 @@ def main():
     for x in T('infrastructure'):
         if x['class'] in('bus_stop','stop_position','platform') and name(x):
             ST.setdefault(norm(name(x)),[]).append(geo(x).centroid.coords[0])
-    mh=json.load(open(os.path.join(os.path.dirname(__file__),'mhd.json')));LN=[]
-    def expand(t):
-        o=[]
-        for k,v in t.items():
-            a,b=(k.split('-')+[k])[:2] if '-' in k else (k,k)
-            if isinstance(v,str): v=list(range(0,60,int(v)))
-            for hh in range(int(a),int(b)+1): o+=[hh*60+m for m in v]
-        return sorted(o)
-    for ln in mh['lines']:
-        cand=[];
-        for s,_ in ln['stops']:
-            q=ST.get(norm(s))
-            if not q: print('CHYBÍ zastávka',s); q=[]
-            cand.append(sorted(set(kt.query(np.array(q))[1].tolist())) if q else None)
-        stops=[(s,c) for s,c in zip(ln['stops'],cand) if c]
-        cost=[{c:(0,None) for c in stops[0][1]}];pred=[]
-        for (_,a),(_,b) in zip(stops,stops[1:]):
-            D,P=dijkstra(G,indices=a,return_predecessors=True,limit=12000);row={}
-            for c in b:
-                v=[(cost[-1][s][0]+D[i,c],s) for i,s in enumerate(a)];row[c]=min(v)
+    mh=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'mhd.json')));LN=[];miss=set();cache={}
+    AL={'skuherského':'skuherského'};inner=box(X0+40,Y0+40,X1-40,Y1-40)
+    keys=sorted(ST)
+    def find(n):
+        k=norm(n.lower().replace('nám.','náměstí').replace('obch.','obchodní').replace('rozc.','rozcestí'))
+        if k in ST: return ST[k]
+        z=[q for q in keys if len(k)>5 and (q.endswith(k) or k.endswith(q) and len(q)>5)]
+        return ST[z[0]] if z else None
+    def leg(cs):
+        key=tuple(tuple(c) for c in cs)
+        if key in cache: return cache[key]
+        cost=[{c:(0,None) for c in cs[0]}];pred=[]
+        for a,b in zip(cs,cs[1:]):
+            D,P=dijkstra(G,indices=a,return_predecessors=True,limit=14000);row={}
+            for c in b: row[c]=min((cost[-1][s_][0]+D[i,c],s_) for i,s_ in enumerate(a))
             cost.append(row);pred.append((a,P))
-        e=min(cost[-1],key=lambda c:cost[-1][c][0]);path=[e];brk=[]
-        full=[[e]]
-        for k in range(len(stops)-1,0,-1):
-            s=cost[k][e][1];a,P=pred[k-1];r=[e];n=e
-            while n!=s: n=P[a.index(s),n];r.append(n)
-            full.append(r[::-1]);e=s
-        full=full[1:][::-1];co=[N[full[0][0]]];dist=[0.]
-        for r in full:
-            for n in r[1:]: co.append(N[n])
-            dist.append(float(LineString(co).length) if len(co)>1 else 0.)
-        co=np.array(co);tot=dist[-1]
-        gaps=[round((b-a)/max(1,(stops[i+1][0][1]-stops[i][0][1]))*.06,1) for i,(a,b) in enumerate(zip(dist,dist[1:]))]
-        print('linka',ln['line'],'->',ln['to'],round(tot),'m, km/h mezi zastávkami',gaps)
-        LN.append(dict(line=ln['line'],to=ln['to'],path=np.round(co,1).ravel().tolist(),stops=[[s[0],s[1],round(q,1),np.round(N[0]*0+LineString(co).interpolate(q).coords[0],1).tolist()] for (s,_),q in zip(stops,dist)],work=expand(ln['work']),hol=expand(ln.get('hol',ln['work'])),week=expand(ln['week'])))
+        e=min(cost[-1],key=lambda c:cost[-1][c][0])
+        if not math.isfinite(cost[-1][e][0]): cache[key]=None;return None
+        full=[]
+        for k in range(len(cs)-1,0,-1):
+            s_=cost[k][e][1];a,P=pred[k-1];r=[e];n=e
+            while n!=s_: n=P[a.index(s_),n];r.append(n)
+            full.append(r[::-1]);e=s_
+        co=[N[full[-1][0]]];dist=[0.];L_=0.
+        for r in full[::-1]:
+            g=np.asarray(LineString(N[r]).simplify(.7).coords) if len(r)>1 else N[r]
+            for q in g[1:]: L_+=math.dist(co[-1],q);co.append(q)
+            dist.append(L_)
+        cache[key]=(np.array(co),dist);return cache[key]
+    vmax=[]
+    for p in mh['patterns']:
+        cand=[]
+        for n in p['stops']:
+            q=find(n);q=[c for c in q or [] if inner.contains(Point(c))]
+            if not find(n): miss.add(n)
+            cand.append(sorted(set(kt.query(np.array(q))[1].tolist())) if q else None)
+        ix=[i for i,c in enumerate(cand) if c]
+        if len(ix)<2: continue
+        r=leg([cand[i] for i in ix])
+        if not r: print('nespojitá trasa',p['line'],p['stops'][0],p['stops'][-1]);continue
+        co,dist=r
+        off=p['off'][0];kmh=max((b-a)/max(1,off[j]-off[i])*.06 for a,b,i,j in zip(dist,dist[1:],ix,ix[1:]));vmax.append((round(kmh),p['line'],p['stops'][ix[0]],p['stops'][ix[-1]]))
+        LN.append(dict(line=p['line'],kind=p['kind'],to=p['stops'][-1],path=np.round(co,1).ravel().tolist(),stops=[[p['stops'][i],round(q,1)] for i,q in zip(ix,dist)],off=[[o[i] for i in ix] for o in p['off']],trips=[[a+0,b,c] for a,b,c in p['trips']]))
+    print('tras MHD',len(LN),'z',len(mh['patterns']),'bez polohy:',sorted(miss));print('nejrychlejší úseky km/h',sorted(vmax,reverse=True)[:12])
     allst=[(name(x),geo(x).centroid.coords[0]) for x in T('infrastructure') if x['class']=='bus_stop']
     allst=[[n or '',round(p[0],1),round(p[1],1)] for n,p in allst if X0<p[0]<X1 and Y0<p[1]<Y1]
     lab=[[b['nm'],round(b['c'][0]),round(b['c'][1]),round(b['eave'])] for b in R if b['nm'] and b['A']>50]
     (H*100).round().astype(np.int16).tofile(OUT+'terrain.bin')
-    json.dump(dict(bounds=[X0,X1,Y0,Y1],cell=CELL,nx=NX,ny=NY,baseAlt=BASE,origin=[LON0,LAT0],bins=M,mhd=dict(source=mh['source'],lines=LN),stops=allst,labels=lab),open(OUT+'city.json','w'),ensure_ascii=False,separators=(',',':'))
+    json.dump(dict(bounds=[X0,X1,Y0,Y1],cell=CELL,nx=NX,ny=NY,baseAlt=BASE,origin=[LON0,LAT0],bins=M,mhd=dict(source=mh['source'],start=mh['start'],services=mh['services'],lines=LN),stops=allst,labels=lab),open(OUT+'city.json','w'),ensure_ascii=False,separators=(',',':'))
 if __name__=='__main__': main()
