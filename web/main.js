@@ -24,7 +24,7 @@ const $=i=>document.getElementById(i), clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),
 const Q=new URLSearchParams(location.search), TEST=Q.has('test'), MOBILE=matchMedia('(pointer:coarse)').matches;
 const step=()=>new Promise(r=>setTimeout(r,0));
 // ---------- načtení
-let done=0;const TOTAL=19.4e6;
+let done=0;const TOTAL=17.1e6;
 async function get(u){const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);const rd=r.body.getReader(),c=[];let n=0;for(;;){const{done:d,value:v}=await rd.read();if(d)break;c.push(v);n+=v.length;done+=v.length;$('lp').style.width=clamp(done/TOTAL*80,0,80)+'%'}const b=new Uint8Array(n);let o=0;for(const x of c){b.set(x,o);o+=x.length}return b.buffer}
 const img=async u=>createImageBitmap(new Blob([await get(u)]),{imageOrientation:'flipY'});
 const TY={u1:Uint8Array,u2:Uint16Array,u4:Uint32Array,i2:Int16Array,i4:Int32Array};
@@ -52,7 +52,7 @@ function patch(m,o){m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,o.u||{},o.u
  .replace('#include <color_fragment>',`#include <color_fragment>\nxE=vec3(0.);xR=.9;{${o.c||''}}`)
  .replace('#include <roughnessmap_fragment>',`float roughnessFactor=xR;`)
  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>\n${o.n||''}`)
- .replace('#include <emissivemap_fragment>',`totalEmissiveRadiance+=xE;`)};m.customProgramCacheKey=()=>o.k;return m}
+ .replace('#include <emissivemap_fragment>',`totalEmissiveRadiance+=xE;`).replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor.rgb=min(gl_FragColor.rgb,vec3(7.));')};m.customProgramCacheKey=()=>o.k;return m}
 const std=o=>new T.MeshStandardMaterial({roughness:.9,metalness:0,...o});
 let scene,cam,ren,ctl,sunL,hemi,skyM,pm,envRT,world;
 // ---------- terén a plochy
@@ -72,9 +72,9 @@ function terrain(){const sx=(NX-1)/NT,sy=(NY-1)/NT,N=(k,i,j)=>HT[clamp(j,0,NY-1)
   for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){const I=t.i*sx+i,J=t.j*sy+j;p.set([X0+I*CELL,N(0,I,J),-(Y0+J*CELL)],k*3);const v=V3.set(N(0,I-1,J)-N(0,I+1,J),2*CELL,N(0,I,J+1)-N(0,I,J-1)).normalize();nr.set([v.x,v.y,v.z],k*3)}
   for(let j=0,o=0;j<sy;j++)for(let i=0;i<sx;i++,o+=6){const a=j*w+i;ix.set([a,a+1,a+w,a+1,a+w+1,a+w],o)}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('normal',new T.BufferAttribute(nr,3));g.setIndex(new T.BufferAttribute(ix,1));
-  const m=new T.Mesh(g,patch(std({}),{k:'ter',u:t.u,c:`vec2 q=(vec2(vW.x,-vW.z)-bnd.xz)/(bnd.yw-bnd.xz);if(texture2D(waterMap,q).r>.5)discard;
-  vec3 c=orto(vW);float d=length(vW-cameraPosition),near=1.-smoothstep(25.,260.,d);float gr=smoothstep(-.005,.03,c.g-c.b);if(near>0.){vec3 b=textureLod(oMap,q*oUV.xy+oUV.zw,4.).rgb;b=pow(b,vec3(1.12))*1.42;c=mix(c,mix(b,vec3(dot(b,vec3(.333))),.5),near*(1.-gr)*.85);}
-  float dt=mix(dot(texture2D(tAsph,vW.xz*.23).rgb,vec3(.333))/.075,dot(texture2D(tGrass,vW.xz*.23).rgb,vec3(.333))/.17,gr);c*=mix(1.,clamp(dt,.45,1.7),near*.75);c*=.94+.12*ns(vW.xz*.21);
+  const m=new T.Mesh(g,patch(std({}),{k:'ter',u:t.u,c:`vec2 q=(vec2(vW.x,-vW.z)-bnd.xz)/(bnd.yw-bnd.xz);vec3 wm=texture2D(waterMap,q).rgb;if(wm.r>.5)discard;float pv=smoothstep(.4,.6,wm.g);
+  vec3 c=orto(vW);float d=length(vW-cameraPosition),near=1.-smoothstep(25.,260.,d);float gr=smoothstep(-.005,.03,c.g-c.b);if(near>0.){vec3 b=textureLod(oMap,q*oUV.xy+oUV.zw,4.).rgb;b=pow(b,vec3(1.12))*1.42;c=mix(c,mix(b,vec3(dot(b,vec3(.333))),.5),near*(1.-gr)*mix(.85,.5,pv));}
+  float dt=mix(dot(texture2D(tAsph,vW.xz*.23).rgb,vec3(.333))/.075,dot(texture2D(tGrass,vW.xz*.23).rgb,vec3(.333))/.17,gr);c*=mix(1.,clamp(dt,.45,1.7),near*.75*(1.-pv));if(pv>0.)c*=mix(1.,.86*clamp(dot(texture2D(tCob,vW.xz*.42).rgb,vec3(.333))/.115,.3,1.8),pv*(1.-smoothstep(40.,190.,d)));c*=.94+.12*ns(vW.xz*.21);
   xR=mix(.94,.42,wet*(1.-gr));float s=snow*smoothstep(.0,.25,snow*1.3-ns(vW.xz*.12)*.35)*mix(.62,.96,gr);diffuseColor.rgb=mix(c*mix(1.,.72,wet),vec3(.86,.89,.93),s);xE=diffuseColor.rgb*lampL(0.)*1.05;`}));m.receiveShadow=true;world.add(m)}
  const r=new T.RingGeometry(4300,16000,64,1);r.rotateX(-Math.PI/2);const o=new T.Mesh(r,patch(std({color:0x4d5638}),{k:'far',c:`diffuseColor.rgb*=.75+.5*ns(vW.xz*.004)*ns(vW.xz*.0013+4.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),snow*.85);`}));o.position.y=-14;world.add(o)}
 const V3=new T.Vector3();
@@ -106,7 +106,7 @@ function roadsMesh(){const r=B.roads,P=[],UV=[],K=[],I=[];let o=0,nv=0;
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('ruv',new T.Float32BufferAttribute(UV,2));g.setAttribute('kd',new T.Uint8BufferAttribute(K,1));const nr=new Int8Array(nv*3);for(let i=0;i<nv;i++)nr[i*3+1]=127;g.setAttribute('normal',new T.BufferAttribute(nr,3,true));g.setIndex(I);
  const m=new T.Mesh(g,patch(std({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}),{k:'rd',u:tiles[0].u0,vd:'attribute vec2 ruv;attribute float kd;varying vec2 vR;flat varying float vK;',v:'vR=ruv;vK=kd;transformed.y+=(18.-(kd>15.5?1.:kd))*distance(cameraPosition,position)*.000035;',fd:'varying vec2 vR;flat varying float vK;',c:`vec3 a=texture2D(tAsph,vW.xz*.16).rgb;float s=.35,fw=fwidth(vR.x)+.001;float far=smoothstep(.8,.15,fw);vec3 c=a*1.02*(.88+.2*ns(vW.xz*.12));xR=mix(.88,.26,wet);
  if(vK<5.5&&vR.x<50.){float w=vK<.5?5.:vK<1.5?4.5:vK<2.5?4.25:vK<3.5?3.75:vK<4.5?3.5:2.8;float e=abs(vR.x);if(vK<4.5){float cl=smoothstep(.09+fw,.09,e)*step(.5,fract(vR.y/9.))+smoothstep(.07+fw,.07,abs(e-w+.35))*.8;c=mix(c,vec3(.8),clamp(cl,0.,1.)*far*.8*(1.-snow*.6));}c*=1.-.12*smoothstep(.5,.0,abs(e-1.2));}
- else if(vK>6.5&&vK<9.5&&length(vW.xz-vec2(20.,20.))<420.){c=texture2D(tCob,vW.xz*.45).rgb*1.25;s=.45;}
+ else if(vK>6.5&&vK<9.5&&length(vW.xz-vec2(20.,20.))<420.){c=texture2D(tCob,vW.xz*.45).rgb;c=mix(c,vec3(dot(c,vec3(.333))),.72)*vec3(1.42,1.4,1.35);s=.45;}
  else if(vK>8.5&&vK<10.5||vK>12.5&&vK<13.5){c=mix(vec3(.42,.41,.39),vec3(.33),step(.93,max(fract(vW.x*1.6),fract(vW.z*1.6)))*far*.5)*(.85+.3*ns(vW.xz*.5));s=.5;}
  else if(vK>10.5&&vK<11.5)c=a*vec3(1.15,.95,.88);
  else if(vK>11.5&&vK<15.5){c=vec3(.42,.36,.27)*(.8+.4*ns(vW.xz));s=.75;xR=.95;}
@@ -196,7 +196,10 @@ function sky(){skyM=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,unifo
  #include <colorspace_fragment>
  }`});const m=new T.Mesh(new T.SphereGeometry(10,48,24),skyM);m.frustumCulled=false;m.renderOrder=-1;return m}
 let WX={cloud:.35,temp:null,precip:0,snowing:false,depth:0,wind:0,vis:24000,live:false},HR=null,envKey='',skyMesh;
-async function weather(){try{const v='temperature_2m,cloud_cover,precipitation,snowfall,snow_depth,visibility,wind_speed_10m,weather_code',r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=48.975&longitude=14.474&hourly=${v}&minutely_15=temperature_2m&past_days=1&forecast_days=3&timeformat=unixtime`,{signal:AbortSignal.timeout(25000)});if(!r.ok)throw 0;HR=(await r.json()).hourly;$('wx').textContent='Počasí je aktuální (Open-Meteo), posuvník času ukazuje předpověď.'}catch{$('wx').textContent='Živé počasí se tady nenačetlo, obloha je proto jen ilustrační.';if(!HR)setTimeout(weather,45e3)}lightT=-1e9;setTimeout(wxPanel,50)}
+// předpověď se drží 15 minut i přes znovunačtení stránky; při vyčerpaném limitu služby se neopakuje dřív
+async function weather(){const K='pocasi1',st=v=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(K));localStorage.setItem(K,JSON.stringify(v))}catch{return null}},old=st();let ok=old&&Date.now()-old.t<14*6e4?old.h:null,lim=false;
+ if(!ok)try{const v='temperature_2m,cloud_cover,precipitation,snowfall,snow_depth,visibility,wind_speed_10m,weather_code',r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=48.975&longitude=14.474&hourly=${v}&past_days=1&forecast_days=3&timeformat=unixtime`,{signal:AbortSignal.timeout(25000)});lim=r.status==429;if(!r.ok)throw 0;ok=(await r.json()).hourly;st({t:Date.now(),h:ok})}catch{if(old&&Date.now()-old.t<6*36e5)ok=old.h;else if(!lim)setTimeout(weather,6e4)}
+ if(ok)HR=ok;$('wx').textContent=HR?'Počasí je z předpovědního modelu Open-Meteo pro danou hodinu, posuvník času ukazuje předpověď.':'Skutečné počasí se teď nenačetlo, obloha je proto jen ilustrační.';lightT=-1e9;setTimeout(wxPanel,50)}
 // zvolené počasí je simulace a v záhlaví je tak vždy napsané
 const SIM={sun:['jasno',{cloud:.05,precip:0,snowing:false,depth:0,wind:6,vis:30000}],cloud:['zataženo',{cloud:1,precip:0,snowing:false,depth:0,wind:14,vis:14000}],rain:['déšť',{cloud:1,precip:3,snowing:false,depth:0,wind:22,vis:7000}],snow:['sněžení',{cloud:1,precip:1.6,snowing:true,depth:.12,wind:10,vis:3500}],fog:['mlha',{cloud:.9,precip:0,snowing:false,depth:0,wind:2,vis:260}]};let sim=null;
 const WC=c=>c<1?'jasno':c<3?'polojasno':c==3?'zataženo':c<49?'mlha':c<58?'mrholení':c<68?'déšť':c<78?'sněžení':c<83?'přeháňky':c<87?'sněhové přeháňky':'bouřka';
@@ -292,7 +295,7 @@ function tick(now,force){const dt=Math.min(.1,(now-pt)/1000||.016);pt=now;frame+
  if(!TEST){fpsA+=dt;if(++fpsN==50){const a=fpsA/50;if(a>.034&&dpr>.8){dpr=Math.max(.8,dpr*.85);resize()}fpsA=fpsN=0}}}
 async function main(){
  C=JSON.parse(new TextDecoder().decode(await get('data/city.json')));[X0,X1,Y0,Y1]=C.bounds;CELL=C.cell;NX=C.nx;NY=C.ny;U.bnd.value.set(X0,X1,Y0,Y1);
- const names=['buildings','water','roads','trees','lamps'],J=u=>get(u).then(b=>JSON.parse(new TextDecoder().decode(b))),detP=J('data/detail.json'),detB=get('data/detail.bin'),netP=Promise.all([J('data/mhd.json'),J('data/net.json')]),trP=J('data/trains.json'),R=await Promise.all([...names.map(n=>get(`data/${n}.bin`)),get('data/terrain.bin'),...['orto/all.webp','data/water.png','tex/roof.jpg','tex/asphalt.jpg','tex/cobble.jpg','tex/grass.jpg','tex/plaster.jpg'].map(img)]);
+ const names=['buildings','water','roads','trees','lamps'],J=u=>get(u).then(b=>JSON.parse(new TextDecoder().decode(b))),detP=J('data/detail.json'),detB=get('data/detail.bin'),netP=Promise.all([J('data/mhd.json'),J('data/net.json')]),trP=J('data/trains.json'),R=await Promise.all([...names.map(n=>get(`data/${n}.bin`)),get('data/terrain.bin'),...['orto/all.webp','data/water.png','tex/roof.webp','tex/asphalt.webp','tex/cobble.webp','tex/grass.webp','tex/plaster.webp'].map(img)]);
  names.forEach((n,i)=>{B[n]={};for(const[k,[o,t,c]]of Object.entries(C.bins[n]))B[n][k]=new TY[t](R[i],o,c)});HT=new Int16Array(R[5]);
  $('lt').textContent='Stavím domy, ulice a stromy…';await step();
  ren=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',reversedDepthBuffer:true,preserveDrawingBuffer:TEST});ren.domElement.setAttribute('aria-label','3D model města');ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;ren.shadowMap.autoUpdate=false;ren.toneMapping=T.ACESFilmicToneMapping;document.body.prepend(ren.domElement);

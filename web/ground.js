@@ -20,7 +20,7 @@ export class Streets {
     this.mat = patch(std({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6}), {k: 'gs', u, vd: 'attribute vec4 gv;varying vec3 vR;flat varying float vK;', v: 'vR=gv.xyz;vK=gv.w;', fd: 'varying vec3 vR;flat varying float vK;', c: `${f}
       float fw=fwidth(vR.x)+.001,e=vR.z-abs(vR.x);vec3 asp=texture2D(tAsph,vW.xz*.16).rgb*(.92+.2*ns(vW.xz*.12));vec3 c=asp;xR=mix(.88,.26,wet);float s=.45;
       if(vK>.5&&vK<1.5||vK>2.5&&vK<3.5){vec2 q=vK<2.?vW.xz*vec2(5.,10.)+vec2(.5*mod(floor(vW.z*10.),2.),0.):vW.xz*.4;vec2 g=abs(fract(q)-.5);float j=smoothstep(.44,.5,max(g.x,g.y));c=vec3(.27,.255,.24)*(.8+.3*mix(.5,h1(floor(q)),smoothstep(.12,.02,fw)))*(1.-.45*j*smoothstep(.12,.02,fw));}
-      if(vK>1.5&&vK<2.5)c=texture2D(tCob,vW.xz*.42).rgb*.92;
+      if(vK>1.5&&vK<2.5){c=texture2D(tCob,vW.xz*.42).rgb;c=mix(c,vec3(dot(c,vec3(.333))),.72)*vec3(1.12,1.1,1.06);}
       if(vK>3.5)c=vec3(.33,.29,.23)*(.75+.4*ns(vW.xz*2.));
       if(vK<.5){float pt=ns(vW.xz*.09+7.);c*=1.-.16*smoothstep(.55,.62,pt)+.1*smoothstep(.3,.2,pt);c*=1.-.1*smoothstep(.5,.0,abs(abs(vR.x)-1.45));c=mix(c,c*.72,smoothstep(.45,.0,e)*.7);}
       vec3 oc=textureLod(oMap,(vec2(vW.x,-vW.z)-bnd.xz)/(bnd.yw-bnd.xz)*oUV.xy+oUV.zw,5.).rgb;c*=mix(1.,clamp(dot(oc,vec3(.333))/.2,.75,1.3),.4);

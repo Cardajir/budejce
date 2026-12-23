@@ -139,6 +139,15 @@ def main():
             g = LineString([xy(p) for p in e['geometry']]).simplify(.15); ht = re.match(r'\d+(\.\d+)?', t.get('height', ''))
             lines.append([('fence', 'wall', 'hedge', 'retaining_wall').index(w), round(min(float(ht[0]), 3.5), 1) if ht else [1.5, 1.7, 1.3, .7][('fence', 'wall', 'hedge', 'retaining_wall').index(w)], np.round(np.array(g.coords), 1).ravel().tolist()])
     print({k: len(v) for k, v in f.items()}, 'plotů', len(lines))
+    # dlážděné plochy a náměstí do zeleného kanálu masky vody
+    from PIL import Image, ImageDraw
+    w = Image.open(D + 'water.png').split()[0]; m = Image.new('L', w.size); dr = ImageDraw.Draw(m); X0, X1, Y0, Y1 = json.load(open(D + 'city.json'))['bounds']; n = 0
+    sq = [[(-29, 40), (39, 29), (80, 22), (59, -82), (-21, -70), (-46, -66)]]   # náměstí Přemysla Otakara II. nemá v OSM plochu, obrys tvoří okolní ulice
+    for e in load('road'):
+        t = e.get('tags', {}); g = e.get('geometry') or []
+        if t.get('highway') == 'pedestrian' and len(g) > 4 and g[0] == g[-1] and t.get('surface') in ('sett', 'paving_stones', 'cobblestone', 'unhewn_cobblestone'): sq.append([xy(p) for p in g])
+    for p in sq: dr.polygon([((x - X0) / (X1 - X0) * w.width, (Y1 - y) / (Y1 - Y0) * w.height) for x, y in p], fill=255); n += 1
+    Image.merge('RGB', (w, m, Image.new('L', w.size))).save(D + 'water.png', optimize=True); print('dlážděných ploch', n)
     # přístřešky (nástupiště, čerpací stanice): střecha na sloupech místo plného domu
     can = []
     for i, t in enumerate(tag):

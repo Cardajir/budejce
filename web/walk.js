@@ -75,7 +75,7 @@ export class Walk {
   hud(p) {
     const P = this.mhd.plat, near = P.map(q => [Math.hypot(q.x - this.x, q.y - this.y), q]).filter(a => a[0] < 110 && a[1].lines.size).sort((a, b) => a[0] - b[0]);
     // ulice, na které postava stojí
-    const b = this.gs.nearest(this.x, this.y, r => r[2] >= 0), nm = this.place(this.x, this.y) || (b[0] < 18 ? this.names[b[1].r[2]] : ''); if (nm) this.street = nm; const sh = this.ride ? null : this.places.near(this.x, this.y, 9), q = sh && this.places.state(sh, p); $('street').textContent = this.ride ? '' : this.street; $('shop').textContent = sh ? sh.n + (q.open == null ? '' : ', ' + q.txt) : '';
+    const b = this.gs.nearest(this.x, this.y, r => r[2] >= 0), nm = this.place(this.x, this.y) || (b[0] < 18 ? this.names[b[1].r[2]] : ''); if (nm) this.street = nm; else if (b[0] > 45) this.street = ''; const sh = this.ride ? null : this.places.near(this.x, this.y, 9), q = sh && this.places.state(sh, p); $('street').textContent = this.ride ? '' : this.street; $('shop').textContent = sh ? sh.n + (q.open == null ? '' : ', ' + q.txt) : '';
     this.boards.forEach((d, i) => { const q = near[i]; d.g.visible = !!q && !this.ride; if (!q) { d.k = -1; return; } this.draw(d, q[1], p); });
     // karta s odjezdy u nejbližší zastávky
     if (this.ride) { const r = this.live().find(b => b.id == this.ride); if (r) { if (this.auto != 'r') { this.auto = 'r'; this.card({bus: r.id}); } const bt = $('board'); bt.hidden = !r.stand; bt.textContent = 'Vystoupit'; } return; }
