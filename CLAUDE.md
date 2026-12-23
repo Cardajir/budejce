@@ -5,7 +5,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 
 ## Pravidla
 - Nikdy nevydávat odhad nebo simulaci za živá data. V rozhraní je vždy napsáno, co je skutečné.
-- Web je bez buildu: `web/index.html`, `web/main.js`, `web/trees.js`. Data ve `web/data` generuje `tools/build_data.py`, dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
+- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely, `traffic` auta, `street` vedení a nástupiště, `buildings`, `ground`, `walk` první osoba, `people`, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
 - Souřadnice: metry od náměstí Přemysla Otakara II. (14.4741, 48.97475), v three.js je sever -z.
 - Vlastní úpravy barev patří v shaderu až za `color_fragment`, jinak je přenásobí barva vrcholu.
 
@@ -15,3 +15,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 - Živé polohy MHD: mpvnet.cz/jikord nemá veřejné API ani licenci k dalšímu použití. Neobcházet, je potřeba svolení provozovatele.
 - Google data o provozu se podle podmínek nesmějí zobrazit na jiné než Google mapě. Možná náhrada je TomTom s vlastním klíčem.
 - `web/index.html?test` zpřístupní `window.city.shot(čas, místo, počasí)` pro snímky.
+- Zastávky mají pro každý směr vlastní nástupiště (OSM). `build_net.py` vypíše, kolik se jich podařilo spárovat s řádem.
+- Názvy cílů vlaků: poslední zastávka s nástupem cestujících, ne poslední bod v datech (ten bývá depo).
+- Skupiny v poli `cells` se samy skrývají podle vzdálenosti od kamery. Nové opakované předměty přidávat přes `tiled()` ze `street.js`.
+- Simulované počasí musí mít v záhlaví nápis „simulace“.
