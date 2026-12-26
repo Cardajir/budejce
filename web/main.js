@@ -4,7 +4,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import{treeGeometries,treeMaterials,NearTrees}from'./trees.js';
 import{Grass}from'./grass.js';
 import{Air,CLOUDS,CLOUD_H}from'./air.js';
-import{BUS,CARS,BusFleet,CarFleet,carModel,carPaint}from'./vehicles.js';
+import{BUS,BusFleet}from'./vehicles.js';
+import{CARS,CarFleet,carModel,carPaint}from'./cars.js';
 import{Traffic}from'./traffic.js';
 import{Mhd}from'./mhd.js';
 import{Buildings}from'./buildings.js';
@@ -201,7 +202,7 @@ function parkSpots(){PK=new Map();const no=new Set;for(const L of[NET.crossings,
 function moveCars(dt,p){const hr=p.s/3600,wd=new Date(Date.UTC(p.y,p.m-1,p.d)).getUTCDay(),cx=cam.position.x,cz=cam.position.z,H=Math.max(10,cam.position.y-zat(cx,-cz)),look=clamp(H*1.1,60,1400),dx=ctl.target.x-cx,dz=ctl.target.z-cz,L=Math.hypot(dx,dz)||1,fx=cx+dx/L*Math.min(L,look),fz=cz+dz/L*Math.min(L,look);
  tr.region(fx,-fz,clamp(H*6,700,4200),hr,wd==0||wd==6);const sd=Math.min(dt*speed,.5),n=Math.ceil(sd/.12)||1,B=live.map(b=>({x:b.x,y:b.y,h:b.h,v:b.v,len:b.len})).concat(walk?.block()||[]);for(let i=0;i<n;i++)tr.step(sd/n,B,cx,-cz);
  cars.begin(cx,cz);let nb=beams.userData.n||0;const nt=U.night.value>.05,far=(MOBILE?1500:2600)**2;
- for(const c of tr.cars){const u=c.x-cx,v=-c.y-cz;if(u*u+v*v>far)continue;cars.put(c.m,c.paint,pose(c.x,c.y,c.h),c.brake);if(nt&&u*u+v*v<8e5&&nb<NC+MAXB)beams.setMatrixAt(nb++,pose(c.x+Math.cos(c.h)*1.1,c.y+Math.sin(c.h)*1.1,c.h))}
+ for(const c of tr.cars){const u=c.x-cx,v=-c.y-cz;if(u*u+v*v>far)continue;c.way=(c.way||0)+Math.min(9,Math.hypot(c.x-(c.lx??c.x),c.y-(c.ly??c.y)));c.lx=c.x;c.ly=c.y;cars.put(c.m,c.paint,pose(c.x,c.y,c.h),c.brake,c.way);if(nt&&u*u+v*v<8e5&&nb<NC+MAXB)beams.setMatrixAt(nb++,pose(c.x+Math.cos(c.h)*1.1,c.y+Math.sin(c.h)*1.1,c.h))}
  PK||parkSpots();if(H<420){const home=hr<6||hr>19?.8:hr<8||hr>16?.66:.46,work=hr>7&&hr<17?.86:hr<22?.62:.4,r2=(MOBILE?170:330)**2;for(let i=-2;i<3;i++)for(let j=-2;j<3;j++)for(const q of PK.get(((fx/200|0)+i)*4096+(-fz/200|0)+j)||[]){const u=q[0]-cx,v=-q[1]-cz;if(q[3]<(q[4]?work:home)&&u*u+v*v<r2)cars.put(q[5],q[6],pose(q[0],q[1],q[2]),-1)}}
  ppl.ex=cx;ppl.ey=-cz;ppl.step(sd,fx,-fz,MOBILE?110:170,hr,H<130);cars.end();beams.count=nb;beams.visible=nb>0;beams.instanceMatrix.needsUpdate=true;if(frame%3==1)lights.update(cx,cz)}
 // ---------- obloha

@@ -1,6 +1,6 @@
 // Silniční doprava. Není živá: hustota vychází ze sčítání dopravy (ŘSD 2020), jinde z odhadu podle třídy silnice,
 // a z obvyklého průběhu dne. Řidiči drží odstup (model IDM), stojí na semaforech, dávají přednost a čekají za autobusy.
-import {CARS, carModel, carPaint} from './vehicles.js';
+import {CARS, carModel, carPaint} from './cars.js';
 
 const DAY = [.6, .4, .3, .4, .9, 2.6, 5.6, 7.6, 6.8, 5.7, 5.6, 5.9, 6, 6.2, 7.3, 8, 7.6, 6.2, 4.6, 3.4, 2.4, 1.7, 1.2, .8];   // % denního počtu
 const END = [1.5, 1.1, .8, .7, .7, 1, 1.8, 2.8, 4.6, 6.2, 7, 7, 6.4, 6.2, 6.6, 6.8, 6.9, 6.6, 6, 4.8, 3.6, 2.8, 2.2, 1.7];
