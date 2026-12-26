@@ -5,6 +5,8 @@ import {BUS} from './vehicles.js';
 import {box, cyl} from './street.js';
 const $ = i => document.getElementById(i), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), hm = m => { m = (Math.floor(m) % 1440 + 1440) % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 
+const FOUNT = [16, -22];   // Samsonova kašna, stejně jako v landmarks() v main.js
+
 export class Walk {
   constructor(o) {
     Object.assign(this, o); this.on = false; this.x = this.y = this.h = 0; this.yaw = this.pitch = 0; this.v = [0, 0]; this.keys = {}; this.joy = [0, 0]; this.bob = 0; this.ride = null; this.auto = null; this.street = '';
@@ -29,6 +31,7 @@ export class Walk {
   // stěny domů: poloha se odsune na nejbližší volné místo
   solid(x, y, r = .38) {
     const b = this.bld.b, B = this.bld; let hit = false;
+    { const dx = x - FOUNT[0], dy = y - FOUNT[1], d = Math.hypot(dx, dy) || .1; if (d < 9.9) { x = FOUNT[0] + dx / d * 9.9; y = FOUNT[1] + dy / d * 9.9; hit = true; } }
     for (let pass = 0; pass < 3; pass++) {
       let best = null;
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of B.near.get(B.key(x + i * 100, y + j * 100)) || []) {
@@ -51,6 +54,8 @@ export class Walk {
   to(x, y) {
     this.ride = null; const b = this.gs.nearest(x, y, r => r[1] > 1 && !r[9]);
     if (b[0] < 200) { const {A, B, L, w, r} = b[1], h = Math.atan2(B[1] - A[1], B[0] - A[0]); this.yaw = h; if (b[0] < 45) { const o = r[1] > 7 ? .6 : w + 1.1; x = A[0] + (B[0] - A[0]) * b[2] + Math.sin(h) * o; y = A[1] + (B[1] - A[1]) * b[2] - Math.cos(h) * o; } }
+    // uprostřed náměstí je kašna: postaví se před ni s výhledem na Černou věž
+    if (Math.hypot(x - FOUNT[0], y - FOUNT[1]) < 17) { x = FOUNT[0] - 17; y = FOUNT[1] - 17; this.yaw = .72; }
     [this.x, this.y] = this.solid(x, y); this.pitch = .03; this.h = this.zat(this.x, this.y); this.v = [0, 0];
   }
   // postaví se k označníku čelem k tabuli s odjezdy
