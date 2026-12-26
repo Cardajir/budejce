@@ -5,7 +5,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 
 ## Pravidla
 - Nikdy nevydávat odhad nebo simulaci za živá data. V rozhraní je vždy napsáno, co je skutečné.
-- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely MHD, `cars` modely aut, `traffic` provoz aut, `street` vedení a nástupiště, `buildings`, `ground`, `walk` první osoba, `people` pohyb chodců, `figures` jejich postavy, `trees` stromy, `grass` tráva, `air` mraky, kouř a ptáci, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `post` dokreslení obrazu, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
+- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely MHD, `cars` modely aut, `traffic` provoz aut, `street` vedení a nástupiště, `buildings`, `ground`, `walk` první osoba, `people` pohyb chodců, `figures` jejich postavy, `trees` stromy, `grass` tráva, `air` mraky, kouř a ptáci, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `horizon` kopce za městem, `post` dokreslení obrazu, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
 - Souřadnice: metry od náměstí Přemysla Otakara II. (14.4741, 48.97475), v three.js je sever -z.
 - Vlastní úpravy barev patří v shaderu až za `color_fragment`, jinak je přenásobí barva vrcholu.
 
@@ -32,3 +32,5 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 - Výpočet provozu běží po 0,1 s (`simulate` v `main.js`), kreslí se plynule mezi kroky (`Bus.draw`, `Traffic.draw`). Vzdálená auta se počítají třikrát řidčeji.
 - Zaparkovaná auta v pruhu, na trase MHD nebo v jiném autě vynechává `parkCell`.
 - `node tools/check_overlap.mjs 7.5 60` spočítá překryvy, zpoždění a zácpy; po zásahu do provozu musí být překryvů nula i po 15 minutách (`7 900 1 0 0 1500`).
+- Krajina za městem (`horizon.js`, data z `tools/build_horizon.py`) začíná na okraji města a sahá 45 km daleko, načítá se až po spuštění. Rozměry sítě musí být v obou souborech stejné. Viditelnost z předpovědi od 20 km výš se násobí dvěma, protože model ji uvádí nejvýš kolem 24 km a Kleť je 18 km daleko.
+- Paprsky slunce a mlhu nad řekou počítá `voM` v `post.js` z mapy stínů, na pomalém telefonu se vypnou jako první (`fx.vol`). Mlha je odhad z vlhkosti, větru a teploty, v textu „O modelu“ to musí zůstat napsané.

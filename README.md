@@ -44,5 +44,6 @@ a otevřít http://localhost:8000. Hotová data jsou ve `web/data` a `web/orto`.
 ## Zdroje a licence
 
 - Letecký snímek, výškové modely DMR 5G a DMP: © ČÚZK (CC BY 4.0), upraveno.
+- Kopce na obzoru: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) na AWS (EU-DEM vytvořený s podporou programu Copernicus Evropské unie, NASA SRTM).
 - Mapová data: © přispěvatelé OpenStreetMap (ODbL), Overture Maps, Microsoft ML Buildings (ODbL). Odvozená data ve `web/data` jsou také pod ODbL.
 - Jízdní řády: CIS JŘ (MHD ve formátu JDF, vlaky CZPTTCIS). Intenzity dopravy: ŘSD, celostátní sčítání 2020. Textury: Poly Haven (CC0). Počasí: Open-Meteo (CC BY 4.0).

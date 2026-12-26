@@ -103,7 +103,10 @@ export class Buildings {
       c: `
  float st=vI.x,sd=vI.y;vec3 c=diffuseColor.rgb;vec2 fw=fwidth(vB.xy)+1e-4;xN=vec3(0.);
  if(vI.w==1.){
-  if(vB.z<.5){vec3 t=texture2D(tRoof,vB.xy*.3).rgb;float l=dot(t,vec3(.4,.4,.2))/.17;float dt=mix(clamp(l,.45,1.5),1.,smoothstep(.02,.3,max(fw.x,fw.y)));vec3 fn=normalize(cross(dFdx(vW),dFdy(vW)));if(st!=6.&&st!=7.)c=mix(c*.8,orto(vW),.88*smoothstep(.38,.55,abs(fn.y)));c*=mix(1.,dt,.7);xB=l*.02*smoothstep(.12,.02,max(fw.x,fw.y));}
+  if(vB.z<.5){vec3 t=texture2D(tRoof,vB.xy*.3).rgb;float l=dot(t,vec3(.4,.4,.2))/.17;float dt=mix(clamp(l,.45,1.5),1.,smoothstep(.02,.3,max(fw.x,fw.y)));vec3 fn=normalize(cross(dFdx(vW),dFdy(vW)));if(st!=6.&&st!=7.)c=mix(c*.8,orto(vW),.88*smoothstep(.38,.55,abs(fn.y)));c*=mix(1.,dt,.7);
+   // každá taška trochu jiná, na severní straně mech a dole tmavší pruhy od vody
+   if(st!=3.){float nr=1.-smoothstep(.04,.2,max(fw.x,fw.y)),a=h1(floor(vec2(vB.x*4.6,vB.y*3.1))+sd);c*=1.+(a-.5)*.26*nr;c=mix(c,c*vec3(.55,.5,.5),step(.965,a)*nr*.7);float ms=smoothstep(.5,.78,ns(vB.xy*.55+sd)*.6+ns(vB.xy*2.7)*.4-vG.z*.12)*h1(vec2(sd,17.));c=mix(c,vec3(.075,.085,.04)*(.7+.7*a),ms*.5);c*=1.-.16*smoothstep(.5,.9,ns(vec2(vB.x*2.3+sd,vB.y*.18)));}
+   xB=l*.02*smoothstep(.12,.02,max(fw.x,fw.y));}
   else{if(st<5.5||st>7.5)c=mix(c*.7,orto(vW),.9);xR=mix(.93,.4,wet);c*=1.-.18*ln(fract(vB.x)-.5,.02,fw.x)*step(fw.x,.2);}
   c*=mix(1.,.75,wet);c=mix(c,vec3(.88,.91,.95),snow*(vB.z<.5?.86:.95));xE=c*lampL(vB.w)*.5;
  }else{
@@ -173,6 +176,8 @@ export class Buildings {
     if(orn&&!shop){float fr=bx(p,ce,h+.15,fw);c=mix(c,trim,fr*.9);if((si&1)==0&&row>.5&&row<fl-.5+step(fl,2.5)){float rm=bx(p,ce+vec2(0.,h.y+.27),vec2(h.x+.24,.07),fw);c=mix(c,trim*1.03,rm);c*=1.-.35*bx(p,ce+vec2(0.,h.y+.16),vec2(h.x+.22,.035),fw);
       if(st==8.&&row<1.5){float tr=smoothstep(fw.y,-fw.y,p.y-(ce.y+h.y+.34)-(h.x+.24-abs(p.x))*.42)*step(ce.y+h.y+.3,p.y)*step(abs(p.x),h.x+.24);c=mix(c,trim,tr);}}}
     else if(!shop&&(st==0.||st==9.)&&(si&3)==2)c=mix(c,trim,bx(p,ce,h+.11,fw)*.7);
+    // stékání od rohů parapetu
+    if(!shop&&!door&&!gate&&!gar&&st!=11.&&st!=3.){float dn=ce.y-h.y-p.y,sx=abs(abs(p.x)-h.x-.04);c*=1.-(.06+.2*rn)*smoothstep(.16,.02,sx+.05*ns(vec2(p.y*3.,rn*9.)))*step(0.,dn)*exp(-max(dn,0.)*1.7)*ns(vec2(p.x*14.+rn*7.,p.y*.8))*1.7;}
     float o=bx(p,ce,h,fw);vec2 q=p+pv*dp;float in_=bx(q,ce,h,fw),near=1.-smoothstep(.03,.12,fw.x);
     // ostění: strany ve stínu, parapet světlejší
     vec3 rev=base*(q.y<ce.y-h.y?.85:q.y>ce.y+h.y?.42:.6);c=mix(c,rev,o*(1.-in_));
