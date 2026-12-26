@@ -28,3 +28,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 - Postavy (`web/people/`, Rocketbox, MIT, licenci nechat u souborů) převádí `tools/build_people.cjs`. `WHO` určuje, kdo chodí v zimě a kdo v létě. Pohyb je v textuře kostí, pózy skládá `Figures.bake`. Stojící lidé mají náhodu se semínkem, aby při pohybu kamery nepřeskakovali.
 - `cars.js`: shader auta kreslí podle atributu `q` (poloha před zaoblením karoserie, `w` = výška v řezu), ne podle skutečné polohy. Mění se vždy společně s `carGeo`.
 - Parapety a šambrány v `buildings.js` (`cell`) musí mít stejné rozměry jako okna ve shaderu.
+- Vozidla se nesmějí překrývat. `Traffic.step` posouvá auta i autobusy: každé má obrysy (`boxes`), dívá se po vlastní dráze (`look`) a krok, který by se dotkl cizího obrysu, se zruší. Autobus dohání polohu podle řádu (`Bus.move` v `mhd.js`), nikdy na ni neskočí. Nový druh překážky potřebuje `boxes` s odkazem `o` na vlastníka, který má `v`.
+- Výpočet provozu běží po 0,1 s (`simulate` v `main.js`), kreslí se plynule mezi kroky (`Bus.draw`, `Traffic.draw`). Vzdálená auta se počítají třikrát řidčeji.
+- Zaparkovaná auta v pruhu, na trase MHD nebo v jiném autě vynechává `parkCell`.
+- `node tools/check_overlap.mjs 7.5 60` spočítá překryvy, zpoždění a zácpy; po zásahu do provozu musí být překryvů nula i po 15 minutách (`7 900 1 0 0 1500`).

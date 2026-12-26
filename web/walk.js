@@ -76,7 +76,7 @@ export class Walk {
     if ((this.n = (this.n || 0) + 1) % 12 == 1) this.hud(p);
   }
   // překážka pro řidiče, když postava stojí ve vozovce
-  block() { if (!this.on || this.ride) return []; const o = []; for (const e of this.tr.near(this.x, this.y)) { const q = this.tr.proj(e, this.x, this.y); if (q[0] < (e.one ? e.lanes * 1.6 : 3.1) && !o.some(b => Math.cos(b.h - q[2]) > .9)) o.push({x: this.x, y: this.y, h: q[2], v: 0, len: 1, ped: 1}); } return o; }
+  block() { if (!this.on || this.ride) return []; const o = []; for (const e of this.tr.near(this.x, this.y)) { const q = this.tr.proj(e, this.x, this.y); if (q[0] < (e.one ? e.lanes * 1.6 : 3.1) && !o.some(b => Math.cos(b.h - q[2]) > .9)) o.push({x: this.x, y: this.y, h: q[2], v: 0, len: 1, ped: 1}); } for (const b of o) { b.box = {x: b.x, y: b.y, h: b.h, l: 2.4, w: 2.2, o: b}; b.boxes = [b.box]; } return o; }
   hud(p) {
     const P = this.mhd.plat, near = P.map(q => [Math.hypot(q.x - this.x, q.y - this.y), q]).filter(a => a[0] < 110 && a[1].lines.size).sort((a, b) => a[0] - b[0]);
     // ulice, na které postava stojí
