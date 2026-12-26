@@ -5,7 +5,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 
 ## Pravidla
 - Nikdy nevydávat odhad nebo simulaci za živá data. V rozhraní je vždy napsáno, co je skutečné.
-- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely, `traffic` auta, `street` vedení a nástupiště, `buildings`, `ground`, `walk` první osoba, `people`, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
+- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely, `traffic` auta, `street` vedení a nástupiště, `buildings`, `ground`, `walk` první osoba, `people`, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `post` dokreslení obrazu, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
 - Souřadnice: metry od náměstí Přemysla Otakara II. (14.4741, 48.97475), v three.js je sever -z.
 - Vlastní úpravy barev patří v shaderu až za `color_fragment`, jinak je přenásobí barva vrcholu.
 
@@ -19,3 +19,6 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 - Názvy cílů vlaků: poslední zastávka s nástupem cestujících, ne poslední bod v datech (ten bývá depo).
 - Skupiny v poli `cells` se samy skrývají podle vzdálenosti od kamery. Nové opakované předměty přidávat přes `tiled()` ze `street.js`.
 - Simulované počasí musí mít v záhlaví nápis „simulace“.
+- Hloubka je obrácená (`reversedDepthBuffer`), proto má `shadow.bias` kladné znaménko. Se záporným se domy zastíní samy a slunce zmizí.
+- `patch(..., {b: 1})` zapne hrbolatost z výšky `xB` v metrech. Alfa obrazu nese značku pro odrazy: 3 voda, 2 vozovka, jinak nejvýš 1. Průhledné vrstvy na zemi ji nesmějí přepsat (`keep` v `ground.js`).
+- `web/index.html?nopost` vypne dokreslení (AO, odrazy, záře, ladění barev). Na pomalém telefonu se AO a odrazy vypnou samy.

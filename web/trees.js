@@ -143,7 +143,9 @@ export function treeMaterials(patch, std, U) {
       if(vK<1.5)c=mix(vec3(.15,.12,.095)*(.85+.4*vS),leafCol*mix(vec3(.8,.9,.8),vec3(1.35,1.12,1.1),vS)*b*mix(.55,1.15,smoothstep(.3,.95,vL.y)),leaf);
       else c=mix(vec3(.04,.075,.04),vec3(.06,.1,.045),vS)*b*mix(.7,1.2,vL.y);}
      c=mix(c,vec3(.85),snow*(vK>1.5?.5:.3)*smoothstep(.35,.7,ns(vL.xz*30.+vL.y*22.)));
-     diffuseColor.rgb=c;diffuseColor.a=a;xR=.95;xE=c*lampL(vL.y*9.)*1.3;`,
+     diffuseColor.rgb=c;diffuseColor.a=a;xR=.95;xE=c*lampL(vL.y*9.)*1.3;
+     // slunce prosvítající listím
+     if(vK>.5&&vK<1.5&&leaf>0.)xE+=leafCol*vec3(1.7,1.75,.7)*sunC*pow(max(dot(normalize(vW-cameraPosition),sunD),0.),4.)*texture2D(tTree,vT).b*smoothstep(.25,.9,vL.y)*.3*leaf;`,
     n: 'normal=normalize(vNormal);'
   });
   const dep = new T.MeshDepthMaterial({side: T.DoubleSide});
