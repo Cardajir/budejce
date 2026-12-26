@@ -37,6 +37,8 @@ a otevřít http://localhost:8000. Hotová data jsou ve `web/data` a `web/orto`.
 - MHD a vlaky jedou podle jízdního řádu, ne podle GPS. Zpoždění model nezná. Typ vozu MHD je podle obvyklého nasazení na lince.
 - Auta: 30 skutečných modelů, hustota podle sčítání ŘSD 2020 a denní doby, ne živý provoz.
 - Chodci, vzhled vlaků, fasády a okna jsou ilustrační. Tvar mraků, kouř z komínů, ptáci a stébla trávy také; oblačnost, vítr a teplota, které je řídí, jsou z Open-Meteo.
+- Postavy chodců jsou z knihovny [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (© 2020 Microsoft, licence MIT, plné znění ve `web/people/LICENSE-ROCKETBOX.md`) v úpravě [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) (MIT). Pro web je zmenšuje `tools/build_people.cjs`.
+- Karoserie aut jsou vlastní modely ve skutečných rozměrech. Značky na nich jsou jen obecné kolečko a registrační značky nečitelné.
 - Postupy pro stromy, trávu a mraky vycházejí z volně šiřitelných balíčků [Threejs-Awesome-Graphics-Agent-Skills](https://github.com/scottstts/Threejs-Awesome-Graphics-Agent-Skills), [threejs-cinematic-skill-for-agents](https://github.com/michaelheina/threejs-cinematic-skill-for-agents) a [sea-tree-skills](https://github.com/CodeByPinar/sea-tree-skills) (vše MIT). Kód je vlastní.
 
 ## Zdroje a licence

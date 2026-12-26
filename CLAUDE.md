@@ -5,7 +5,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 
 ## Pravidla
 - Nikdy nevydávat odhad nebo simulaci za živá data. V rozhraní je vždy napsáno, co je skutečné.
-- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely, `traffic` auta, `street` vedení a nástupiště, `buildings`, `ground`, `walk` první osoba, `people`, `trees` stromy, `grass` tráva, `air` mraky, kouř a ptáci, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `post` dokreslení obrazu, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
+- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely MHD, `cars` modely aut, `traffic` provoz aut, `street` vedení a nástupiště, `buildings`, `ground`, `walk` první osoba, `people` pohyb chodců, `figures` jejich postavy, `trees` stromy, `grass` tráva, `air` mraky, kouř a ptáci, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `post` dokreslení obrazu, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
 - Souřadnice: metry od náměstí Přemysla Otakara II. (14.4741, 48.97475), v three.js je sever -z.
 - Vlastní úpravy barev patří v shaderu až za `color_fragment`, jinak je přenásobí barva vrcholu.
 
@@ -25,3 +25,6 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 - Obloha a stíny mraků počítají hustotu stejným vzorcem `CLOUDS` z `air.js`, měnit jen společně.
 - Část hlavních ulic v `roads.bin` chybí (jiná třída než v `net.json`), kreslí je `ground.js` přes příznak `bare`.
 - `web/index.html?nopost` vypne dokreslení (AO, odrazy, záře, ladění barev). Na pomalém telefonu se AO a odrazy vypnou samy.
+- Postavy (`web/people/`, Rocketbox, MIT, licenci nechat u souborů) převádí `tools/build_people.cjs`. `WHO` určuje, kdo chodí v zimě a kdo v létě. Pohyb je v textuře kostí, pózy skládá `Figures.bake`. Stojící lidé mají náhodu se semínkem, aby při pohybu kamery nepřeskakovali.
+- `cars.js`: shader auta kreslí podle atributu `q` (poloha před zaoblením karoserie, `w` = výška v řezu), ne podle skutečné polohy. Mění se vždy společně s `carGeo`.
+- Parapety a šambrány v `buildings.js` (`cell`) musí mít stejné rozměry jako okna ve shaderu.

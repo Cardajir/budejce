@@ -115,7 +115,7 @@ export class Buildings {
   c*=.92+.11*ns(vec2(vB.x*.5+sd,v*.22));
   if(st!=3.&&st!=10.&&st!=11.){c*=mix(1.,clamp(dot(texture2D(tPla,vec2(vB.x+sd*.37,v)*.31).rgb,vec3(.333))/.62,.6,1.25),.7*(1.-smoothstep(.01,.12,max(fw.x,fw.y))));xB=dot(texture2D(tPla,vec2(vB.x+sd*.37,v)*.31).rgb,vec3(.333))*.012*(1.-smoothstep(.006,.05,max(fw.x,fw.y)));}
   // stáří: šmouhy od deště a oprýskaná omítka u části starších domů
-  float wn=h1(vec2(sd,31.)),dry=ns(vec2(vB.x*1.7+sd*3.,v*.13));c*=1.-(.08+.16*wn)*smoothstep(.55,.9,dry);
+  float wn=h1(vec2(sd,31.)),dry=ns(vec2(vB.x*1.7+sd*3.,v*.13));c*=1.-(.03+.09*wn)*smoothstep(.55,.95,dry);
   if(wn>.86&&(st==1.||st==8.)&&fw.x<.2&&length(vW.xz-vec2(16.,22.))>150.){float pe=smoothstep(.015,.0,.62+.12*v/max(H,1.)-ns(vec2(vB.x*.55+sd,v*.6))*.7-ns(vec2(vB.x*2.3,v*2.3+sd))*.3);vec3 br=vec3(.42,.27,.2)*(.75+.4*h1(floor(vec2(vB.x*3.6+.5*mod(floor(v*12.),2.),v*12.))));c=mix(c,mix(br,vec3(.5,.46,.4),.35),pe*.5*(1.-smoothstep(.08,.2,fw.x)));xB-=pe*.012;}
   if(!gab){c*=1.-.16*smoothstep(H-1.4,H,v)*ns(vec2(vB.x*3.+sd,v*.3));c*=mix(.78,1.,smoothstep(0.,1.1,v+ns(vW.xz)*.5));}
   // sokl
@@ -152,6 +152,7 @@ export class Buildings {
     if(st==8.&&(si&15)<5&&row>.5){vec3 bk=vec3(.56,.27,.18)*(.8+.35*h1(floor(vec2(vB.x*4.+.5*mod(floor(v*13.),2.),v*13.))));c=mix(c,mix(bk,vec3(.5,.28,.2),far),.92);}
     c=mix(c,trim,cor*.85);c*=1.-.25*ln(v-g0+.2,.03,fw.y);
    }
+   if(orn&&!gab&&fl>1.5){float dy=v-H+.92;if((si&3)!=2){float de=step(abs(dy),.085)*smoothstep(.2,.26,abs(fract(vB.x*3.4)-.5)+.0);c=mix(c,mix(trim,c*.55,smoothstep(.24,.27,abs(fract(vB.x*3.4)-.5))),step(abs(dy),.085)*(1.-far));}c*=1.-.3*smoothstep(-.35,.1,v-H+.75)*step(v,H-.7);}
    if(st==0.&&(si&7)==2&&row<.5)c=mix(c,vec3(.42,.27,.16)*(.8+.35*step(.12,fract(v*6.5))),.8);
    // vchod
    float per=(st==2.||st==9.)?6.:n;bool door=front&&!shop&&vI.w!=2.&&row<.5&&st!=3.&&st!=6.&&st!=7.&&st!=10.&&mod(ci,per)==min(floor(per*.5),n-1.);
@@ -197,7 +198,7 @@ export class Buildings {
      if(shop&&row<.5){vec2 g=vec2(floor(r2.x*7.),floor(r2.y*3.2));float k=h1(g+sd+ci*3.);float pr=step(k,.62)*step(q.y,ce.y+h.y*(-.35+.9*h1(vec2(floor(r2.x*.9),sd+ci))))*step(.12,fract(r2.x*7.))*step(.16,fract(r2.y*3.2));vec3 gc=mix(vec3(.55,.5,.42),.62*vec3(h1(g+1.),h1(g+2.),h1(g+3.)),.55);ins=mix(ins,gc*mix(.12,.42,day),pr*near*.75);em=mix(em,gc*warm*lit,pr*near*.6);}
      float gl=win*(1.-fr);c=mix(c,mix(ins,frm,fr),win);xR=mix(xR,mix(.05,.45,fr),win);
      xE+=gl*em*night*(shop&&row<.5?(shut?.35:1.1):.8)*(.6+.6*h1(vec2(rn,1.)));xN+=(vec3(h1(vec2(rn,21.)),h1(vec2(rn,22.)),h1(vec2(rn,23.)))-.5)*.035*gl;
-     float sill=bx(p,ce-vec2(0.,h.y+.05),vec2(h.x+.09,.035),fw);if(st!=3.&&st<9.5&&!shop){c=mix(c,vec3(.72,.71,.69),sill*.9);c*=1.-.3*bx(p,ce-vec2(0.,h.y+.13),vec2(h.x+.07,.04),fw);float dr=smoothstep(h.x+.1,h.x-.2,abs(p.x-ce.x))*smoothstep(1.3,0.,ce.y-h.y-.2-p.y)*step(p.y,ce.y-h.y-.2);c*=1.-.32*dr*smoothstep(.25,.8,ns(vec2(vB.x*9.,sd)));}
+     float sill=bx(p,ce-vec2(0.,h.y+.05),vec2(h.x+.09,.035),fw);if(st!=3.&&st<9.5&&!shop){c=mix(c,vec3(.72,.71,.69),sill*.9);c*=1.-.3*bx(p,ce-vec2(0.,h.y+.13),vec2(h.x+.07,.04),fw);float dr=smoothstep(h.x+.1,h.x-.2,abs(p.x-ce.x))*smoothstep(1.3,0.,ce.y-h.y-.2-p.y)*step(p.y,ce.y-h.y-.2);c*=1.-.16*dr*smoothstep(.35,.9,ns(vec2(vB.x*9.,sd)))*wn;}
     }
    }
   }
@@ -241,6 +242,8 @@ export class Buildings {
           quad(w(u0, d1, h0), w(u1, d1, h0), w(u1, d1, h1), w(u0, d1, h1), nn, col, zz); quad(w(u0, d0, h1), w(u0, d1, h1), w(u1, d1, h1), w(u1, d0, h1), [0, 1, 0], col, zz); quad(w(u0, d0, h0), w(u1, d0, h0), w(u1, d1, h0), w(u0, d1, h0), [0, -1, 0], col.map(v => v * .8), zz);
           quad(w(u0, d0, h0), w(u0, d1, h0), w(u0, d1, h1), w(u0, d0, h1), tn.map(v => -v), col, zz); quad(w(u1, d0, h0), w(u1, d0, h1), w(u1, d1, h1), w(u1, d1, h0), tn, col, zz);
         };
+        // nízký hranol bez zadní stěny
+        const slab = (u0, u1, d, h0, h1, col) => { quad(w(u0, d, h0), w(u1, d, h0), w(u1, d, h1), w(u0, d, h1), nn, col); quad(w(u0, 0, h1), w(u0, d, h1), w(u1, d, h1), w(u1, 0, h1), [0, 1, 0], col); quad(w(u0, 0, h0), w(u1, 0, h0), w(u1, d, h0), w(u0, d, h0), [0, -1, 0], col.map(v => v * .8)); quad(w(u0, 0, h0), w(u0, d, h0), w(u0, d, h1), w(u0, 0, h1), tn.map(v => -v), col); quad(w(u1, 0, h0), w(u1, 0, h1), w(u1, d, h1), w(u1, d, h0), tn, col); };
         if (we & 1) continue; const pn = pt(e + 2), pp = pt(e - 1), cv = (a, q, c) => (q[0] - a[0]) * (c[1] - q[1]) - (q[1] - a[1]) * (c[0] - q[0]) > 0, x0 = cv(pp, [ax, ay], [bx, by]) && !(b.we[o + (e - 1 + n) % n] & 1) ? 1 : 0, x1 = cv([ax, ay], [bx, by], pn) && !(b.we[o + (e + 1) % n] & 1) ? 1 : 0;
         if (st == 6 || st == 7) { box(-.25 * x0, L + .25 * x1, 0, .25, top - .5, top - .1, trim); continue; }
         // římsa, okap, atika
@@ -261,6 +264,11 @@ export class Buildings {
           if (sol) { box(u0, u1, dp - .05, dp, y + .08, y + 1.02, rail); box(u0, u0 + .05, 0, dp, y + .08, y + 1.02, rail); box(u1 - .05, u1, 0, dp, y + .08, y + 1.02, rail); if (st == 2 && fl > 4) { box(u0 - .08, u0, 0, dp, y, y + fh - .1, wc); box(u1, u1 + .08, 0, dp, y, y + fh - .1, wc); } }
           else { box(u0, u1, dp - .04, dp, y + .98, y + 1.04, rail, 1); box(u0, u0 + .04, 0, dp, y + .98, y + 1.04, rail, 1); box(u1 - .04, u1, 0, dp, y + .98, y + 1.04, rail, 1); for (let a = u0; a <= u1 + .01; a += (u1 - u0) / 12) box(a - .012, a + .012, dp - .03, dp - .006, y, y + 1, rail, 1); }
         }
+        // okna v patrech: parapet, u starších domů i šambrána a nadokenní římsa (rozměry stejné jako ve shaderu)
+        if (L > 2.3 && (orn || st == 2 || st == 9 || st == 0) && !(st == 0 && s8 % 6 == 1)) { const hw = Math.min(st == 1 ? .5 : st == 8 ? .52 : st == 2 ? .95 : st == 9 ? .78 : .68, cw * .46), wh = (r, rh) => Math.min(st == 1 ? .8 : st == 8 ? .95 : st == 2 ? .7 : st == 9 ? .72 : .66, rh * .45), sc = orn || s8 % 2 ? trim : zinc;
+          const mx = (ax + bx) / 2 - 16, my = (ay + by) / 2 + 22, md = Math.hypot(mx, my), arc = st == 1 && md < 98 && (mx * nx + my * ny) / md < -.6; for (let r = front || arc || shop && shop.length || st == 0 ? 1 : 0; r < fl; r++) { const rh = r ? fh : g0, cy = base + (r ? g0 + (r - 1) * fh : 0) + rh * .55, hh = wh(r, rh); if (st == 0) continue; if (cy + hh > top - .3) continue;
+            for (let q = 0; q < m; q++) { const uc = (q + .5) * cw, bal = (st == 2 ? (q + s8) % 4 == 2 && s8 % 5 != 1 : st == 9 && (q + s8) % 3 == 1 && s8 % 3 != 0) && r; if (!bal) slab(uc - hw - .1, uc + hw + .1, orn ? .13 : .1, cy - hh - .085, cy - hh - .015, sc);
+              if (orn) { slab(uc - hw - .15, uc - hw, .045, cy - hh, cy + hh + .15, trim); slab(uc + hw, uc + hw + .15, .045, cy - hh, cy + hh + .15, trim); slab(uc - hw, uc + hw, .045, cy + hh, cy + hh + .15, trim); if (s8 % 2 == 0 && r) slab(uc - hw - .24, uc + hw + .24, .15, cy + hh + .2, cy + hh + .34, trim); } } } }
         // stříška a schod u vchodu
         if (front && !(shop && shop.length) && st != 3 && st != 10 && L > 1.7) { const per = st == 2 || st == 9 ? 6 : m, d0 = Math.min(per >> 1, m - 1); for (let q = d0; q < m; q += per) { const uc = (q + .5) * cw; if (st == 0 ? s8 % 2 : !orn) box(uc - .95, uc + .95, 0, 1, base + (st == 0 ? 2.45 : 2.85), base + (st == 0 ? 2.53 : 2.97), st == 2 ? acc : [.5, .5, .5], 1); box(uc - .85, uc + .85, 0, .42, base - .2, base + .13, [.55, .54, .52]); } }
         // skutečné obchody a podniky: štít s názvem, u kaváren a restaurací markýza

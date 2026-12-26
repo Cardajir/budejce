@@ -3,6 +3,8 @@ import * as T from 'three';
 import {Figures, POSE} from './figures.js';
 import {streetHalf} from './ground.js';
 
+const seeded = v => { let s = Math.floor(Math.abs(Math.sin(v)) * 2147483000) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
+
 export class People {
   constructor(net, zat, patch, std, cap, stops) {
     this.zat = zat; this.cap = cap; this.list = []; this.net = net; this.ends = new Map(); this.grid = new Map(); const K = (x, y) => Math.round(x) + ',' + Math.round(y); this.K = K;
@@ -14,12 +16,15 @@ export class People {
     const c = this.cand; if (!c.length) return; const i = c[Math.random() * c.length | 0], p = this.net.roads[i][0], k = (Math.random() * (p.length / 2 - 1) | 0) * 2, t = Math.random(), d = Math.hypot(p[k] + (p[k + 2] - p[k]) * t - x, p[k + 1] + (p[k + 3] - p[k + 1]) * t - y); if (d > R || !fill && d < R * .6) return;
     this.list.push({i, k, t, dir: Math.random() < .5 ? 1 : -1, s: Math.random() < .5 ? 1 : -1, v: 1.05 + Math.random() * .6, o: Math.random(), ...this.look(), x: 0, y: 0, h: null});
   }
-  look() { const m = Math.random(); return {ph: Math.random() * 9, f: Math.random() * 997 | 0, c: Math.random() * 90, sz: .96 + Math.random() * .07, um: Math.random() < .62, wear: Math.random() * 4 | 0, po: m < .84 ? 0 : 1}; }
+  look(R = Math.random) { const m = R(); return {ph: R() * 9, f: R() * 997 | 0, c: R() * 90, sz: .96 + R() * .07, um: R() < .62, wear: R() * 4 | 0, po: m < .84 ? 0 : 1}; }
   // stojící lidé: čekají na zastávkách, na náměstí a pěších ulicích si povídají ve dvojicích
+  // náhoda má semínko, takže při posunu kamery zůstanou na svých místech
   stand(x, y, R, day) {
-    const S = this.still = []; for (const [, a, b, h] of this.stops) { if (Math.abs(a - x) > R || Math.abs(b - y) > R || S.length > this.cap * .4) continue; let s = Math.abs(Math.sin(a * 12.9 + b * 78.2)) * 4096; const rnd = () => (s = (s * 16807 + 11) % 2147483647) / 2147483647, n = Math.floor(rnd() * 5 * day + day * .6), side = [Math.sin(h), -Math.cos(h)];
-      for (let i = 0; i < n; i++) { const u = -4.5 + (i + rnd() * .7) * 1.5 + (i > 2 ? 1 : 0), d = .55 + rnd() * 1.1, l = this.look(), q = rnd(); S.push({...l, x: a + side[0] * d + Math.cos(h) * u, y: b + side[1] * d + Math.sin(h) * u, h: h + Math.PI / 2 + (rnd() - .5) * 1.5, pose: q < .5 ? POSE.idle : q < .82 ? POSE.text : POSE.call}); } }
-    const seen = new Set(); for (const i of this.cand) { if (seen.has(i) || S.length > this.cap * .5) continue; seen.add(i); const r = this.net.roads[i]; if (r[1] != 9) continue; const p = r[0]; for (let k = 0; k < p.length - 2; k += 2) { if (Math.random() > .3 * day) continue; const t = Math.random(), h = Math.atan2(p[k + 3] - p[k + 1], p[k + 2] - p[k]), o = (Math.random() < .5 ? 1 : -1) * (2.6 + Math.random() * 1.5), a = p[k] + (p[k + 2] - p[k]) * t - Math.sin(h) * o, b = p[k + 1] + (p[k + 3] - p[k + 1]) * t + Math.cos(h) * o, g = Math.random() * 6.28; if (Math.hypot(a - x, b - y) > R) continue; S.push({...this.look(), um: false, x: a, y: b, h: g, pose: POSE.talk, flat: 1}, {...this.look(), um: false, x: a + Math.cos(g) * .95, y: b + Math.sin(g) * .95, h: g + Math.PI, pose: POSE.listen, flat: 1}); } }
+    const S = this.still = []; for (const [, a, b, h] of this.stops) { if (Math.abs(a - x) > R || Math.abs(b - y) > R || S.length > this.cap * .4) continue; const rnd = seeded(a * 12.9 + b * 78.2), n = Math.floor(rnd() * 5 * day + day * .6), side = [Math.sin(h), -Math.cos(h)];
+      for (let i = 0; i < n; i++) { const u = -4.5 + (i + rnd() * .7) * 1.5 + (i > 2 ? 1 : 0), d = .55 + rnd() * 1.1, l = this.look(rnd), q = rnd(); S.push({...l, x: a + side[0] * d + Math.cos(h) * u, y: b + side[1] * d + Math.sin(h) * u, h: h + Math.PI / 2 + (rnd() - .5) * 1.5, pose: q < .5 ? POSE.idle : q < .82 ? POSE.text : POSE.call}); } }
+    // náměstí: dvojice a lidé, kteří ho přecházejí, kašna uprostřed zůstává volná
+    if (Math.hypot(x - 16, y + 22) < R + 50) { const n = Math.round((this.cap > 100 ? 26 : 12) * day), rnd = seeded(5); for (let i = 0; i < n; i++) { const a = rnd() * 6.283, b = a + 1.1 + rnd() * 1.5, r = 50; if (i % 4) S.push({...this.look(rnd), path: [16 + Math.cos(a) * r, -22 + Math.sin(a) * r, 16 + Math.cos(b) * r, -22 + Math.sin(b) * r], v: 1.05 + rnd() * .5, flat: 1}); else { const d = 22 + rnd() * 24, X = 16 + Math.cos(a) * d, Y = -22 + Math.sin(a) * d; S.push({...this.look(rnd), um: false, x: X, y: Y, h: b, pose: POSE.talk, flat: 1}, {...this.look(rnd), um: false, x: X + Math.cos(b) * .95, y: Y + Math.sin(b) * .95, h: b + Math.PI, pose: POSE.listen, flat: 1}); } } }
+    const seen = new Set(); for (const i of this.cand) { if (seen.has(i) || S.length > this.cap * .5) continue; seen.add(i); const r = this.net.roads[i]; if (r[1] != 9) continue; const p = r[0], rnd = seeded(i + 1); for (let k = 0; k < p.length - 2; k += 2) { const go = rnd() < .3 * day, t = rnd(), h = Math.atan2(p[k + 3] - p[k + 1], p[k + 2] - p[k]), o = (rnd() < .5 ? 1 : -1) * (2.6 + rnd() * 1.5), a = p[k] + (p[k + 2] - p[k]) * t - Math.sin(h) * o, b = p[k + 1] + (p[k + 3] - p[k + 1]) * t + Math.cos(h) * o, g = rnd() * 6.28; if (!go || Math.hypot(a - x, b - y) > R) continue; S.push({...this.look(rnd), um: false, x: a, y: b, h: g, pose: POSE.talk, flat: 1}, {...this.look(rnd), um: false, x: a + Math.cos(g) * .95, y: b + Math.sin(g) * .95, h: g + Math.PI, pose: POSE.listen, flat: 1}); } }
   }
   step(dt, x, y, R, hour, on) {
     const day = hour < 5 ? .03 : hour < 7 ? .3 : hour < 19 ? 1 : hour < 22 ? .5 : .15, L = this.list, M = new T.Matrix4(), Q = new T.Quaternion(), U = new T.Vector3(0, 1, 0), P = new T.Vector3(), S = new T.Vector3(); const F = this.fig; this.m.visible = on; if (!on) { L.length = 0; this.px = null; return; } F.load(this.temp > 13 ? 's' : 'w'); F.cold.value = this.temp < 7 ? 1 : 0; if (!F.ids) return; F.begin(); this.T = (this.T || 0) + dt;
@@ -33,7 +38,9 @@ export class People {
       const g = F.get(w.f), sp = g ? g.speed * w.sz * 1.2 : 1.4, D = Math.hypot(w.x - x, w.y - y); w.ph += dt * w.v / sp; if (D > R * 1.15 || L.length > want + 6 && D > R * .6) { L[j] = L[L.length - 1]; L.pop(); continue; }
       const um = this.rain && w.um; draw(w, g, um ? POSE.walkHold : w.po ? POSE.walkCall : POSE.walk, w.ph, um, r[1] == 9 ? .1 : r[1] > 7 ? .13 : .27);
     }
-    for (const w of this.still || []) { const um = this.rain && w.um && w.pose != POSE.listen && w.pose != POSE.talk; draw(w, F.get(w.f), um ? POSE.hold : w.pose, this.T + w.c, um, w.flat ? .1 : .1); }
+    for (const w of this.still || []) {
+      if (w.path) { const [a, b, c, d] = w.path, l = Math.hypot(c - a, d - b), u = (this.T * w.v + w.c * 7) % (2 * l), k = u > l ? 2 - u / l : u / l, g = F.get(w.f), um = this.rain && w.um; w.x = a + (c - a) * k; w.y = b + (d - b) * k; w.h = Math.atan2(d - b, c - a) + (u > l ? Math.PI : 0); draw(w, g, um ? POSE.walkHold : w.po ? POSE.walkCall : POSE.walk, u / (g ? g.speed * w.sz * 1.2 : 1), um, .06); continue; }
+      const um = this.rain && w.um && w.pose != POSE.listen && w.pose != POSE.talk; draw(w, F.get(w.f), um ? POSE.hold : w.pose, this.T + w.c, um, w.flat ? .06 : .1); }
     F.end();
   }
 }
