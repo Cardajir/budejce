@@ -26,7 +26,8 @@ const Q=new URLSearchParams(location.search), TEST=Q.has('test'), MOBILE=matchMe
 const step=()=>new Promise(r=>setTimeout(r,0));
 // ---------- načtení
 let done=0;const TOTAL=17.1e6;
-async function get(u){const r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status);const rd=r.body.getReader(),c=[];let n=0;for(;;){const{done:d,value:v}=await rd.read();if(d)break;c.push(v);n+=v.length;done+=v.length;$('lp').style.width=clamp(done/TOTAL*80,0,80)+'%'}const b=new Uint8Array(n);let o=0;for(const x of c){b.set(x,o);o+=x.length}return b.buffer}
+async function get(u,k=0){let r;try{r=await fetch(u);if(!r.ok)throw Error(u+' '+r.status)}catch(e){if(k>3||r?.status==404)throw e;await new Promise(f=>setTimeout(f,600*2**k));return get(u,k+1)}   // krátký výpadek serveru nesmí zastavit načítání
+ const rd=r.body.getReader(),c=[];let n=0;for(;;){const{done:d,value:v}=await rd.read();if(d)break;c.push(v);n+=v.length;done+=v.length;$('lp').style.width=clamp(done/TOTAL*80,0,80)+'%'}const b=new Uint8Array(n);let o=0;for(const x of c){b.set(x,o);o+=x.length}return b.buffer}
 const img=async u=>createImageBitmap(new Blob([await get(u)]),{imageOrientation:'flipY'});
 const TY={u1:Uint8Array,u2:Uint16Array,u4:Uint32Array,i2:Int16Array,i4:Int32Array};
 let C,B={},HT,X0,X1,Y0,Y1,CELL,NX,NY;
