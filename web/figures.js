@@ -1,0 +1,80 @@
+// Realistické postavy Microsoft Rocketbox (licence MIT, web/people/LICENSE-ROCKETBOX.md).
+// Pohyb je předpočítaný do textury kostí, každá postava je jedna instancovaná síť ve dvou podrobnostech.
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, NB = 23, HEAD = 6, NECK = 5, CHEST = 4, HAND = [10, 18], ARM = [[7, 8, 9, 10], [15, 16, 17, 18]];
+export const POSE = {walk: 0, walkCall: 1, walkHold: 2, idle: 3, text: 4, call: 5, talk: 6, listen: 7, hold: 8};
+// část: 0 tělo, 1 hlava, 2 vlasy s průhledností, 3 deštník, 4 telefon, 5 čepice, 6 šála
+const GLSL = `uniform float cold;uniform highp sampler2D tBone;uniform vec3 hR,hC,hH;attribute vec4 bj,bw,an;attribute float em;varying float vE,vHand;flat varying float vS;varying float vY;
+mat4 bone(float b,float f){int x=int(b+.5)*3,y=int(f);vec4 a=texelFetch(tBone,ivec2(x,y),0),c=texelFetch(tBone,ivec2(x+1,y),0),d=texelFetch(tBone,ivec2(x+2,y),0);return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.);}
+mat4 pose(float b){float f=floor(an.y),k=an.y-f,g=f+1.;if(g>=an.z)g=an.w>.5?0.:f;mat4 m=bone(b,an.x+f),n=bone(b,an.x+g);return m*(1.-k)+n*k;}`,
+  BODY = `vE=em;vS=sd.x;vY=position.y;vHand=0.;{float e=floor(em+.5);bool um=sd.y>.5,ph=sd.z>.5,hat=cold>.5&&sd.w>.5&&sd.w<1.5||cold>.5&&sd.w>2.5,sc=cold>.5&&sd.w>1.5;
+ for(int i=0;i<4;i++)if(abs(bj[i]-10.)<.5||abs(bj[i]-18.)<.5)vHand+=bw[i];
+ if(e==0.&&cold>.5)transformed+=normal*.009*(1.-vHand)*smoothstep(.45,.8,position.y);
+ if(hat&&(e==1.||e==2.)){vec3 q=(transformed-hH)/vec3(.092,.103,.114);float l=length(q);if(q.y>-.12&&l>.93)transformed=hH+(transformed-hH)*.93/l;}
+ mat4 K;vec3 nq=normal;if(e==3.){K=pose(hR.x);transformed=um?(K*vec4(hC,1.)).xyz+position:vec3(0.,-9.,0.);}
+ else{K=pose(bj.x)*bw.x+pose(bj.y)*bw.y+pose(bj.z)*bw.z;transformed=(K*vec4(transformed,1.)).xyz;nq=mat3(K)*normal;if(e==4.&&!ph||e==5.&&!hat||e==6.&&!sc)transformed=vec3(0.,-9.,0.);}
+ #ifdef NRM
+ transformedNormal=normalMatrix*(mat3(instanceMatrix)*nq);vNormal=normalize(transformedNormal);
+ #endif
+ }`;
+
+function tag(g, e, b) { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count; if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2)); const j = new Float32Array(n * 4), w = new Float32Array(n * 4); for (let i = 0; i < n; i++) b.forEach(([k, v], q) => { j[i * 4 + q] = k; w[i * 4 + q] = v; }); g.setAttribute('bj', new T.BufferAttribute(j, 4)); g.setAttribute('bw', new T.BufferAttribute(w, 4)); g.setAttribute('em', new T.BufferAttribute(new Float32Array(n).fill(e), 1)); return g; }
+
+export class Figures {
+  constructor(patch, std, mobile, base = 'people/') { Object.assign(this, {patch, std, mobile, base}); this.all = []; this.group = new T.Group(); this.cold = {value: 0}; this.busy = false; }
+  // stáhne seznam a pak postupně postavy vhodné k počasí; po každé hotové se hned začne používat
+  async load(season) {
+    if (this.busy || this.season == season) return; this.busy = true; this.season = season;
+    try {
+      this.idx ??= await fetch(this.base + 'people.json').then(r => { if (!r.ok) throw 0; return r.json(); }); let ids = Object.keys(this.idx.who).filter(k => this.idx.who[k].t == season || this.idx.who[k].t == 'a'); if (this.mobile) ids = ids.filter((k, i) => i % 2 == 0 || k.includes('Child')).slice(0, 9);
+      this.ids = ids; for (const id of ids) if (!this.all.some(f => f.id == id)) await this.one(id).catch(() => {});
+    } catch { this.season = null; } this.busy = false;
+  }
+  clips(g) { // kvaterniony klipů a složené pózy: nohy z chůze, ruka z telefonování nebo psaní
+    this.cg ??= {}; if (this.cg[g]) return this.cg[g]; const a = this.idx.anim[g], q = new Int16Array(bytes(a.q)), p = new Float32Array(bytes(a.p)), at = {}; let o = 0; for (const [n, c, d] of this.idx.clips[g]) { at[n] = [o, c, d]; o += c; } return this.cg[g] = {q, p, at};
+  }
+  bake(w) {
+    const {q, p, at} = this.clips(w.g), par = this.idx.par, rest = w.rest, R = new T.Matrix4(), rootM = new T.Matrix4().fromArray(w.root), W = Array.from({length: NB}, () => new T.Matrix4()), inv = [], P = new T.Vector3(), Q = new T.Quaternion(), S = new T.Vector3(), A = new T.Matrix4();
+    const rw = []; rest.forEach((r, b) => { rw[b] = new T.Matrix4().compose(P.fromArray(r), Q.fromArray(r, 3), S.fromArray(r, 7)).premultiply(par[b] < 0 ? rootM : rw[par[b]]); inv[b] = rw[b].clone().invert(); });
+    const k = rw[1].elements[13] / (w.g == 'female' ? .9194 : .8952), travel = w.g == 'female' ? 1.4565 : 1.214;
+    const def = [['walk'], ['walk', 'phone_talk', 1], ['walk', 'phone_text', 2], ['idle_look_around'], ['phone_text'], ['phone_talk'], ['talk'], ['listen'], ['idle_look_around', 'phone_text', 2]], H = def.reduce((s, d) => s + at[d[0]][1], 0), D = new Float32Array(NB * 3 * H * 4), out = []; let row = 0;
+    const local = (f, b) => { const i = (f * NB + b) * 4; return Q.set(q[i], q[i + 1], q[i + 2], q[i + 3]).normalize(); };
+    const run = (f, f2, arm, walk, n, i) => { for (let b = 0; b < NB; b++) { const r = rest[b], up = arm != null && ARM[arm].includes(b); if (b < 2) { P.fromArray(p, f * 6 + b * 3).multiplyScalar(k); if (walk && b == 1) P.z -= travel * k * i / n; if (b == 0) P.fromArray(r); } else P.fromArray(r); W[b].compose(P, local(up ? f2 : f, b), S.fromArray(r, 7)).premultiply(par[b] < 0 ? rootM : W[par[b]]); } };
+    // ruka, která drží telefon: ta výš
+    const side = c => { const [o, n] = at[c]; run(o + (n >> 1), 0, null); return W[HAND[0]].elements[13] > W[HAND[1]].elements[13] ? 0 : 1; }; w.hand = side('phone_text'); w.callHand = side('phone_talk');
+    for (const [a, b, kind] of def) { const [o, n, d] = at[a], walk = a == 'walk', arm = b ? kind == 2 ? w.hand : w.callHand : null, s2 = b ? at[b][0] + 12 : 0; out.push([row, n, d, walk]);
+      for (let i = 0; i < n; i++, row++) { run(o + i, s2, arm, walk, n, i); for (let c = 0; c < NB; c++) { const e = A.multiplyMatrices(W[c], inv[c]).elements, z = (row * NB * 3 + c * 3) * 4; for (let r = 0; r < 3; r++) for (let l = 0; l < 4; l++) D[z + r * 4 + l] = e[l * 4 + r]; } } }
+    const t = new T.DataTexture(D, NB * 3, H, T.RGBAFormat, T.FloatType); t.needsUpdate = true; w.pose = out; w.speed = travel * k / 1.2; w.at = b => new T.Vector3().setFromMatrixPosition(rw[b]); return t;
+  }
+  async one(id) {
+    const w = {...this.idx.who[id], id}, [bin, bmp] = await Promise.all([fetch(`${this.base}${id}.bin`).then(r => r.arrayBuffer()), fetch(`${this.base}${id}.webp`).then(r => r.blob()).then(b => createImageBitmap(b, {premultiplyAlpha: 'none'}))]); const bones = this.bake(w);
+    const map = new T.Texture(bmp); map.flipY = false; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; map.onUpdate = () => { bmp.close?.(); map.onUpdate = null; };
+    const hd = w.at(HEAD), nk = w.at(NECK), hs = HAND[w.hand], hp = w.at(hs), fore = w.at(hs - 1), dir = hp.clone().sub(fore).normalize(), palm = hp.clone().addScaledVector(dir, .075).add(new T.Vector3(0, -.03, 0)), sz = w.h / 1.78, headC = new T.Vector3(0, w.h - .088, hd.z + .012);
+    // doplňky: deštník, telefon, čepice, šála
+    const cyl = (a, b, h, x, y, z, s = 5) => new T.CylinderGeometry(a, b, h, s).translate(x, y, z), extra = far => { const n = far ? 8 : 12, ph = new T.BoxGeometry(.15, .008, .074); ph.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(1, 0, 0), dir)).setPosition(palm));
+      const hat = new T.SphereGeometry(1, far ? 9 : 18, far ? 5 : 9, 0, 6.2832, 0, 1.72).scale(.098, .107, .121).translate(...headC), rim = new T.TorusGeometry(1, .09, far ? 4 : 7, far ? 9 : 20).rotateX(1.5708).scale(.097, .2, .12).translate(headC.x, headC.y - .008, headC.z), sc = new T.TorusGeometry(.075, .034, far ? 4 : 8, far ? 9 : 18).rotateX(1.5708 + .22).scale(1.05, 1.15, 1.1).translate(0, nk.y + .035 * sz, nk.z + .028), tail = new T.BoxGeometry(.075, .3, .022, 1, 3, 1).translate(.045, nk.y - .15, nk.z + .135);
+      const p = [tag(new T.ConeGeometry(.55, .22, n, 1, true).translate(0, .86, 0), 3, [[hs, 1]]), tag(cyl(.008, .008, .92, 0, .42, 0, 4), 3, [[hs, 1]]), tag(hat, 5, [[HEAD, 1]]), tag(sc, 6, [[NECK, .45], [CHEST, .55]])]; if (!far) p.push(tag(ph, 4, [[hs, 1]]), tag(rim, 5, [[HEAD, 1]]), tag(tail, 6, [[CHEST, 1]])); for (const g of p) for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'bj', 'bw', 'em'].includes(k)) g.deleteAttribute(k); return mergeGeometries(p); };
+    const uni = {tBone: {value: bones}, hR: {value: new T.Vector3(hs)}, hC: {value: palm}, hH: {value: headC}, cold: this.cold};
+    const mat = this.patch(this.std({map, side: T.DoubleSide, alphaTest: .4}), {k: 'fig', b: 1, u2: uni, vd: '\n#define NRM\nattribute vec4 sd;' + GLSL, v: BODY, fd: 'varying float vE,vHand;flat varying float vS;varying float vY;uniform float cold;',
+      c: `vec3 c=diffuseColor.rgb;float e=floor(vE+.5),h=h1(vec2(vS,3.)),h2=h1(vec2(vS,7.));if(e<2.5){float l=dot(c,vec3(.3,.6,.1));
+       if(e<.5){vec3 tn=mix(vec3(1.),vec3(.7+.6*h,.7+.6*h2,.7+.6*fract(h*7.)),.55*(1.-vHand));if(!(c.r>c.g*1.25&&c.g>c.b*1.12&&l>.2))c*=tn*(.72+.5*h2);xB=l*.006;xR=.86;}else{xR=e<1.5?.62:.7;c*=.94;}
+      }else{xR=.8;vec3 k=h<.2?vec3(.02):h<.4?vec3(.25,.03,.04):h<.55?vec3(.04,.07,.17):h<.7?vec3(.3,.28,.25):h<.85?vec3(.1,.15,.11):vec3(.36,.2,.05);if(e<3.5){c=vY<.74?vec3(.04):h2<.5?vec3(.018):h2<.65?vec3(.2,.02,.03):h2<.82?vec3(.03,.06,.16):vec3(.12,.16,.13);xR=.5;}else if(e<4.5){c=vec3(.012);xR=.15;xE=vec3(.25,.32,.4)*night*.5;}else{c=e<5.5?k:k.bgr*.8+.03;c*=.82+.3*step(.5,fract(vY*70.));}diffuseColor.a=1.;}
+      diffuseColor.rgb=c;xE+=c*lampL(1.)*1.2;`});
+    const dep = new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking, side: T.DoubleSide}); dep.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 sd;\n' + GLSL).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + BODY); }; dep.customProgramCacheKey = () => 'figd';
+    const cap = this.mobile ? 24 : 40, mesh = []; let o = 0;
+    w.lod.forEach(([n, m], q) => { const g = new T.BufferGeometry(), take = (C, c, s) => { const a = new C(bin, o, n * c); o += a.byteLength; const f = new Float32Array(n * c); for (let i = 0; i < a.length; i++) f[i] = a[i] * s; return f; }, pos = take(Int16Array, 3, 1e-4), nr = take(Int8Array, 4, 1), uv = take(Uint16Array, 2, 1 / 65535), bj = take(Uint8Array, 4, 1), bw = take(Uint8Array, 4, 1 / 255), ix = new Uint16Array(bin.slice(o, o + (m - m % 3) * 2)); o += m * 2;
+      const N3 = new Float32Array(n * 3), em = new Float32Array(n); for (let i = 0; i < n; i++) { for (let z = 0; z < 3; z++) N3[i * 3 + z] = nr[i * 4 + z] / 127; em[i] = nr[i * 4 + 3]; } for (const [k, a, c] of [['position', pos, 3], ['normal', N3, 3], ['uv', uv, 2], ['bj', bj, 4], ['bw', bw, 4], ['em', em, 1]]) g.setAttribute(k, new T.BufferAttribute(a, c)); g.setIndex(new T.BufferAttribute(ix, 1));
+      const x = extra(q); x.setIndex([...Array(x.attributes.position.count).keys()]); const G = mergeGeometries([g, x]), an = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4), sd = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4); an.usage = sd.usage = T.DynamicDrawUsage; G.setAttribute('an', an); G.setAttribute('sd', sd); const M = new T.InstancedMesh(G, mat, cap); M.customDepthMaterial = dep; M.frustumCulled = false; M.castShadow = M.receiveShadow = true; M.count = 0; M.an = an; M.sd = sd; mesh.push(M); this.group.add(M); });
+    w.mesh = mesh; this.all.push(w);
+  }
+  begin() { for (const w of this.all) for (const m of w.mesh) m.n = 0; }
+  get(n) { const id = this.ids[n % this.ids.length]; return this.all.find(w => w.id == id); }
+  // vrátí false, když pro danou postavu není místo; pose viz POSE, t čas nebo fáze chůze
+  put(w, M, pose, t, seed, umb, wear, near) {
+    const m = w.mesh[near ? 0 : 1]; if (m.n >= m.instanceMatrix.count) return false; const [r, n, d, walk] = w.pose[pose]; let f; if (walk) f = (t % 1 + 1) % 1 * n; else { const L = 2 * (n - 1), z = t / d * n % L; f = z > n - 1 ? L - z : z; }
+    m.setMatrixAt(m.n, M); m.an.setXYZW(m.n, r, Math.min(f, n - 1e-3), n, walk ? 1 : 0); m.sd.setXYZW(m.n, seed, umb ? 1 : 0, pose == POSE.text || pose == POSE.call || pose == POSE.walkCall ? 1 : 0, wear); m.n++; return true;
+  }
+  end() { for (const w of this.all) for (const m of w.mesh) { m.count = m.n; m.visible = m.n > 0; if (m.n) m.instanceMatrix.needsUpdate = m.an.needsUpdate = m.sd.needsUpdate = true; } }
+}
