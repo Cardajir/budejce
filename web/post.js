@@ -6,7 +6,9 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {Pass, FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 
 // kaluže: stejný vzorec používá povrch vozovky i odrazy
-export const PUDDLE = 'float pud(vec2 p){return smoothstep(.56,.66,ns(p*.17)*.65+ns(p*.62+5.)*.35);}';
+export const PUDDLE = `float pud(vec2 p){return smoothstep(.56,.66,ns(p*.17)*.65+ns(p*.62+5.)*.35);}
+// kruhy od dešťových kapek
+vec2 rip(vec2 p,float t){vec2 r=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?2.1:3.3)+float(k)*7.3,i=floor(q);float h=t*1.3+h1(i),a=fract(h),n=floor(h);vec2 d=fract(q)-.3-.4*vec2(h1(i+n*1.7),h1(i-n*2.3));float l=length(d);r+=d/max(l,.01)*sin((l-a*.45)*48.)*smoothstep(.08,0.,abs(l-a*.45))*(1.-a);}return r;}`;
 const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 // poloha bodu před kamerou z hloubky
 const POS = `uniform highp sampler2D tDepth;uniform mat4 iP;uniform float rev;
@@ -31,7 +33,7 @@ class Fx extends Pass {
        if(ao>.5){float a=texture2D(tAO,vUv).r,l=dot(c,vec3(.3,.6,.1));c*=mix(vec3(a*a*.35+a*.65),vec3(1.),clamp(l*.35-.12,0.,.55));c+=t.rgb*(1.-a)*vec3(.05,.03,.01);}
        bool wa=t.a>2.5,ro=t.a>1.8&&!wa&&wet>.05&&snow<.4;
        if(ssr>.5&&(wa||ro)&&!sky(d)){vec3 p=pos(vUv,d);vec3 w=(cW*vec4(p,1.)).xyz;float k=wa?1.:pud(w.xz)*smoothstep(.0,.5,wet);
-        if(k>.02){vec3 V=normalize(p),nw=vec3(0.,1.,0.);float D=-p.z;if(wa){vec2 q=w.xz*.55;float t2=time*.5,a=.05/(1.+D*.02);nw.x=(ns(q+t2)-ns(q+vec2(.1,0.)+t2))*a*8.;nw.z=(ns(q+t2)-ns(q+vec2(0.,.1)+t2))*a*8.;}
+        if(k>.02){vec3 V=normalize(p),nw=vec3(0.,1.,0.);float D=-p.z;if(wa){vec2 q=w.xz*.55;float t2=time*.5,a=.05/(1.+D*.02);nw.x=(ns(q+t2)-ns(q+vec2(.1,0.)+t2))*a*8.;nw.z=(ns(q+t2)-ns(q+vec2(0.,.1)+t2))*a*8.;}if(wet>.05)nw.xz+=rip(w.xz,time)*.16*smoothstep(38.,6.,D);
          vec3 n=normalize((vec4(normalize(nw),0.)*cW).xyz),r=reflect(V,n);float F=.03+.97*pow(1.-max(0.,-dot(V,n)),5.),st=D*.02+.12,l=st*(.4+ign(gl_FragCoord.xy)*.6),o=0.;vec2 h=vec2(-1.);
          for(int i=0;i<30;i++){vec3 q=p+r*l;if(q.z>-.3)break;vec2 s=prj(q);if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)break;float e=pos(s,dep(s)).z-q.z;if(e>0.&&e<st*2.5+l*.12){float a=l-st,b=l;for(int j=0;j<5;j++){float m=(a+b)*.5;vec3 u=p+r*m;vec2 z=prj(u);if(pos(z,dep(z)).z>u.z)b=m;else a=m;}h=prj(p+r*b);break;}l+=st;st*=1.17;}
          if(h.x>=0.&&!sky(dep(h))){vec2 g=smoothstep(vec2(0.),vec2(.08),h)*smoothstep(vec2(0.),vec2(.08),1.-h);vec3 z=texture2D(tD,h).rgb;c=mix(c,min(z,vec3(6.)),clamp(F*1.25,0.,1.)*k*g.x*g.y);}}}
@@ -55,7 +57,8 @@ class Grade extends Pass {
       fragmentShader: `precision highp float;uniform sampler2D tDiffuse;uniform float night;
       #include <tonemapping_pars_fragment>
       #include <colorspace_pars_fragment>
-      varying vec2 vUv;void main(){vec3 c=ACESFilmicToneMapping(texture2D(tDiffuse,vUv).rgb);
+      varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;c*=1.+vec3(.85,.72,.48)*(1.-night)*exp(-dot(c,vec3(.3,.59,.11))*16.);c=ACESFilmicToneMapping(c);   // ve dne oko vidí i do stínů
+      
        c=sRGBTransferOETF(vec4(c,1.)).rgb;float l=dot(c,vec3(.3,.59,.11));
        c+=mix(vec3(-.006,.0,.012),vec3(.018,.006,-.016),smoothstep(.15,.75,l));c=mix(c,c*c*(3.-2.*c),.2);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.1);
        vec2 v=vUv-.5;c*=1.-dot(v,v)*mix(.28,.42,night);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/200.;gl_FragColor=vec4(c,1.);}`}); this.q = new FullScreenQuad(this.m);

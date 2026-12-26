@@ -1,0 +1,104 @@
+// Tráva kolem kamery: skutečná stébla tam, kde je na leteckém snímku zeleň a nestojí tam dům, ulice ani voda.
+// Barva stébel je ze snímku pod nimi, takže tráva plynule přechází do dálky.
+import * as T from 'three';
+
+const S = 512, W = 176;   // výřez města kolem kamery: bodů, metrů
+const RW = [10, 9, 8.5, 7.5, 7, 6.2, 8.8, 5.6, 4.6, 5, 2.4, 2.6, 1.4, 2, 2.6, 3, 4.4, 0];
+
+// trs stébel; výška 1, šířka ve skutečných metrech
+function tuft(n, seg, w, spread) {
+  const P = [], C = [], I = []; let v = 0, s = 11;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * 6.283, d = Math.sqrt(rnd()) * spread, x = Math.cos(a) * d, z = Math.sin(a) * d, b = rnd() * 6.283, l = .25 + rnd() * .5, h = .55 + rnd() * .45, r = rnd();
+    for (let k = 0; k <= seg; k++) {
+      const t = k / seg, y = h * t, o = l * t * t * h, q = w * (1 - t * .85) * (.7 + r * .6);
+      for (const e of k == seg ? [0] : [-1, 1]) { P.push(x - Math.sin(b) * q * e, y, z + Math.cos(b) * q * e); C.push(Math.cos(b) * o, Math.sin(b) * o, r); v++; }
+      if (k) { const e = k == seg; if (e) I.push(v - 3, v - 2, v - 1); else I.push(v - 4, v - 3, v - 2, v - 3, v - 1, v - 2); }
+    }
+  }
+  const g = new T.InstancedBufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('bend', new T.Float32BufferAttribute(C, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(new Float32Array(P.length).map((_, i) => i % 3 == 1 ? 1 : 0), 3)); g.setIndex(I);
+  return g;
+}
+
+export class Grass {
+  constructor({world, patch, std, HT, NX, NY, CELL, bounds, roads, water, buildings, tiles, TX, base, mobile}) {
+    Object.assign(this, {roads, water, b: buildings, tiles, TX, base, bounds});
+    const h = new T.DataTexture(HT, NX, NY, T.RedIntegerFormat, T.ShortType); h.internalFormat = 'R16I'; h.needsUpdate = true;
+    this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = S; this.g = this.cv.getContext('2d');
+    this.map = new T.CanvasTexture(this.cv); this.map.flipY = false; this.map.colorSpace = T.SRGBColorSpace; this.map.generateMipmaps = false; this.map.minFilter = T.LinearFilter;
+    this.u = {gMap: {value: this.map}, gWin: {value: new T.Vector3(1e9, 1e9, W)}, hMap: {value: h}, hG: {value: new T.Vector4(bounds[0], bounds[2], CELL, NX)}};
+    this.group = new T.Group(); this.key = '';
+    this.index();
+    // blízký prstenec hustý, vzdálený řidší s širšími stébly
+    for (const [n, R, r0, seg, bl, w] of mobile ? [[110, 9, 0, 2, 4, .006], [120, 30, 8, 1, 3, .016]] : [[190, 14, 0, 3, 5, .0045], [230, 48, 12.5, 1, 4, .015]]) {
+      const g = tuft(bl, seg, w, R / n * 1.1), o = new Float32Array(n * n * 2);
+      for (let i = 0; i < n * n; i++) { o[i * 2] = i % n; o[i * 2 + 1] = i / n | 0; }
+      g.setAttribute('off', new T.InstancedBufferAttribute(o, 2)); g.instanceCount = n * n;
+      const st = (2 * R / n).toFixed(5), m = new T.Mesh(g, patch(std({side: T.DoubleSide}), {
+        k: 'gx' + R, u2: this.u,
+        vd: `attribute vec2 off;attribute vec3 bend;uniform sampler2D gMap;uniform vec3 gWin;uniform highp isampler2D hMap;uniform vec4 hG;uniform float time,gust,snow;varying vec3 vG;varying vec3 vC;
+         float gh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+         float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
+         float hAt(ivec2 i){return float(texelFetch(hMap,i,0).r);}`,
+        v: `vG=vec3(0.);vC=vec3(0.);{float st=${st};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=mod(off-c0,${n}.)-${n / 2}.+c0;
+         float q=gh(mod(k,977.));vec2 p=(k+vec2(q,gh(mod(k,977.)+31.7)))*st;float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
+         vec2 uv=(p-gWin.xy)/gWin.z;vec3 col=vec3(0.);float ok=0.;
+         if(d<${R.toFixed(1)}&&d>=${r0.toFixed(1)}*(.93+.07*q)&&all(greaterThan(uv,vec2(.004)))&&all(lessThan(uv,vec2(.996)))){col=textureLod(gMap,uv,0.).rgb;ok=smoothstep(.0,.14,(col.g-max(col.r,col.b*1.04))/max(col.g,.001))*step(.006,col.g);}
+         float big=gn(p*.13),hh=(.07+.09*big+.07*gn(p*1.7))*(.75+.5*bend.z)*ok*(1.-smoothstep(${(R * .72).toFixed(1)},${R.toFixed(1)},d))*(1.-snow*.75);
+         if(hh<.012)transformed=vec3(0.,-9999.,0.);else{
+          float a=q*6.283,ca=cos(a),sa=sin(a);mat2 r=mat2(ca,sa,-sa,ca);vec2 xz=r*position.xz,be=r*bend.xy;
+          float gu=gn(p*.09-time*vec2(.9,.5)*(.5+gust));be+=(vec2(.55,.35)*gu*gust+vec2(sin(time*3.1+q*40.),cos(time*2.3+q*30.))*.06*(.3+gust))*position.y*position.y;
+          vec2 f=clamp((p-hG.xy)/hG.z,vec2(0.),vec2(hG.w-1.001,${NY}.-1.001));ivec2 i=ivec2(f);f-=vec2(i);float A=hAt(i),B=hAt(i+ivec2(1,0)),C=hAt(i+ivec2(0,1)),D=hAt(i+ivec2(1,1));
+          float z=(f.x+f.y<=1.?A+(B-A)*f.x+(C-A)*f.y:D+(C-D)*(1.-f.x)+(B-D)*(1.-f.y))/100.;
+          transformed=vec3(p.x+xz.x+be.x*hh,z-.012+position.y*hh*(1.-.25*dot(be,be)),-p.y+xz.y+be.y*hh);
+          vNormal=normalize((viewMatrix*vec4(normalize(vec3(be.x*.35,1.,be.y*.35)),0.)).xyz);vG=vec3(position.y,bend.z,q);vC=col;}}`,
+        fd: `varying vec3 vG;varying vec3 vC;`,
+        c: `vec3 c=pow(max(vC,vec3(0.)),vec3(1.12))*1.42;c=mix(c,c*vec3(1.3,1.04,.55),leaf);float l=dot(c,vec3(.3,.55,.15)),up=clamp(.1/max(l,.01),1.,2.4);c*=up;l*=up;
+         // barva stejná jako u země, v zimě zašlá; suchá stébla mezi zelenými
+         c=mix(c,mix(vec3(l)*vec3(1.32,1.1,.74),c,.3),smoothstep(0.,.035,c.g-max(c.r*1.02,c.b*1.05))*(1.-leaf)*.8);c=mix(c,vec3(l)*vec3(.95,1.12,.6),.35);
+         c*=mix(.5,1.75,vG.x)*(.8+.4*vG.y);c=mix(c,vec3(l)*vec3(1.9,1.6,1.),step(.86,vG.y)*vG.x*.7);
+         diffuseColor.rgb=mix(c,vec3(.86,.89,.93),snow*smoothstep(.2,.7,vG.x));xR=mix(.8,.45,wet);xE=c*lampL(0.)*1.05;
+         xE+=c*vec3(1.2,1.3,.5)*sunC*pow(max(dot(normalize(vW-cameraPosition),sunD),0.),3.)*vG.x*.12;`,
+        n: 'normal=normalize(vNormal);'
+      }));
+      m.frustumCulled = false; m.receiveShadow = true; this.group.add(m);
+    }
+    world.add(this.group);
+  }
+  // co leží v kterém čtverci 100 × 100 m
+  index() {
+    const add = (m, x0, y0, x1, y1, v) => { for (let i = Math.floor(x0 / 100); i <= Math.floor(x1 / 100); i++) for (let j = Math.floor(y0 / 100); j <= Math.floor(y1 / 100); j++) { const k = i * 4096 + j; (m.get(k) || m.set(k, []).get(k)).push(v); } };
+    const r = this.roads, w = this.water, box = (p, a, n, d) => { let q = [1e9, 1e9, -1e9, -1e9]; for (let i = a; i < a + n; i++) { const x = p[i * 2] / 100, y = p[i * 2 + 1] / 100; q = [Math.min(q[0], x - d), Math.min(q[1], y - d), Math.max(q[2], x + d), Math.max(q[3], y + d)]; } return q; };
+    this.rm = new Map(); this.wm = new Map(); let o = 0;
+    for (let i = 0; i < r.n.length; i++) { if (RW[r.c[i]]) add(this.rm, ...box(r.p, o, r.n[i], 6), [o, r.n[i], r.c[i]]); o += r.n[i]; }
+    o = 0; for (const n of w.rl) { add(this.wm, ...box(w.rp, o, n, 2), [o, n]); o += n; }
+  }
+  // překreslí výřez: snímek a přes něj černě vše, kde tráva neroste
+  draw(x, y) {
+    const g = this.g, k = S / W, x0 = x - W / 2, y0 = y - W / 2, X = v => (v - x0) * k, Y = v => (v - y0) * k, seen = new Set(), b = this.b.b, B = this.b, [bx, bX, by, bY] = this.bounds;
+    g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.imageSmoothingQuality = 'medium';
+    for (const t of this.tiles) {
+      if (t.x1 < x0 || t.x0 > x0 + W || t.y1 < y0 || t.y0 > y0 + W) continue;
+      const f = this.TX.get(t.f)?.t, c = this.TX.get(t.c)?.t, im = (f || c || this.base).image, n = f ? 1 : c ? 2 : 16, i = f ? 0 : c ? t.i & 1 : t.i, j = f ? 0 : c ? t.j & 1 : t.j, w = im.width / n, h = im.height / n;
+      g.drawImage(im, i * w, j * h, w, h, X(t.x0), Y(t.y0), (t.x1 - t.x0) * k + .5, (t.y1 - t.y0) * k + .5);
+    }
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';
+    const ring = (p, o, n, cx, cy) => { for (let i = 0; i < n; i++) g[i ? 'lineTo' : 'moveTo'](X(cx + p[(o + i) * 2] / 100), Y(cy + p[(o + i) * 2 + 1] / 100)); g.closePath(); };
+    for (let i = Math.floor(x0 / 100); i <= Math.floor((x0 + W) / 100); i++) for (let j = Math.floor(y0 / 100); j <= Math.floor((y0 + W) / 100); j++) {
+      for (const q of this.rm.get(i * 4096 + j) || []) { if (seen.has(q)) continue; seen.add(q); const [o, n, c] = q, p = this.roads.p; g.lineWidth = (RW[c] + (c < 8 ? 4.6 : .5)) * k; g.beginPath(); for (let a = 0; a < n; a++) g[a ? 'lineTo' : 'moveTo'](X(p[(o + a) * 2] / 100), Y(p[(o + a) * 2 + 1] / 100)); g.stroke(); }
+      for (const q of this.wm.get(i * 4096 + j) || []) { if (seen.has(q)) continue; seen.add(q); g.beginPath(); ring(this.water.rp, q[0], q[1], 0, 0); g.fill('evenodd'); }
+    }
+    g.lineWidth = .8 * k; g.beginPath();
+    for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) for (const q of B.near.get(B.key(x + i * 100, y + j * 100)) || []) { let o = B.RP[q]; ring(b.rp, o, b.rl[B.RI[q]], b.c[q * 2] / 100, b.c[q * 2 + 1] / 100); }
+    g.fill('nonzero'); g.stroke();
+    this.map.needsUpdate = true; this.u.gWin.value.set(x0, y0, W); this.x = x; this.y = y;
+  }
+  update(x, y, h, force) {
+    const on = h < 42; this.group.visible = on; this.group.children[1].visible = !this.low; if (!on) return;
+    let k = ''; for (const t of this.tiles) if (t.x1 > x - W / 2 && t.x0 < x + W / 2 && t.y1 > y - W / 2 && t.y0 < y + W / 2) k += (this.TX.get(t.f)?.t ? 2 : this.TX.get(t.c)?.t ? 1 : 0);
+    if (force || k != this.key || Math.hypot(x - (this.x ?? 1e9), y - (this.y ?? 1e9)) > 34) { this.key = k; this.draw(x, y); }
+  }
+}

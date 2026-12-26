@@ -131,16 +131,107 @@ const ALPHA = `
 float treeA(vec2 uv,float kd,float leaf){vec4 a=texture2D(tTree,uv);vec2 d=max(abs(dFdx(uv)),abs(dFdy(uv)))*1024.;
  float lod=max(0.,log2(max(max(d.x,d.y),1.)));float k=kd>1.5?a.g*(1.+lod*.22):mix(a.r*(1.+lod*.2),a.g*(1.+lod*.22),leaf);return clamp(k,0.,1.);}`;
 
-export function treeMaterials(patch, std, U) {
-  U.tTree = {value: atlas()};
+// ---------- stromy zblízka: skutečné větve, na koncích větvičky s listy nebo jehličím
+// textura: vlevo větvička listnáče, vpravo smrková větev
+function twigs() {
+  const out = new Uint8Array(S * S * 8);
+  const put = (cx, bare, leaf) => {
+    const b = bare.getImageData(0, 0, S, S).data, l = leaf.getImageData(0, 0, S, S).data;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = (y * S + x) * 4, o = ((S - 1 - y) * S * 2 + cx * S + x) * 4; out[o] = b[i + 3]; out[o + 1] = l[i + 3]; out[o + 2] = l[i + 3] ? l[i] : 150; out[o + 3] = 255; }
+  };
+  let b = sheet(), l = sheet(), tips = [];
+  grow(b, 256, 508, -1.57, 128, 7, 5, tips);
+  for (const [a, y] of [[-2.4, 440], [-.75, 410], [-2.2, 350], [-.95, 330]]) grow(b, 256, y, a, 84, 4, 4, tips);
+  for (const [x, y] of tips.sort(() => rnd() - .5)) for (let i = 0; i < 2; i++) {
+    const a = rnd() * 6.283, r = 13 + rnd() * 11, px = x + Math.cos(a) * r * .8, py = y + Math.sin(a) * r * .8, v = 95 + rnd() * 110 | 0;
+    if (px < 14 || px > 498 || py < 14) continue;
+    l.save(); l.translate(px, py); l.rotate(a); l.fillStyle = `rgb(${v},0,0)`;
+    l.beginPath(); l.moveTo(-r, 0); l.quadraticCurveTo(-r * .2, -r * .75, r, 0); l.quadraticCurveTo(-r * .2, r * .75, -r, 0); l.fill();
+    l.strokeStyle = `rgb(${v * .72 | 0},0,0)`; l.lineWidth = 1.6; l.beginPath(); l.moveTo(-r, 0); l.lineTo(r * .8, 0); l.stroke(); l.restore();
+  }
+  put(0, b, l);
+  b = sheet(); l = sheet(); l.strokeStyle = 'rgb(60,0,0)'; l.lineWidth = 7; l.beginPath(); l.moveTo(256, 512); l.lineTo(256, 20); l.stroke();
+  for (let y = 500; y > 30; y -= 26) for (const s of [-1, 1]) needles(l, 256, y, -1.57 + s * (.85 + rnd() * .15), 40 + (512 - y < 90 ? 60 : 1) * .4 + y * .36);
+  needles(l, 256, 120, -1.57, 110);
+  put(1, b, l);
+  const t = new T.DataTexture(out, S * 2, S);
+  t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
+// sběrač trojúhelníků: větve jako zužující se trubky, větvičky jako karty
+class Build {
+  constructor() { this.P = []; this.N = []; this.K = []; this.T = []; }
+  v(p, n, k, u, w) { this.P.push(p.x, p.y, p.z); this.N.push(n.x, n.y, n.z); this.K.push(k); this.T.push(u, w); }
+  tube(pts, rad, sides) {
+    const R = [], up = new T.Vector3(.31, .2, .93).normalize();
+    pts.forEach((p, i) => { const d = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize(), a = d.clone().cross(up).normalize(), b = d.clone().cross(a); R.push([...Array(sides + 1)].map((_, s) => { const t = s / sides * 6.28318, n = a.clone().multiplyScalar(Math.cos(t)).addScaledVector(b, Math.sin(t)); return [p.clone().addScaledVector(n, rad[i]), n, s / sides]; })); });
+    for (let i = 1; i < R.length; i++) for (let s = 0; s < sides; s++) for (const [r, q] of [[i - 1, s], [i, s + 1], [i, s], [i - 1, s], [i - 1, s + 1], [i, s + 1]]) this.v(R[r][q][0], R[r][q][1], 0, R[r][q][2], 0);
+  }
+  // karta začíná v bodě p a míří směrem d; c je střed koruny pro normály
+  card(p, d, l, w, roll, cell, k, c, droop = 0) {
+    const s = d.clone().cross(new T.Vector3(.2, .9, .37)).normalize().applyAxisAngle(d, roll), e = p.clone().addScaledVector(d, l); e.y -= droop;
+    const m = p.clone().lerp(e, .5); m.y += droop * .35; const C = [[p, 0], [m, .5], [e, 1]], q = (i, z) => { const [o, t] = C[i], x = o.clone().addScaledVector(s, z * w / 2), n = x.clone().sub(c); n.y = n.y * .7 + .12; this.v(x, n.normalize(), k, (cell + .5 + z * .49) / 2, .004 + t * .99); };
+    for (let i = 0; i < 2; i++) { q(i, -1); q(i, 1); q(i + 1, 1); q(i, -1); q(i + 1, 1); q(i + 1, -1); }
+  }
+  done() { const g = new T.BufferGeometry(); for (const [n, a, s] of [['position', this.P, 3], ['normal', this.N, 3], ['kd', this.K, 1], ['tuv', this.T, 2]]) g.setAttribute(n, new T.Float32BufferAttribute(a, s)); return g; }
+}
+
+function leafTree(sd, light) {
+  seed = sd; const B = new Build(), c = new T.Vector3(0, .6, 0), V = (x, y, z) => new T.Vector3(x, y, z), R = a => (rnd() - .5) * 2 * a;
+  const limb = (p, d, len, r, lv) => {
+    const n = lv < 2 ? 4 : lv < 3 ? 3 : 2, pts = [p.clone()], rad = [r]; let q = p.clone(), e = d.clone();
+    for (let i = 1; i <= n; i++) { e.add(V(R(.16), R(.1) + (lv ? .1 : 0), R(.16))).normalize(); q = q.clone().addScaledVector(e, len / n); pts.push(q); rad.push(r * (1 - .42 * i / n)); }
+    B.tube(pts, rad, [7, 6, 4, 3, 3][lv]);
+    if (lv >= 2) for (let i = lv > 2 ? 1 : 2; i <= n; i++) for (let k = 0; k < (light ? 1 : 2); k++) { const a = e.clone().add(V(R(.9), R(.55) + .15, R(.9))).normalize(), l = (.105 + rnd() * .05) * (light ? 1.25 : 1); B.card(pts[i], a, l, l * .95, rnd() * 6.3, 0, 1, c); }
+    if (lv == 3) return;
+    const kids = lv ? 3 : 0; for (let k = 0; k < kids; k++) { const at = k ? pts[n - (k == 2 && n > 2 ? 1 : 0)] : pts[n], s = k == 0 ? .28 : .75, a = e.clone().add(V(R(1) * s * 1.2, R(.45) * s + .06, R(1) * s * 1.2)).normalize(); const o = at.clone().addScaledVector(a, len * .7).sub(c); if (o.length() > .47) a.addScaledVector(o.normalize(), -.55).normalize(); limb(at, a, len * (.66 + rnd() * .16), rad[n] * (k ? .72 : .92), lv + 1); }
+  };
+  const top = .24 + rnd() * .06, pts = [V(0, -.02, 0), V(0, .025, 0), V(R(.006), top * .5, R(.006)), V(R(.012), top, R(.012)), V(R(.03), .5, R(.03)), V(R(.045), .72, R(.045))];
+  B.tube(pts, [.043, .027, .022, .02, .013, .006], 9);
+  for (let i = 0; i < 9; i++) { const t = i / 8, a = i * 2.4 + rnd() * .5, y = top * .92 + t * .42, k = (y - top) / (.5 - top), p = y < .5 ? pts[3].clone().lerp(pts[4], Math.max(0, k)) : pts[4].clone().lerp(pts[5], (y - .5) / .22), up = .45 + t * .9; limb(p, V(Math.cos(a), up, Math.sin(a)).normalize(), .235 * (1 - t * .32), .0125 * (1 - t * .5), 1); }
+  return B.done();
+}
+function spruce(sd) {
+  seed = sd; const B = new Build(), c = new T.Vector3(0, .35, 0); B.tube([0, .03, .5, .97].map(y => new T.Vector3(0, y - .01, 0)), [.026, .019, .011, .002], 7);
+  for (let i = 0; i < 24; i++) { const y = .1 + .86 * (i / 23) ** .92, r = .33 * (1 - y) ** .82 + .025, n = y > .85 ? 5 : 7; for (let k = 0; k < n; k++) { const a = k / n * 6.283 + i * 1.1 + rnd() * .4, l = r * (.85 + rnd() * .3), d = new T.Vector3(Math.cos(a), .12 + y * .5, Math.sin(a)).normalize(), p = new T.Vector3(0, y, 0); B.card(p, d, l, l * .78 + .02, (rnd() - .5) * .5, 1, 2, c, l * .32); } }
+  B.card(new T.Vector3(0, .9, 0), new T.Vector3(0, 1, 0), .11, .05, 0, 1, 2, c); B.card(new T.Vector3(0, .9, 0), new T.Vector3(0, 1, 0), .11, .05, 1.57, 1, 2, c);
+  return B.done();
+}
+
+// Stromy nejblíž kameře se vymění za podrobné; v původní skupině se zatím schovají.
+export class NearTrees {
+  constructor(world, cells, mats, mobile) {
+    this.cells = cells; this.max = mobile ? 14 : 44; this.R = mobile ? 34 : 62; this.kinds = [leafTree(41, mobile), leafTree(977, mobile), leafTree(5501, mobile), spruce(77)];
+    this.m = this.kinds.map(g => { const m = new T.InstancedMesh(g, mats[0], this.max); m.customDepthMaterial = mats[1]; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; world.add(m); return m; }); this.hid = [];
+  }
+  update(x, z, h) {
+    const far = h > 70; if (far && !this.hid.length || Math.hypot(x - (this.x ?? 1e9), z - (this.z ?? 1e9)) < 5 && far == this.far) return false;
+    this.x = x; this.z = z; this.far = far; const touch = new Set(); for (const [m, i, a] of this.hid) { m.instanceMatrix.array.set(a, i * 16); touch.add(m); } this.hid = [];
+    const l = []; if (!far) for (const c of this.cells) { const [x0, z0, x1, z1] = c.box; if (x < x0 - this.R || x > x1 + this.R || z < z0 - this.R || z > z1 + this.R) continue; const a = c.hi.instanceMatrix.array; for (let i = 0; i < c.hi.count; i++) { const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z); if (d < this.R) l.push([d, c, i]); } }
+    l.sort((a, b) => a[0] - b[0]); const n = [0, 0, 0, 0], M = new T.Matrix4(), O = new Float32Array(16);
+    for (const [, c, i] of l.slice(0, this.max)) { const a = c.hi.instanceMatrix.array, s = a.slice(i * 16, i * 16 + 16), k = c.con ? 3 : Math.abs(Math.round(s[12] * 7 + s[14] * 3)) % 3; this.m[k].setMatrixAt(n[k]++, M.fromArray(s)); this.hid.push([c.hi, i, s]); O[12] = s[12]; O[13] = -999; O[14] = s[14]; O[15] = 1; a.set(O, i * 16); touch.add(c.hi); }
+    for (const m of touch) m.instanceMatrix.needsUpdate = true; this.m.forEach((m, k) => { m.count = n[k]; m.instanceMatrix.needsUpdate = true; }); return true;
+  }
+}
+
+const SWAY = `{float ph=instanceMatrix[3][0]*.13+instanceMatrix[3][2]*.17,y=position.y;float g=gust*(.6+.4*sin(time*.37+ph));transformed.xz+=g*.011*y*y*vec2(sin(time*1.15+ph)+.4*sin(time*2.7+ph*2.),cos(time*.93+ph)+.4*sin(time*2.3+ph));
+ if(kd>.5)transformed+=g*.0035*vec3(sin(time*5.3+position.x*61.+ph),sin(time*6.1+position.z*57.),cos(time*4.7+position.y*63.));}`;
+
+export function treeMaterials(patch, std, U, near) {
+  const tex = {value: near ? twigs() : atlas()};
   const m = patch(std({side: T.DoubleSide, alphaToCoverage: true}), {
-    k: 'tr',
-    vd: 'attribute float kd;attribute vec2 tuv;varying float vK;varying vec2 vT;varying vec3 vL;flat varying float vS;',
-    v: 'vK=kd;vT=tuv;vL=position;vS=fract(instanceMatrix[3][0]*.137+instanceMatrix[3][2]*.0713);',
+    k: near ? 'tn' : 'tr', u2: {tTree: tex}, b: near ? 1 : 0,
+    vd: 'uniform float time,gust;attribute float kd;attribute vec2 tuv;varying float vK;varying vec2 vT;varying vec3 vL;flat varying float vS;',
+    v: 'vK=kd;vT=tuv;vL=position;vS=fract(instanceMatrix[3][0]*.137+instanceMatrix[3][2]*.0713);' + SWAY,
     fd: `varying float vK;varying vec2 vT;varying vec3 vL;flat varying float vS;uniform sampler2D tTree;${ALPHA}`,
     c: `vec3 c=vec3(.17,.135,.105);float a=1.;
-     if(vK>.5){a=treeA(vT,vK,leaf)*smoothstep(3.,8.,distance(vW,cameraPosition));if(a<.12)discard;float b=texture2D(tTree,vT).b*1.7;
-      if(vK<1.5)c=mix(vec3(.15,.12,.095)*(.85+.4*vS),leafCol*mix(vec3(.8,.9,.8),vec3(1.35,1.12,1.1),vS)*b*mix(.55,1.15,smoothstep(.3,.95,vL.y)),leaf);
+     ${near ? `if(vK<.5){float an=vT.x*22.,f=ns(vec2(an,vW.y*1.6))*.6+ns(vec2(an*2.3+5.,vW.y*4.5))*.4,nr=1.-smoothstep(9.,26.,distance(vW,cameraPosition));
+       // kůra: brázdy, u některých bříza s černými skvrnami, u paty mech
+       if(vS>.93){float s=smoothstep(.62,.72,ns(vec2(vT.x*7.,vW.y*5.)));c=mix(vec3(.62,.6,.55),vec3(.07),s);xB=.004*s*nr;}else{c=mix(vec3(.06,.048,.038),mix(vec3(.2,.165,.13),vec3(.17,.165,.15),vS),smoothstep(.25,.7,f));xB=f*.03*nr;}
+       c=mix(c,vec3(.07,.1,.03),smoothstep(.1,.0,vL.y)*smoothstep(.4,.7,ns(vW.xz*6.))*.7);c*=mix(1.,.6,smoothstep(.35,.7,vL.y));}` : ''}
+     if(vK>.5){a=treeA(vT,vK,leaf)*smoothstep(${near ? '.8,2.2' : '3.,8.'},distance(vW,cameraPosition));if(a<.12)discard;float b=texture2D(tTree,vT).b*1.7;
+      if(vK<1.5)c=mix(vec3(.128,.113,.098)*(.85+.4*vS),leafCol*mix(vec3(.8,.9,.8),vec3(1.35,1.12,1.1),vS)*b*mix(.55,1.15,smoothstep(.3,.95,vL.y)),leaf);
       else c=mix(vec3(.04,.075,.04),vec3(.06,.1,.045),vS)*b*mix(.7,1.2,vL.y);}
      c=mix(c,vec3(.85),snow*(vK>1.5?.5:.3)*smoothstep(.35,.7,ns(vL.xz*30.+vL.y*22.)));
      diffuseColor.rgb=c;diffuseColor.a=a;xR=.95;xE=c*lampL(vL.y*9.)*1.3;
@@ -150,9 +241,10 @@ export function treeMaterials(patch, std, U) {
   });
   const dep = new T.MeshDepthMaterial({side: T.DoubleSide});
   dep.onBeforeCompile = s => {
-    Object.assign(s.uniforms, {tTree: U.tTree, leaf: U.leaf});
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kd;attribute vec2 tuv;varying float vK;varying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=kd;vT=tuv;');
+    Object.assign(s.uniforms, {tTree: tex, leaf: U.leaf, time: U.time, gust: U.gust});
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time,gust;attribute float kd;attribute vec2 tuv;varying float vK;varying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=kd;vT=tuv;' + SWAY);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vK;varying vec2 vT;uniform float leaf;uniform sampler2D tTree;${ALPHA}`).replace('#include <map_fragment>', 'if(vK>.5&&treeA(vT,vK,leaf)<.4)discard;');
   };
+  dep.customProgramCacheKey = () => near ? 'tdn' : 'td';
   return [m, dep];
 }

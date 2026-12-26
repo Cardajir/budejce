@@ -9,12 +9,12 @@ export const streetHalf = r => r[1] == 6 && Math.hypot(r[0][0], r[0][1]) < 2300 
 export const parkAt = r => r[1] == 4 ? 4.55 : Math.max(streetHalf(r) - 1, 3.45);
 
 export class Streets {
-  constructor(net, zat, patch, std, world, u) {
+  constructor(net, zat, patch, std, world, u, main = () => true) {
     this.zat = zat; this.world = world; this.cells = new Map(); this.live = new Map(); this.net = net;
     net.roads.forEach((r, ri) => {
       const p = r[0], n = p.length / 2, w = streetHalf(r); let len = 0; const D = [];
       for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); let dx = p[b * 2] - p[a * 2], dy = p[b * 2 + 1] - p[a * 2 + 1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L; let f = 1; if (i && i < n - 1) { const ex = p[i * 2] - p[a * 2], ey = p[i * 2 + 1] - p[a * 2 + 1], e = Math.hypot(ex, ey) || 1; f = 1 / Math.max(.55, Math.abs((ex * dx + ey * dy) / e)); } D.push([p[i * 2], p[i * 2 + 1], -dy * f, dx * f]); }
-      for (let i = 1; i < n; i++) { const A = D[i - 1], B = D[i], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < .05) continue; const k = this.key((A[0] + B[0]) / 2, (A[1] + B[1]) / 2); (this.cells.get(k) || this.cells.set(k, []).get(k)).push({A, B, L, s: len, w, r, ri, e0: i == 1, e1: i == n - 1}); len += L; }
+      for (let i = 1; i < n; i++) { const A = D[i - 1], B = D[i], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < .05) continue; const k = this.key((A[0] + B[0]) / 2, (A[1] + B[1]) / 2); (this.cells.get(k) || this.cells.set(k, []).get(k)).push({bare: r[1] < 5 && !r[9] && ![.3, .7].every(t => main(lerp(A[0], B[0], t), lerp(A[1], B[1], t))), A, B, L, s: len, w, r, ri, e0: i == 1, e1: i == n - 1}); len += L; }
     });
     const f = `float a_=1.-smoothstep(150.,290.,distance(vW,cameraPosition));`;
     const keep = {blending: T.CustomBlending, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor};   // alfa nese značku vozovky pro odrazy
@@ -23,7 +23,7 @@ export class Streets {
       if(vK>.5&&vK<1.5||vK>2.5&&vK<3.5){vec2 q=vK<2.?vW.xz*vec2(5.,10.)+vec2(.5*mod(floor(vW.z*10.),2.),0.):vW.xz*.4;vec2 g=abs(fract(q)-.5);float j=smoothstep(.44,.5,max(g.x,g.y));c=vec3(.27,.255,.24)*(.8+.3*mix(.5,h1(floor(q)),smoothstep(.12,.02,fw)))*(1.-.45*j*smoothstep(.12,.02,fw));}
       if(vK>1.5&&vK<2.5){c=texture2D(tCob,vW.xz*.42).rgb;c=mix(c,vec3(dot(c,vec3(.333))),.72)*vec3(1.12,1.1,1.06);}
       if(vK>3.5)c=vec3(.33,.29,.23)*(.75+.4*ns(vW.xz*2.));
-      if(vK<.5){float pt=ns(vW.xz*.09+7.);c*=1.-.16*smoothstep(.55,.62,pt)+.1*smoothstep(.3,.2,pt);c*=1.-.1*smoothstep(.5,.0,abs(abs(vR.x)-1.45));c=mix(c,c*.72,smoothstep(.45,.0,e)*.7);float nr=smoothstep(.06,.015,fw),ck=crk(vW.xz*.42)*nr;c=mix(c,vec3(.035),ck*.8);xR=mix(xR,.55,ck);
+      if(vK<.5){if(vR.z>3.4&&vR.z<3.9){float fw2=fw*1.2;c=mix(c,vec3(.72),smoothstep(.07+fw2,.07,abs(vR.x))*step(.5,fract(vR.y/9.))*.75*(1.-snow*.6));}float pt=ns(vW.xz*.09+7.);c*=1.-.16*smoothstep(.55,.62,pt)+.1*smoothstep(.3,.2,pt);c*=1.-.1*smoothstep(.5,.0,abs(abs(vR.x)-1.45));c=mix(c,c*.72,smoothstep(.45,.0,e)*.7);float nr=smoothstep(.06,.015,fw),ck=crk(vW.xz*.42)*nr;c=mix(c,vec3(.035),ck*.5);xR=mix(xR,.55,ck);
        // záplaty po výkopech a poklopy kanalizace
        vec2 pq=vec2(vR.x*.5+10.,vR.y*.07);float ph=h1(floor(pq));vec2 pf=abs(fract(pq)-.5);if(ph>.88){float m=smoothstep(.47,.46,max(pf.x,pf.y));c=mix(c,c*(ph>.94?.72:1.22),m*.8);c*=1.-.4*m*smoothstep(.44,.46,max(pf.x,pf.y))*nr;}
        vec2 mh=vec2(vR.x-(h1(vec2(floor(vR.y/31.),4.))>.5?.9:-1.1),mod(vR.y,31.)-15.);float mr=length(mh);if(mr<.42&&vR.z>2.){float g=step(.5,fract((mh.x+mh.y)*7.))*step(.5,fract((mh.x-mh.y)*7.));c=mix(vec3(.1,.095,.09)*(.7+.6*g),vec3(.03),smoothstep(.33,.345,mr)*smoothstep(.42,.4,mr));xR=mix(.5,.3,wet);xB=.008*g;}}
@@ -56,7 +56,7 @@ export class Streets {
         for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, h = .17, sf = c == 9 && !r[8] ? 1 : r[8], quad = (v, k) => { for (const q of [0, 1, 2, 0, 2, 3]) { const u = v[q]; bP.push(u[0], u[1], u[2]); bG.push(u[3], u[4], w + .3, k); } }, e = (t, q, y) => [...at(t, q * (w + .25) / w * w, y), q * w, s.s + t * L]; quad([e(a, 1, h), e(a, -1, h), e(b, -1, h), e(b, 1, h)], sf); for (const q of [1, -1]) quad([e(a, q, h), e(a, q, h - .75), e(b, q, h - .75), e(b, q, h)], 3); }
         continue;
       }
-      if (c > 4) {
+      if (c > 4 || s.bare) {   // hlavní ulice kreslí main.js; kde mu v datech chybí, zastoupí ho tahle vrstva
         const lift = c == 9 ? .1 : c == 8 ? .13 : .16, sf = c == 9 && !r[8] ? 1 : r[8];
         for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, v = [[a, 1], [a, -1], [b, -1], [b, 1]].map(([t, q]) => [...at(t, q * w, lift), q * w, s.s + t * L]); for (const q of [0, 1, 2, 0, 2, 3]) { const u = v[q]; P.push(u[0], u[1], u[2]); G.push(u[3], u[4], w, sf); } }
         if (c < 9) for (const [on, t, d] of [[s.e0, 0, -1], [s.e1, 1, 1]]) if (on) { const o = at(t, 0, lift), dx = (B[0] - A[0]) / L * d, dy = (B[1] - A[1]) / L * d; for (let i = 0; i < 6; i++) { const g = q => { const a = -Math.PI / 2 + q * Math.PI / 6, x = o[0] + (dx * Math.cos(a) - dy * Math.sin(a)) * w, y = -o[2] + (dy * Math.cos(a) + dx * Math.sin(a)) * w; return [x, z(x, y) + lift, -y]; }; P.push(...o, ...g(i), ...g(i + 1)); G.push(0, 0, w, sf, w, 0, w, sf, w, 0, w, sf); } }

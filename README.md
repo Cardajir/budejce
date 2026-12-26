@@ -36,7 +36,8 @@ a otevřít http://localhost:8000. Hotová data jsou ve `web/data` a `web/orto`.
 - Slunce, měsíc, čas a počasí (Open-Meteo) odpovídají skutečnosti.
 - MHD a vlaky jedou podle jízdního řádu, ne podle GPS. Zpoždění model nezná. Typ vozu MHD je podle obvyklého nasazení na lince.
 - Auta: 30 skutečných modelů, hustota podle sčítání ŘSD 2020 a denní doby, ne živý provoz.
-- Chodci, vzhled vlaků, fasády a okna jsou ilustrační.
+- Chodci, vzhled vlaků, fasády a okna jsou ilustrační. Tvar mraků, kouř z komínů, ptáci a stébla trávy také; oblačnost, vítr a teplota, které je řídí, jsou z Open-Meteo.
+- Postupy pro stromy, trávu a mraky vycházejí z volně šiřitelných balíčků [Threejs-Awesome-Graphics-Agent-Skills](https://github.com/scottstts/Threejs-Awesome-Graphics-Agent-Skills), [threejs-cinematic-skill-for-agents](https://github.com/michaelheina/threejs-cinematic-skill-for-agents) a [sea-tree-skills](https://github.com/CodeByPinar/sea-tree-skills) (vše MIT). Kód je vlastní.
 
 ## Zdroje a licence
 
