@@ -75,7 +75,9 @@ export function materials(patch, std) {
     else if(k==10.){float t=dot(texture2D(tPla,q*.6).rgb,vec3(.333))/.62;c*=mix(1.,clamp(t,.5,1.35),.8*nr);float s=ns(vec2(q.x*3.1,q.y*.35));c*=.7+.45*ns(q*1.2);c=mix(c,c*vec3(.3,.31,.3),smoothstep(.42,.8,s)*.8);xR=mix(.8,.4,smoothstep(.42,.8,s));xB=t*.008*nr;}else if(k==5.){c*=.8+.3*ns(vec2(q.x*24.,q.y*1.5));xR=.6;}else if(k==8.){c*=.9+.15*ns(q*2.);xR=.5;}
     if(k!=6.&&k!=7.)c=mix(c,vec3(.88,.91,.95),snow*smoothstep(.55,.9,vG.y)*.9);
     if(k!=6.&&k!=7.)c*=mix(1.,.82,wet*smoothstep(.3,.9,vG.y));
-    xE=c*lampL(max(vW.y-5.,0.)*.8)*1.1;if(k==6.)xE=c*vec3(1.,.72,.42)*night*.55;if(k==7.)xE=vec3(1.,.8,.5)*(.05+night*3.2);diffuseColor=vec4(c,1.);`});
+    xE=c*lampL(max(vW.y-5.,0.)*.8)*1.1;if(k==6.)xE=c*vec3(1.,.72,.42)*night*.55;if(k==7.)xE=vec3(1.,.8,.5)*(.05+night*3.2);
+    // v noci svítí na radnici a kašnu reflektory
+    if(k!=6.&&k!=7.&&night>.01){vec2 w=vec2(vW.x,-vW.z);if(w.x>-67.&&w.x<-52.&&w.y>-71.&&w.y<-35.8&&w.x*.985-w.y*.168>-51.5)xE+=c*vec3(.8,.88,1.)*night*.75*(.35+.65*max(vG.x,0.))*smoothstep(-2.,10.,vW.y);if(length(w-vec2(16.2,-21.5))<3.)xE+=c*vec3(1.,.93,.66)*night*.7*smoothstep(1.,6.,vW.y)*(.4+.6*max(0.,.5-vG.y));}diffuseColor=vec4(c,1.);`});
   const glass = patch(std({}), {
     k: 'sqg', a: '1.', vd: 'attribute vec4 wu;attribute vec3 wi;varying vec4 vU;flat varying vec3 vI;varying vec3 vG;', v: 'vU=wu;vI=wi;vG=normal;', fd: `varying vec4 vU;flat varying vec3 vI;varying vec3 vG;vec3 xN;
      vec3 rm(vec2 q,vec2 pv,vec2 h,float dp,float r){vec2 e=vec2(sign(pv.x)*h.x,pv.y>0.?h.y:-h.y);vec2 k=(e-q)/(pv+1e-5);float d=min(dp,min(k.x,k.y));vec2 p=q+pv*d;vec3 w=mix(vec3(.62,.56,.47),vec3(.5,.56,.55),h1(vec2(r,7.)));if(d==k.y)w=pv.y>0.?vec3(.8):vec3(.3,.21,.14);else if(d==dp)w*=mix(1.,.5,step(p.y,-h.y+.9+h1(vec2(floor(p.x*1.1),r))));return w*(1.-.5*d/dp);}`,
@@ -314,8 +316,8 @@ const HOUSES = [
   {at: [-44.8, 17.3], H: 12.3, c: 0xb9d0b6, t: 0xe6ece0, n: 3, F: 2, ar: 2, o: 1, g: 'vol', gh: 2.7, gn: 1, r: {k: 'hip', h: 2.6, c: SLA}},
   {at: [-43.3, 25.6], H: 13.2, c: 0xd8ded8, t: 0xf0f1ec, n: 3, F: 2, ar: 2, o: 2, band: 1, r: {k: 'par', h: 4.7, c: RED}},
   // jih, od západu k východu
-  {at: [-49.8, -78.7], H: 13.2, c: 0xd99a8e, t: 0xeedcd0, n: 3, F: 3, ar: 2, o: 1, r: {k: 'par', h: 3.2, c: BRN}},
-  {at: [-38.6, -80.5], H: 12.2, c: 0xcfc8b4, t: 0xe8e3d4, n: 4, F: 2, ar: 3, o: 1, p: 2, g: 'ped', gh: 5, v: 1, gn: 3, r: {k: 'perp', h: 4.4, c: 0x5c6a62}},
+  {at: [-49.8, -78.7], H: 13.8, c: 0xe2b8a8, t: 0xb4594a, n: 3, F: 3, ar: 2, o: 0, p: 1, band: 1, r: {k: 'par', h: 3.2, c: BRN}},
+  {at: [-38.6, -80.5], H: 12.2, c: 0xe2d9ab, t: 0xeee8cf, n: 4, F: 2, ar: 3, o: 1, p: 2, g: 'ped', gh: 5, v: 1, gn: 3, r: {k: 'perp', h: 4.4, c: 0x5c6a62}},
   {at: [-26.4, -82.5], H: 20, c: 0xc3c8d2, t: 0xf0f1f3, n: 3, F: 4, ar: 3, o: 2, band: 1, w: 2.3, r: {k: 'par', h: 3.6, c: SLA}},
   {at: [-8, -85.5], H: 20.2, c: 0xdcbd6f, t: 0xeed79a, n: 7, F: 4, ar: 5, g0: 5.2, o: 2, ot: 'tri', p: 2, even: 1, g: 'ped', gw: .42, gh: 3.6, gn: 0, bal: 1, r: {k: 'par', h: 2.5, c: SLA, in: -1.5}},
   {at: [8, -88], H: 17.8, c: 0xc98660, t: 0xdcc59c, n: 3, F: 4, ar: 2, o: 2, ot: 'tri', p: 0, band: 1, g: 'ped', gw: .8, gh: 2.9, gn: 2, r: {k: 'par', h: 2.8, c: BRN}},
