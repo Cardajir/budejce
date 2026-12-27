@@ -1,6 +1,7 @@
 // Náměstí Přemysla Otakara II.: průčelí, radnice a Samsonova kašna vymodelované podle fotografií.
 // Podloubí je skutečný prostor, okna jsou zapuštěná ve zdi. Souřadnice na průčelí: u podél zdi, d ven ze zdi, h výška.
 import * as T from 'three';
+import {SHOP} from './shop.js';
 import {freeGeo} from './mem.js';
 
 // druh povrchu určuje shader podle čísla v alfě barvy
@@ -79,7 +80,7 @@ export function materials(patch, std) {
     // v noci svítí na radnici a kašnu reflektory
     if(k!=6.&&k!=7.&&night>.01){vec2 w=vec2(vW.x,-vW.z);if(w.x>-67.&&w.x<-52.&&w.y>-71.&&w.y<-35.8&&w.x*.985-w.y*.168>-51.5)xE+=c*vec3(.8,.88,1.)*night*.75*(.35+.65*max(vG.x,0.))*smoothstep(-2.,10.,vW.y);if(length(w-vec2(16.2,-21.5))<3.)xE+=c*vec3(1.,.93,.66)*night*.7*smoothstep(1.,6.,vW.y)*(.4+.6*max(0.,.5-vG.y));}diffuseColor=vec4(c,1.);`});
   const glass = patch(std({}), {
-    k: 'sqg', a: '1.', vd: 'attribute vec4 wu;attribute vec3 wi;varying vec4 vU;flat varying vec3 vI;varying vec3 vG;', v: 'vU=wu;vI=wi;vG=normal;', fd: `varying vec4 vU;flat varying vec3 vI;varying vec3 vG;vec3 xN;
+    k: 'sqg', a: '1.', vd: 'attribute vec4 wu;attribute vec3 wi;varying vec4 vU;flat varying vec3 vI;varying vec3 vG;', v: 'vU=wu;vI=wi;vG=normal;', fd: `varying vec4 vU;flat varying vec3 vI;varying vec3 vG;vec3 xN;${SHOP}
      vec3 rm(vec2 q,vec2 pv,vec2 h,float dp,float r){vec2 e=vec2(sign(pv.x)*h.x,pv.y>0.?h.y:-h.y);vec2 k=(e-q)/(pv+1e-5);float d=min(dp,min(k.x,k.y));vec2 p=q+pv*d;vec3 w=mix(vec3(.62,.56,.47),vec3(.5,.56,.55),h1(vec2(r,7.)));if(d==k.y)w=pv.y>0.?vec3(.8):vec3(.3,.21,.14);else if(d==dp)w*=mix(1.,.5,step(p.y,-h.y+.9+h1(vec2(floor(p.x*1.1),r))));return w*(1.-.5*d/dp);}`,
     n: 'normal=normalize(normal+xN);',
     c: `float sd=vI.x,ty=vI.y;vec2 p=vU.xy,h=vU.zw,e=h-abs(p);float px=fwidth(p.x)+fwidth(p.y)+1e-4,r1=h1(vec2(sd,1.3)),r2=h1(vec2(sd,7.7));
@@ -90,9 +91,9 @@ export function materials(patch, std) {
     float ev=hour<5.?.05:hour<8.?.4:hour<17.?.2:hour<22.?.5:.2;if(ty==1.)ev=hour>7.&&hour<21.?1.:.35;if(ty==3.)ev=0.;float lit=step(1.-ev,r1);vec3 wm=ty==1.?vec3(1.,.88,.7):mix(vec3(1.,.62,.28),vec3(1.,.86,.62),r2);
     vec3 a=rm(p,pv,h+vec2(.6,ty==1.?.4:.7),ty==1.?5.:3.6,sd),ins=a*mix(.02,.17,day)*(ty==1.?2.:1.),em=a*wm*lit*(ty==1.?.75:1.2);vec2 q=p+pv*.1;
     if(ty==0.){float f=.8+.2*sin(q.x*46.+ns(vec2(q.x*7.,sd))*5.),l=r2<.45?1.:0.;ins=mix(ins,vec3(.5,.5,.48)*f*mix(.1,.6,day),l*.75);em=mix(em,wm*lit*f*.6,l*.7);float cu=smoothstep(h.x*.6,h.x*.7,abs(q.x))*step(.4,h1(vec2(sd,3.)));vec3 cc=mix(vec3(.5,.4,.3),vec3(.4,.22,.18),r1);ins=mix(ins,cc*f*mix(.05,.4,day),cu);em=mix(em,cc*wm*lit*f*.5,cu);}
-    if(ty==1.){vec2 g=vec2(floor(q.x*5.),floor((q.y+h.y)*3.));float it=step(h1(g+sd),.6)*step(q.y,-h.y*.1+h.y*.5*h1(vec2(floor(q.x*.9),sd)))*step(.1,fract(q.x*5.))*step(.14,fract((q.y+h.y)*3.));vec3 gc=mix(vec3(.42,.38,.32),.55*vec3(h1(g+1.),h1(g+2.),h1(g+3.))+.1,.35)*(.5+.7*h1(g+4.));ins=mix(ins,gc*mix(.12,.45,day),it*.5);em=mix(em,gc*wm*lit,it*.4);}
+    if(ty==1.){vec3 si=shopI(vec2(p.x,p.y+h.y+.35),pv,-h.x-.5,h.x+.5,3.6,sd,px);ins=si*.05;em=si*wm*lit*.75;xE=(1.-fr)*si*mix(wm,vec3(1.),.45)*day*(lit*.7+.15);}
     if(ty==2.){fc=r2<.5?vec3(.2,.11,.06):vec3(.12,.16,.13);fr=max(fr,step(p.y,-h.y*.3));fc*=1.-.4*smoothstep(.03,.0,abs(abs(abs(p.x)-h.x*.5)-h.x*.32))*step(p.y,-h.y*.35);}
-    diffuseColor.rgb=mix(ins,fc*(.9+.15*ns(p*9.)),fr);xR=mix(.04,.5,fr);xE=(1.-fr)*em*night*.85;xN=(vec3(r1,r2,h1(vec2(sd,5.)))-.5)*.03*(1.-fr);`});
+    diffuseColor.rgb=mix(ins,fc*(.9+.15*ns(p*9.)),fr);xR=mix(.04,.5,fr);xE+=(1.-fr)*em*night*.85;xN=(vec3(r1,r2,h1(vec2(sd,5.)))-.5)*.03*(1.-fr);`});
   return {wall, glass};
 }
 

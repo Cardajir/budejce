@@ -2,6 +2,7 @@
 // v blízkosti kamery se přidají římsy, okapy, svody, balkony, markýzy a vývěsní štíty skutečných obchodů.
 import * as T from 'three';
 import {tiled} from './street.js';
+import {FRONTS, SHOP, portal} from './shop.js';
 import {freeTex, freeGeo} from './mem.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
 
@@ -95,7 +96,7 @@ export class Buildings {
   material(u) {
     return this.patch(this.std({vertexColors: true}), {
       k: 'bd', b: 1, u, vd: 'attribute vec4 buv;attribute vec4 inf;varying vec4 vB;flat varying vec4 vI;varying vec3 vG;', v: 'vB=buv;vI=inf;vG=normal;',
-      fd: `varying vec4 vB;flat varying vec4 vI;varying vec3 vG;vec3 xN;
+      fd: `varying vec4 vB;flat varying vec4 vI;varying vec3 vG;vec3 xN;const vec3 FR[8]=vec3[8](${FRONTS.map(c => `vec3(${c.map(v => v.toFixed(3))})`)});${SHOP}
        float bx(vec2 p,vec2 c,vec2 h,vec2 w){vec2 d=smoothstep(h+w,h-w,abs(p-c));return d.x*d.y;}
        float ln(float x,float w,float f){return smoothstep(w+f,w-f*.3,abs(x))*min(1.,w*2.5/f);}
        // pokoj za sklem: průsečík pohledu s kvádrem místnosti; vrací barvu stěny, stropu nebo zadní stěny
@@ -174,7 +175,7 @@ export class Buildings {
     c=mix(c,trim,smoothstep(r+.2,r+.16,q.y<2.1?abs(q.x):length(vec2(q.x,q.y-2.1)))*.6);vec3 rm=room(q2,pv,vec4(-aw*.5,aw*.5,0.,3.7),3.6,floor(vB.x/aw)+sd);vec3 deep=rm*vec3(.3,.27,.24);
     c=mix(c,mix(base*.55,deep,i2),in_);xE+=in_*i2*rm*vec3(1.,.66,.36)*night*.5;skip=true;}
    // výloha
-   if(shop&&row<.5&&st!=10.){float sn=max(1.,floor(L/3.4)),sw=L/sn;p.x=vB.x-(floor(vB.x/sw)+.5)*sw;ci=floor(vB.x/sw);rn=h1(vec2(ci+sd,2.));float t=min(2.95,g0*.76);bool dr=mod(ci,3.)==1.||sn<1.5&&p.x>sw*.12;h=vec2(sw*.42,(t-.45)*.5);ce=vec2(0.,.45+h.y);dp=.16;mull=2.;trans=0.;frm=mix(vec3(.12),vec3(.3,.2,.12),step(.6,h1(vec2(sd,3.))));skip=false;c=mix(c,c*vec3(.86,.85,.84),1.);if(sn<1.5&&dr){}}
+   if(shop&&row<.5&&st!=10.){float sn=max(1.,floor(L/3.4)),sw=L/sn;p.x=vB.x-(floor(vB.x/sw)+.5)*sw;ci=floor(vB.x/sw);rn=h1(vec2(ci+sd,2.));float t=min(2.95,g0*.76);bool dr=mod(ci,3.)==1.;float y1=dr&&sn>1.5?.1:.5;h=vec2(sw*.42,(t-y1)*.5);ce=vec2(0.,y1+h.y);dp=.16;mull=2.;trans=0.;frm=si%4==3?vec3(.09):FR[(si/4)%8]*1.15;skip=false;}
    if(!skip){
     // šambrána a nadokenní římsa
     if(orn&&!shop){float fr=bx(p,ce,h+.15,fw);c=mix(c,trim,fr*.9);if((si&1)==0&&row>.5&&row<fl-.5+step(fl,2.5)){float rm=bx(p,ce+vec2(0.,h.y+.27),vec2(h.x+.24,.07),fw);c=mix(c,trim*1.03,rm);c*=1.-.35*bx(p,ce+vec2(0.,h.y+.16),vec2(h.x+.22,.035),fw);
@@ -192,7 +193,7 @@ export class Buildings {
      vec3 dc=wd*(.85+.2*ns(vec2(q.x*30.,q.y*2.)))*(1.-.5*pn);float tl=!gate&&!gar?step(ce.y+h.y-.42,q.y)*step(.06,min(e.x,e.y)):0.;dc=mix(dc,vec3(.05,.06,.07),tl);c=mix(c,dc,win);xR=mix(xR,mix(.6,.1,tl),win);
      xE+=win*tl*night*vec3(1.,.8,.52)*.7;
     }else{
-     float fr=max(smoothstep(.075+fw.x,.075-fw.x,min(e.x,e.y)),0.);if(mull>.5)fr=max(fr,mull>2.5?ln(fract(q.x/1.2)-.5,.03,fw.x/1.2):mull>1.5?0.:ln(q.x-ce.x,.045,fw.x));if(trans>.5)fr=max(fr,ln(q.y-ce.y-h.y*.32,.04,fw.y));fr*=mix(1.,.6,far);
+     float fr=max(smoothstep(.075+fw.x,.075-fw.x,min(e.x,e.y)),0.);if(mull>.5)fr=max(fr,shop&&row<.5&&st!=10.?max(ln(q.y-ce.y-h.y+.42,.035,fw.y),ce.y-h.y<.3?max(ln(abs(q.x)-.56,.045,fw.x),step(abs(q.x),.56)*max(ln(q.x-.45,.02,fw.x)*step(abs(q.y-1.1),.22),step(q.y,.34))):h.x>1.15?ln(q.x,.03,fw.x):0.):mull>2.5?ln(fract(q.x/1.2)-.5,.03,fw.x/1.2):mull>1.5?0.:ln(q.x-ce.x,.045,fw.x));if(trans>.5)fr=max(fr,ln(q.y-ce.y-h.y*.32,.04,fw.y));fr*=mix(1.,.6,far);
      float ev=hour<4.?.05:hour<6.?.12:hour<8.?.42:hour<17.?.25:hour<22.?.52:hour<23.?.32:.14;if(st==3.||st==5.||st==11.)ev*=.45;if(st==6.||st==7.)ev=0.;if(shop&&row<.5||st==10.)ev=opn?1.:shut?.1:hour>7.&&hour<20.?.97:.35;
      float lit=step(1.-ev,rn);vec3 warm=mix(vec3(1.,.62,.28),vec3(1.,.86,.62),h1(vec2(rn,3.)));if(st==3.||st==5.||st==10.||st==11.||h1(vec2(rn,8.))>.93)warm=vec3(.82,.92,1.);if(shop&&row<.5)warm=vec3(1.,.88,.7);
      // za sklem: záclona, závěs, roleta nebo pohled do místnosti
@@ -204,7 +205,7 @@ export class Buildings {
       if(kc>.3&&kc<.75){float cu=smoothstep(h.x*.62-.02,h.x*.62+.05,abs(r2.x-ce.x));vec3 cc=mix(vec3(.55,.42,.28),mix(vec3(.4,.2,.17),vec3(.3,.38,.42),h1(vec2(rn,6.))),h1(vec2(rn,9.)));ins=mix(ins,cc*fold*mix(.05,.42,day),cu);em=mix(em,cc*warm*lit*fold*.55,cu);}
       if(kc>.84){float bl=step(ce.y+h.y-2.*h.y*(.3+.7*h1(vec2(rn,4.))),r2.y);vec3 bc=vec3(.66,.64,.6)*(.8+.2*step(.3,fract(r2.y*22.))*near);ins=mix(ins,bc*mix(.1,.6,day),bl);em*=1.-.85*bl;}
      }
-     if(shop&&row<.5){vec2 g=vec2(floor(r2.x*7.),floor(r2.y*3.2));float k=h1(g+sd+ci*3.);float pr=step(k,.62)*step(q.y,ce.y+h.y*(-.35+.9*h1(vec2(floor(r2.x*.9),sd+ci))))*step(.12,fract(r2.x*7.))*step(.16,fract(r2.y*3.2));vec3 gc=mix(vec3(.55,.5,.42),.62*vec3(h1(g+1.),h1(g+2.),h1(g+3.)),.55);ins=mix(ins,gc*mix(.12,.42,day),pr*near*.75);em=mix(em,gc*warm*lit,pr*near*.6);}
+     if(shop&&row<.5&&st!=10.){vec3 si=shopI(q,pv,-h.x*1.19,h.x*1.19,g0-.25,floor(ci/3.)*7.+sd,max(fw.x,fw.y)*1.2);ins=si*.05;xE+=win*(1.-fr)*si*mix(warm,vec3(1.),.45)*(opn?.95:shut?.14:.6)*day;em=si*warm*(shut?.12:.55);}
      float gl=win*(1.-fr);c=mix(c,mix(ins,frm,fr),win);xR=mix(xR,mix(.05,.45,fr),win);
      xE+=gl*em*night*(shop&&row<.5?(shut?.35:1.1):.8)*(.6+.6*h1(vec2(rn,1.)));xN+=(vec3(h1(vec2(rn,21.)),h1(vec2(rn,22.)),h1(vec2(rn,23.)))-.5)*.035*gl;
      float sill=bx(p,ce-vec2(0.,h.y+.05),vec2(h.x+.09,.035),fw);if(st!=3.&&st<9.5&&!shop){c=mix(c,vec3(.72,.71,.69),sill*.9);c*=1.-.3*bx(p,ce-vec2(0.,h.y+.13),vec2(h.x+.07,.04),fw);float dr=smoothstep(h.x+.1,h.x-.2,abs(p.x-ce.x))*smoothstep(1.3,0.,ce.y-h.y-.2-p.y)*step(p.y,ce.y-h.y-.2);c*=1.-.16*dr*smoothstep(.35,.9,ns(vec2(vB.x*9.,sd)))*wn;}
@@ -283,11 +284,17 @@ export class Buildings {
         // stříška a schod u vchodu
         if (front && !(shop && shop.length) && st != 3 && st != 10 && L > 1.7) { const per = st == 2 || st == 9 ? 6 : m, d0 = Math.min(per >> 1, m - 1); for (let q = d0; q < m; q += per) { const uc = (q + .5) * cw; if (st == 0 ? s8 % 2 : !orn) box(uc - .95, uc + .95, 0, 1, base + (st == 0 ? 2.45 : 2.85), base + (st == 0 ? 2.53 : 2.97), st == 2 ? acc : [.5, .5, .5], 1); box(uc - .85, uc + .85, 0, .42, base - .2, base + .13, [.55, .54, .52]); } }
         }
+        // dřevěný portál: pilíře mezi výlohami, sokl s výplní a deska pro nápis (rozměry výloh jako ve shaderu)
+        const pc = shop && shop.length && !own && st != 10 && st != 3 && L > 2.6 ? portal(s8) : null, sn = Math.max(1, Math.floor(L / 3.4)), sw = L / sn, wt = Math.min(2.95, g0 * .76); if (pc) {
+          const hi = pc.map(v => Math.min(1, v * 1.35 + .012)); for (let q = 0; q <= sn; q++) { const a = Math.max(.02, (q - .08) * sw), c = Math.min(L - .02, (q + .08) * sw); box(a, c, 0, .09, base, base + wt + .06, pc, 1); box(a - .03, c + .03, 0, .13, base, base + .22, hi, 1); box(a - .03, c + .03, 0, .14, base + wt - .06, base + wt + .08, hi, 1); if (c - a > .3) box(a + .09, c - .09, .09, .105, base + .42, base + wt - .3, hi, 1); }
+          for (let q = 0; q < sn; q++) { const a = (q + .08) * sw, c = (q + .92) * sw; if (q % 3 == 1) { box(a, c, 0, .32, base - .1, base + .1, [.46, .45, .43]); continue; } box(a, c, 0, .05, base, base + .46, pc, 1); box(a, c, 0, .13, base + .46, base + .52, hi, 1); const k = Math.max(1, Math.round((c - a) / 1.2)), g = (c - a) / k; for (let j = 0; j < k; j++) box(a + j * g + .08, a + (j + 1) * g - .08, .05, .07, base + .12, base + .38, hi, 1); }
+          const f1 = Math.min(base + g0 - .2, base + wt + .72); if (f1 - base - wt > .3) { box(.02, L - .02, 0, .1, base + wt + .06, f1 - .08, pc, 1); box(-.02, L + .02, 0, .24, f1 - .08, f1, hi, 1); box(0, L, 0, .16, f1 - .15, f1 - .08, pc, 1); }
+        }
         // skutečné obchody a podniky: štít s názvem, u kaváren a restaurací markýza
         for (const [, , t, ni, kd] of shop || []) {
-          const [sx, sy, sw] = this.sb[ni], big = st == 10 || st == 3, hh = big ? 1.5 : .56; let wd = Math.min(sw / 40 * hh, L - .3, big ? 14 : 5.2); const h2 = wd / (sw / 40), u0 = clamp(t - wd / 2, .15, Math.max(.15, L - wd - .15)), y = base + (own ? 2.95 : big ? Math.min(H - h2 - .4, 4.4) : Math.min(3.05, g0 * .79)), d = own ? -3.45 : .1; box(u0 - .04, u0 + wd + .04, d - .09, d - .01, y - .04, y + h2 + .04, [.2, .2, .2], 1);
+          const [sx, sy, sw] = this.sb[ni], big = st == 10 || st == 3, f2 = pc ? Math.min(g0 - .28, wt + .64) - wt - .06 : 0, hh = big ? 1.5 : pc && f2 > .25 ? Math.min(.56, f2 - .06) : .56; let wd = Math.min(sw / 40 * hh, L - .3, big ? 14 : 5.2); const h2 = wd / (sw / 40), u0 = clamp(t - wd / 2, .15, Math.max(.15, L - wd - .15)), y = base + (own ? 2.95 : big ? Math.min(H - h2 - .4, 4.4) : pc && f2 > .25 ? wt + .06 + (f2 - h2) / 2 : Math.min(3.05, g0 * .79)), d = own ? -3.45 : pc ? .2 : .1; box(u0 - .04, u0 + wd + .04, d - .09, d - .01, y - .04, y + h2 + .04, [.2, .2, .2], 1);
           const q = [w(u0, d, y), w(u0 + wd, d, y), w(u0 + wd, d, y + h2), w(u0, d, y + h2)], U0 = sx / this.sW, U1 = (sx + sw) / this.sW, V1 = 1 - sy / this.sH, V0 = 1 - (sy + 39) / this.sH; for (const [v, a, c] of [[0, U0, V0], [1, U1, V0], [2, U1, V1], [0, U0, V0], [2, U1, V1], [3, U0, V1]]) { sP.push(...q[v]); sU.push(a, c); sN.push(...nn); }
-          if (!own && kd == 2 && !big && ni % 2 == 0) { const a0 = clamp(t - 1.7, .1, Math.max(.1, L - 3.5)), a1 = Math.min(L - .1, a0 + 3.4), co = [[.55, .12, .12], [.16, .3, .2], [.75, .68, .52], [.2, .24, .34]][ni % 4]; quad(w(a0, .05, y - .05), w(a1, .05, y - .05), w(a1, 1.35, y - .62), w(a0, 1.35, y - .62), [nx * .4, .9, -ny * .4], co, 2); quad(w(a0, 1.35, y - .62), w(a1, 1.35, y - .62), w(a1, 1.35, y - .82), w(a0, 1.35, y - .82), nn, co, 2); }
+          if (!own && !big && (kd == 2 ? ni % 2 == 0 : ni % 5 == 0)) { const a0 = clamp(t - 1.7, .1, Math.max(.1, L - 3.5)), a1 = Math.min(L - .1, a0 + 3.4), co = [[.55, .12, .12], [.16, .3, .2], [.75, .68, .52], [.2, .24, .34]][ni % 4]; quad(w(a0, .05, y - .05), w(a1, .05, y - .05), w(a1, 1.35, y - .62), w(a0, 1.35, y - .62), [nx * .4, .9, -ny * .4], co, 2); quad(w(a0, 1.35, y - .62), w(a1, 1.35, y - .62), w(a1, 1.35, y - .82), w(a0, 1.35, y - .82), nn, co, 2); }
         }
       }
       // střešní okna a vikýře na delších stranách sedlové střechy

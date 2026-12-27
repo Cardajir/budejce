@@ -5,7 +5,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 
 ## Pravidla
 - Nikdy nevydávat odhad nebo simulaci za živá data. V rozhraní je vždy napsáno, co je skutečné.
-- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely MHD, `cars` modely aut, `traffic` provoz aut, `street` vedení a nástupiště, `buildings`, `square` náměstí podle fotografií, `ground`, `walk` první osoba, `people` pohyb chodců, `figures` jejich postavy, `trees` stromy, `grass` tráva, `air` mraky, kouř a ptáci, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `horizon` kopce za městem, `post` dokreslení obrazu, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
+- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely MHD, `cars` modely aut, `traffic` provoz aut, `street` vedení a nástupiště, `buildings`, `shop` výlohy, `square` náměstí podle fotografií, `ground`, `walk` první osoba, `people` pohyb chodců, `figures` jejich postavy, `trees` stromy, `grass` tráva, `air` mraky, kouř a ptáci, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `horizon` kopce za městem, `post` dokreslení obrazu, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
 - Souřadnice: metry od náměstí Přemysla Otakara II. (14.4741, 48.97475), v three.js je sever -z.
 - Vlastní úpravy barev patří v shaderu až za `color_fragment`, jinak je přenásobí barva vrcholu.
 
@@ -32,6 +32,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 - Předlohy: fotky z Wikimedia Commons jen jako vzor, do repozitáře nepatří. `upload.wikimedia.org` pouští pomalu, stačí náhled 1280 px a jeden soubor za několik vteřin.
 - `cars.js`: shader auta kreslí podle atributu `q` (poloha před zaoblením karoserie, `w` = výška v řezu), ne podle skutečné polohy. Mění se vždy společně s `carGeo`.
 - Parapety a šambrány v `buildings.js` (`cell`) musí mít stejné rozměry jako okna ve shaderu.
+- Výlohy: vnitřek obchodů je `SHOP` v `shop.js` (shader pro `buildings.js` i `square.js`), portály kolem staví `cell` v `buildings.js` podle stejných rozměrů. Kostky v ulicích kreslí `sett` v `main.js`, druh povrchu je z OSM.
 - Vozidla se nesmějí překrývat. `Traffic.step` posouvá auta i autobusy: každé má obrysy (`boxes`), dívá se po vlastní dráze (`look`) a krok, který by se dotkl cizího obrysu, se zruší. Autobus dohání polohu podle řádu (`Bus.move` v `mhd.js`), nikdy na ni neskočí. Nový druh překážky potřebuje `boxes` s odkazem `o` na vlastníka, který má `v`.
 - Výpočet provozu běží po 0,1 s (`simulate` v `main.js`), kreslí se plynule mezi kroky (`Bus.draw`, `Traffic.draw`). Vzdálená auta se počítají třikrát řidčeji.
 - Zaparkovaná auta v pruhu, na trase MHD nebo v jiném autě vynechává `parkCell`.

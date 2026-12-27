@@ -21,16 +21,17 @@ export class Streets {
     const f = `float a_=1.-smoothstep(150.,290.,distance(vW,cameraPosition));`;
     const keep = {blending: T.CustomBlending, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor};   // alfa nese značku vozovky pro odrazy
     const surf = {k: 'gs', b: 1, u, vd: 'attribute vec4 gv;varying vec3 vR;flat varying float vK;', v: 'vR=gv.xyz;vK=gv.w;', fd: 'varying vec3 vR;flat varying float vK;', c: `${OFFSQ}${f}
-      float fw=fwidth(vR.x)+.001,e=vR.z-abs(vR.x);vec3 asp=texture2D(tAsph,vW.xz*.16).rgb*(.92+.2*ns(vW.xz*.12));vec3 c=asp;xR=mix(.88,.26,wet);float s=.45;
-      if(vK>.5&&vK<1.5||vK>2.5&&vK<3.5){vec2 q=vK<2.?vW.xz*vec2(5.,10.)+vec2(.5*mod(floor(vW.z*10.),2.),0.):vW.xz*.4;vec2 g=abs(fract(q)-.5);float j=smoothstep(.44,.5,max(g.x,g.y));c=vec3(.27,.255,.24)*(.8+.3*mix(.5,h1(floor(q)),smoothstep(.12,.02,fw)))*(1.-.45*j*smoothstep(.12,.02,fw));}
-      if(vK>1.5&&vK<2.5){c=texture2D(tCob,vW.xz*.42).rgb;c=mix(c,vec3(dot(c,vec3(.333))),.72)*vec3(1.12,1.1,1.06);}
+      float fw=fwidth(vR.x)+.001,e=vR.z-abs(vR.x);vec3 asp=texture2D(tAsph,vW.xz*.16).rgb*(.92+.2*ns(vW.xz*.12));vec3 c=asp;xR=mix(.88,.26,wet);float s=.45,sB=0.,sR=.9;
+      if(vK>.5&&vK<1.5||vK>2.5&&vK<3.5){bool br=vK<2.;vec2 q=br?vec2(vR.x*5.+.5*mod(floor(vR.y*10.),2.),vR.y*10.):vW.xz*.4,g=abs(fract(q)-.5)/(br?vec2(5.,10.):vec2(.4));float n1=smoothstep(br?.06:.12,.012,fw),t=h1(floor(q)),ed=min((br?.1:1.25)-g.x,(br?.05:1.25)-g.y),j=smoothstep(.007,.001,ed)*n1;
+       c=mix(vec3(.25,.24,.225),mix(vec3(.29,.25,.21),vec3(.21,.215,.22),step(.5,h1(floor(q)+3.))),.6)*mix(.95,.68+.55*t,n1)*(1.-.6*j)*(.8+.4*ns(vW.xz*.31))*(1.-.22*smoothstep(.5,.85,ns(vW.xz*1.3+9.)));c*=.93+.14*ns(vW.xz*55.)*n1;sB=(smoothstep(0.,.014,ed)*.006+t*.0035+ns(vW.xz*60.)*.001)*n1;xR=mix(.7+.2*t,.2,wet);}
+      if(vK>1.5&&vK<2.5){c=sett(vR.xy,fw,sB,sR);xR=mix(sR,.2,wet);}
       if(vK>3.5)c=vec3(.33,.29,.23)*(.75+.4*ns(vW.xz*2.));
       if(vK<.5){if(vR.z>3.4&&vR.z<3.9){float fw2=fw*1.2;c=mix(c,vec3(.72),smoothstep(.07+fw2,.07,abs(vR.x))*step(.5,fract(vR.y/9.))*.75*(1.-snow*.6));}float pt=ns(vW.xz*.09+7.);c*=1.-.16*smoothstep(.55,.62,pt)+.1*smoothstep(.3,.2,pt);c*=1.-.1*smoothstep(.5,.0,abs(abs(vR.x)-1.45));c=mix(c,c*.72,smoothstep(.45,.0,e)*.7);float nr=smoothstep(.06,.015,fw),ck=crk(vW.xz*.42)*nr;c=mix(c,vec3(.035),ck*.5);xR=mix(xR,.55,ck);
        // záplaty po výkopech a poklopy kanalizace
        vec2 pq=vec2(vR.x*.5+10.,vR.y*.07);float ph=h1(floor(pq));vec2 pf=abs(fract(pq)-.5);if(ph>.88){float m=smoothstep(.47,.46,max(pf.x,pf.y));c=mix(c,c*(ph>.94?.72:1.22),m*.8);c*=1.-.4*m*smoothstep(.44,.46,max(pf.x,pf.y))*nr;}
        vec2 mh=vec2(vR.x-(h1(vec2(floor(vR.y/31.),4.))>.5?.9:-1.1),mod(vR.y,31.)-15.);float mr=length(mh);if(mr<.42&&vR.z>2.){float g=step(.5,fract((mh.x+mh.y)*7.))*step(.5,fract((mh.x-mh.y)*7.));c=mix(vec3(.1,.095,.09)*(.7+.6*g),vec3(.03),smoothstep(.33,.345,mr)*smoothstep(.42,.4,mr));xR=mix(.5,.3,wet);xB=.008*g;}}
       vec3 oc=textureLod(oMap,(vec2(vW.x,-vW.z)-bnd.xz)/(bnd.yw-bnd.xz)*oUV.xy+oUV.zw,5.).rgb;c*=mix(1.,clamp(dot(oc,vec3(.333))/.2,.75,1.3),.4);
-      xB+=(vK>1.5&&vK<2.5?dot(texture2D(tCob,vW.xz*.42,1.2).rgb,vec3(1.))*.045:dot(texture2D(tAsph,vW.xz*.16,1.5).rgb,vec3(1.))*.012*(1.-.6*wet))*smoothstep(.08,.015,fw);if(wet>.05){float pu=pud(vW.xz)*wet;c*=1.-.45*pu;xR=mix(xR,.03,pu);xB*=1.-pu;}
+      xB+=(vK>.5&&vK<3.5?sB:dot(texture2D(tAsph,vW.xz*.16,1.5).rgb,vec3(1.))*.012*(1.-.6*wet)*smoothstep(.08,.015,fw));if(wet>.05){float pu=pud(vW.xz)*wet;c*=1.-.45*pu;xR=mix(xR,.03,pu);xB*=1.-pu;}
       c*=mix(1.,.7,wet);diffuseColor=vec4(mix(c,vec3(.84,.87,.91),snow*mix(s,.85,smoothstep(1.2,.2,e))),a_*smoothstep(-.02,.12,e+ns(vW.xz*2.5)*.08));xE=diffuseColor.rgb*lampL(0.)*1.3;`};
     this.mat = patch(std({...keep, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6}), surf); this.deck = patch(std({side: T.DoubleSide}), {...surf, k: 'gd'});   // mosty jsou neprůhledné
     this.walk = patch(std({...keep, transparent: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8}), {k: 'gw', b: 1, u2: {}, vd: 'attribute vec4 gv;varying vec3 vR;flat varying float vK;', v: 'vR=gv.xyz;vK=gv.w;', fd: 'varying vec3 vR;flat varying float vK;', c: `${OFFSQ}${f}
