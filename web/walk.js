@@ -31,7 +31,8 @@ export class Walk {
   // stěny domů: poloha se odsune na nejbližší volné místo
   solid(x, y, r = .38) {
     const b = this.bld.b, B = this.bld; let hit = false;
-    { const dx = x - FOUNT[0], dy = y - FOUNT[1], d = Math.hypot(dx, dy) || .1; if (d < 9.9) { x = FOUNT[0] + dx / d * 9.9; y = FOUNT[1] + dy / d * 9.9; hit = true; } }
+    { const dx = x - FOUNT[0], dy = y - FOUNT[1], d = Math.hypot(dx, dy) || .1; if (d < 8.9) { x = FOUNT[0] + dx / d * 8.9; y = FOUNT[1] + dy / d * 8.9; hit = true; } }
+    const q = this.sqr.pass(x, y, r); if (q === true) return [x, y, hit]; if (q) return [...q, true];
     for (let pass = 0; pass < 3; pass++) {
       let best = null;
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of B.near.get(B.key(x + i * 100, y + j * 100)) || []) {

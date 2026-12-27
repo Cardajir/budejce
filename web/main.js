@@ -12,7 +12,7 @@ import{horizon}from'./horizon.js';
 import{freeTex,freeGeo,part,guard}from'./mem.js';
 import{Buildings}from'./buildings.js';
 import{Square}from'./square.js';
-import{Streets,furniture,parkAt,streetHalf}from'./ground.js';
+import{OFFSQ,Streets,furniture,parkAt,streetHalf}from'./ground.js';
 import{Walk}from'./walk.js';
 import{People}from'./people.js';
 import{Trips}from'./trip.js';
@@ -130,7 +130,7 @@ function roadsMesh(){const r=B.roads,P=[],UV=[],K=[],I=[];let o=0,nv=0;
   if(c<10)for(const[e,f]of[[d[0],d[1]],[d[d.length-1],d[d.length-2]]]){if(!f)continue;const t=Math.atan2(e[1]-f[1],e[0]-f[0]),z=nv;P.push(e[0],zat(...e)+lift-.01,-e[1]);UV.push(99,0);K.push(c);nv++;for(let i=0;i<=6;i++){const g=t-Math.PI/2+i*Math.PI/6,x=e[0]+Math.cos(g)*w,y=e[1]+Math.sin(g)*w;P.push(x,zat(x,y)+lift-.01,-y);UV.push(99,0);K.push(c);nv++;if(i)I.push(z,nv-2,nv-1)}}
   if(r.b[q]&&c<17){for(let i=0;i<d.length-1;i++)for(const s of[0,1]){const a=s0+i*2+s,b=a+2,v=[a,b].map(z=>[P[z*3],P[z*3+1],P[z*3+2]]);for(const[z,h]of[[0,.0],[1,.0],[1,-1.1],[0,-1.1]]){P.push(v[z][0],v[z][1]+h,v[z][2]);UV.push(98,0);K.push(c);nv++}I.push(nv-4,nv-3,nv-2,nv-4,nv-2,nv-1)}}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('ruv',new T.Float32BufferAttribute(UV,2));g.setAttribute('kd',new T.Uint8BufferAttribute(K,1));const nr=new Int8Array(nv*3);for(let i=0;i<nv;i++)nr[i*3+1]=127;g.setAttribute('normal',new T.BufferAttribute(nr,3,true));g.setIndex(I);
- const m=new T.Mesh(g,patch(std({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}),{k:'rd',b:1,a:'vK<15.5&&vR.x<50.?2.:1.',u:tiles[0].u0,vd:'attribute vec2 ruv;attribute float kd;varying vec2 vR;flat varying float vK;',v:'vR=ruv;vK=kd;transformed.y+=(18.-(kd>15.5?1.:kd))*distance(cameraPosition,position)*.000035;',fd:'varying vec2 vR;flat varying float vK;',c:`vec3 a=texture2D(tAsph,vW.xz*.16).rgb;float s=.35,fw=fwidth(vR.x)+.001;float far=smoothstep(.8,.15,fw);vec3 c=a*1.02*(.88+.2*ns(vW.xz*.12));xR=mix(.88,.26,wet);
+ const m=new T.Mesh(g,patch(std({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}),{k:'rd',b:1,a:'vK<15.5&&vR.x<50.?2.:1.',u:tiles[0].u0,vd:'attribute vec2 ruv;attribute float kd;varying vec2 vR;flat varying float vK;',v:'vR=ruv;vK=kd;transformed.y+=(18.-(kd>15.5?1.:kd))*distance(cameraPosition,position)*.000035;',fd:'varying vec2 vR;flat varying float vK;',c:`${OFFSQ}vec3 a=texture2D(tAsph,vW.xz*.16).rgb;float s=.35,fw=fwidth(vR.x)+.001;float far=smoothstep(.8,.15,fw);vec3 c=a*1.02*(.88+.2*ns(vW.xz*.12));xR=mix(.88,.26,wet);
  if(vK<5.5&&vR.x<50.){float w=vK<.5?5.:vK<1.5?4.5:vK<2.5?4.25:vK<3.5?3.75:vK<4.5?3.5:2.8;float e=abs(vR.x);if(vK<4.5){float cl=smoothstep(.09+fw,.09,e)*step(.5,fract(vR.y/9.))+smoothstep(.07+fw,.07,abs(e-w+.35))*.8;c=mix(c,vec3(.8),clamp(cl,0.,1.)*far*.8*(1.-snow*.6));}c*=1.-.12*smoothstep(.5,.0,abs(e-1.2));}
  else if(vK>6.5&&vK<9.5&&length(vW.xz-vec2(20.,20.))<420.){c=texture2D(tCob,vW.xz*.45).rgb;c=mix(c,vec3(dot(c,vec3(.333))),.72)*vec3(1.42,1.4,1.35);s=.45;}
  else if(vK>8.5&&vK<10.5||vK>12.5&&vK<13.5){c=mix(vec3(.42,.41,.39),vec3(.33),step(.93,max(fract(vW.x*1.6),fract(vW.z*1.6)))*far*.5)*(.85+.3*ns(vW.xz*.5));s=.5;}
@@ -154,6 +154,7 @@ function trees(){const tc=[],t=B.trees,n=t.k.length,TS=420,W=Math.ceil((X1-X0)/T
 let nearT,grass,air;
 // ---------- lampy
 let lampPts;
+let lampBall;
 function lamps(){const p=B.lamps.p,n=p.length/2,cv=document.createElement('canvas'),S=2048;cv.width=S;cv.height=S;const c=cv.getContext('2d');c.fillStyle='#000';c.fillRect(0,0,S,S);c.globalCompositeOperation='lighter';
  const rx=26/(X1-X0)*S,ry=26/(Y1-Y0)*S,sp=document.createElement('canvas');sp.width=sp.height=64;const s=sp.getContext('2d'),g=s.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,.62)');g.addColorStop(.35,'rgba(255,255,255,.27)');g.addColorStop(1,'rgba(255,255,255,0)');s.fillStyle=g;s.fillRect(0,0,64,64);
  const P=new Float32Array(n*3),TS=500,m=new Map();for(let i=0;i<n;i++){const x=p[i*2]/10,y=p[i*2+1]/10;c.drawImage(sp,(x-X0)/(X1-X0)*S-rx,(Y1-y)/(Y1-Y0)*S-ry,rx*2,ry*2);P.set([x,zat(x,y)+6,-y],i*3);const k=((x-X0)/TS|0)*100+((y-Y0)/TS|0);(m.get(k)||m.set(k,[]).get(k)).push(i)}
@@ -161,7 +162,10 @@ function lamps(){const p=B.lamps.p,n=p.length/2,cv=document.createElement('canva
  const G=new T.BufferGeometry();G.setAttribute('position',new T.BufferAttribute(P,3));
  lampPts=new T.Points(G,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{night:U.night,px:{value:800}},vertexShader:`uniform float px;varying float f;void main(){vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;float s=px*2.1/-m.z;f=clamp(s/2.2,.12,1.);gl_PointSize=clamp(s,2.2,70.);}`,fragmentShader:`uniform float night;varying float f;void main(){float d=length(gl_PointCoord-.5)*2.;float a=pow(max(0.,1.-d),2.6)+smoothstep(.22,.1,d);gl_FragColor=vec4(vec3(1.,.72,.42)*a*night*f*.85,1.);}`}));world.add(lampPts);
  const pole=mergeGeometries([new T.CylinderGeometry(.05,.085,6,6,1,true).translate(0,3,0),new T.BoxGeometry(.7,.09,.2).translate(.25,6,0)]),pm=std({color:0x3c4244,metalness:.4}),M=new T.Matrix4();
- for(const l of m.values()){const h=new T.InstancedMesh(pole,pm,l.length);let x=0,z=0;l.forEach((i,k)=>{M.makeRotationY(i*1.7);M.setPosition(P[i*3],P[i*3+1]-6,P[i*3+2]);h.setMatrixAt(k,M);x+=P[i*3];z+=P[i*3+2]});h.visible=false;h.computeBoundingSphere();world.add(h);cells.push({hi:h,x:x/l.length,z:z/l.length,d:650})}}
+  // na náměstí stojí bílé lampy s koulemi
+ const near=i=>Math.hypot(P[i*3]-16,P[i*3+2]-22)<85,glb=[0,1,2,3].map(k=>{const a=k*Math.PI/2,x=Math.cos(a)*.85,z=Math.sin(a)*.85;return[new T.SphereGeometry(.24,10,8).translate(x,5.35,z),new T.TorusGeometry(.42,.035,5,8,Math.PI).translate(.43,5.55,0).rotateY(-a)]}),pole2=mergeGeometries([new T.CylinderGeometry(.07,.13,5.6,8).translate(0,2.8,0),new T.CylinderGeometry(.16,.2,.9,8).translate(0,.45,0),...glb.map(g=>g[1])]),ball=mergeGeometries(glb.map(g=>g[0])),pw=std({color:0xd9dcda,roughness:.5}),bm=new T.MeshStandardMaterial({color:0xf1efe6,roughness:.25,emissive:0xffd9a0,emissiveIntensity:0});lampBall=bm;
+ {const l=[...m.values()].flat().filter(near);for(const[g,t]of[[pole2,pw],[ball,bm]]){const h=new T.InstancedMesh(g,t,l.length);l.forEach((i,k)=>{M.makeRotationY(.16);M.setPosition(P[i*3],P[i*3+1]-6,P[i*3+2]);h.setMatrixAt(k,M)});h.visible=false;h.castShadow=true;h.computeBoundingSphere();world.add(h);cells.push({hi:h,x:16,z:22,d:500})}}
+ for(let l of m.values()){l=l.filter(i=>!near(i));if(!l.length)continue;const h=new T.InstancedMesh(pole,pm,l.length);let x=0,z=0;l.forEach((i,k)=>{M.makeRotationY(i*1.7);M.setPosition(P[i*3],P[i*3+1]-6,P[i*3+2]);h.setMatrixAt(k,M);x+=P[i*3];z+=P[i*3+2]});h.visible=false;h.computeBoundingSphere();world.add(h);cells.push({hi:h,x:x/l.length,z:z/l.length,d:650})}}
 // ---------- památky dodělané ručně
 let xmas,sqr;
 function landmarks(){
@@ -251,7 +255,7 @@ function light(ms,p){wxAt(ms);const s=sun(ms),mo_=moon(ms),md=dirOf(mo_),day=sst
  scene.environmentIntensity=lerp(.9,lerp(.85,.8,cl),day);ren.toneMappingExposure=lerp(1.25,lerp(.86,.66,sst(.15,.7,s.alt)*(1-cl*.6)),day);clockM.emissiveIntensity=nt*.7;
  const mo=p.m+p.d/31-1;U.leaf.value=mo<3.2||mo>10.7?0:mo<4.4?sst(3.2,4.4,mo):mo>9.6?1-sst(9.8,10.7,mo):1;U.leafCol.value.setRGB(...(mo>8.9?[.42,.22,.06]:[.12,.2,.055]));
  U.snow.value=clamp(WX.depth*14,0,1);U.wet.value=WX.precip>0&&!WX.snowing?1:0;rainP.visible=WX.precip>0;rainP.material.uniforms.sn.value=WX.snowing?1:0;rainP.material.uniforms.am.value=clamp(.4+WX.precip*.5,.4,1.6);rainP.material.uniforms.lt.value=lerp(WX.snowing?.75:.35,1,day);
- xmas.visible=p.m==12||p.m==1&&p.d<=6;sqr.water.visible=p.m>3&&p.m<11;drawClock(p.s);
+ xmas.visible=p.m==12||p.m==1&&p.d<=6;lampBall.emissiveIntensity=U.night.value*1.8;sqr.water.visible=p.m>3&&p.m<11;drawClock(p.s);
  const k=(s.alt*60|0)+'|'+(s.az*12|0)+'|'+cl;if(k!=envKey){envKey=k;const e=new T.Scene();skyM.uniforms.disc.value=0;const tm=ren.toneMapping;ren.toneMapping=T.NoToneMapping;e.add(skyMesh);const rt=pm.fromScene(e,.02,.1,50);ren.toneMapping=tm;scene.add(skyMesh);skyM.uniforms.disc.value=1;scene.environment=rt.texture;envRT?.dispose();envRT=rt;dirtyS=true}}
 // ---------- stíny
 let dirtyS=true,sk='';
@@ -301,7 +305,7 @@ const wetAt=(x,y)=>{const i=((x-X0)/(X1-X0)*WMAP.width)|0,j=((Y1-y)/(Y1-Y0)*WMAP
 // lávky a mosty pro pěší: cesty z mapy, po kterých se dá přejít řeka
 function footways(){PATHS=new Set;const r=B.roads;let o=0;for(let q=0;q<r.n.length;q++){const n=r.n[q],c=r.c[q];if(c>8&&c<16)for(let i=1;i<n;i++){const[a,b,d,e]=[0,1,2,3].map(k=>r.p[(o+i-1)*2+k]/100),L=Math.ceil(Math.hypot(d-a,e-b)/1.5);for(let k=0;k<=L;k++){const x=lerp(a,d,k/L),y=lerp(b,e,k/L);if(wetAt(x,y)||r.b[q])PATHS.add(((x+6000)/2|0)*8192+((y+6000)/2|0))}}o+=n}}
 const pathAt=(x,y)=>{const i=(x+6000)/2|0,j=(y+6000)/2|0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(PATHS.has((i+a)*8192+j+b))return true;return false};
-function makeWalk(){footways();walk=new Walk({gs,snd,places,now:()=>prague(simT),cam,ctl,dom:ren.domElement,scene,std,bld,mhd,tr,zat,U,names:NET.names,mobile:MOBILE,resize,card,live:()=>live,bounds:[X0,X1,Y0,Y1],calm:matchMedia('(prefers-reduced-motion:reduce)').matches,water:wetAt,paths:pathAt,half:c=>c==6?4.4:[5,4.5,4.25,3.75,3.5,3,3.2,2.6,2,4.4][c],
+function makeWalk(){footways();walk=new Walk({sqr,gs,snd,places,now:()=>prague(simT),cam,ctl,dom:ren.domElement,scene,std,bld,mhd,tr,zat,U,names:NET.names,mobile:MOBILE,resize,card,live:()=>live,bounds:[X0,X1,Y0,Y1],calm:matchMedia('(prefers-reduced-motion:reduce)').matches,water:wetAt,paths:pathAt,half:c=>c==6?4.4:[5,4.5,4.25,3.75,3.5,3,3.2,2.6,2,4.4][c],
  place:(x,y)=>Math.abs(x-16)<75&&Math.abs(y+22)<75?'náměstí Přemysla Otakara II.':'',busAt:b=>[b.x+Math.cos(b.h)*2.2,b.y+Math.sin(b.h)*2.2,b.h],
  back:([x,y,h])=>go(['',x,y,-Math.cos(h)*70,-Math.sin(h)*70,46],1200)});$('walk').onclick=()=>{if(walk.on)return walk.leave();idle=false;fly=null;$('places').hidden=$('info').hidden=true;const s=cur?.stop,q=s&&(cur.k!=null?mhd.plat[cur.k]:s.p[0]);walk.enter(q?q.x:ctl.target.x,q?q.y:-ctl.target.z);if(q)walk.toStop(q)};$('leave').onclick=()=>walk.leave()}
 // co je slyšet v místě kamery

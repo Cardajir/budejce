@@ -4,6 +4,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {tiled, box, cyl} from './street.js';
 const lerp = (a, b, t) => a + (b - a) * t, CS = 160;
 
+// plochu náměstí dláždí square.js, ulice a chodníky se v ní nekreslí (stejné hrany jako EDGE ve square.js)
+export const OFFSQ = '{vec2 w=vec2(vW.x,-vW.z);if(min(min(dot(w,vec2(0.9865,-0.1637))-(-46.99),dot(w,vec2(0.1621,0.9868))-(-85.23)),min(dot(w,vec2(-0.9801,0.1985))-(-87.67),dot(w,vec2(-0.1487,-0.9889))-(-47.86)))>-4.2)discard;}';
 const BASE = [5, 4.5, 4.25, 3.75, 3.5, 3, 3.2, 2.6, 2, 4.4];
 export const streetHalf = r => r[1] == 6 && Math.hypot(r[0][0], r[0][1]) < 2300 ? 4.4 : r[1] == 8 ? (r[3] ? 1.8 : 2.2) : BASE[r[1]];
 export const parkAt = r => r[1] == 4 ? 4.55 : Math.max(streetHalf(r) - 1, 3.45);
@@ -18,7 +20,7 @@ export class Streets {
     });
     const f = `float a_=1.-smoothstep(150.,290.,distance(vW,cameraPosition));`;
     const keep = {blending: T.CustomBlending, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor};   // alfa nese značku vozovky pro odrazy
-    const surf = {k: 'gs', b: 1, u, vd: 'attribute vec4 gv;varying vec3 vR;flat varying float vK;', v: 'vR=gv.xyz;vK=gv.w;', fd: 'varying vec3 vR;flat varying float vK;', c: `${f}
+    const surf = {k: 'gs', b: 1, u, vd: 'attribute vec4 gv;varying vec3 vR;flat varying float vK;', v: 'vR=gv.xyz;vK=gv.w;', fd: 'varying vec3 vR;flat varying float vK;', c: `${OFFSQ}${f}
       float fw=fwidth(vR.x)+.001,e=vR.z-abs(vR.x);vec3 asp=texture2D(tAsph,vW.xz*.16).rgb*(.92+.2*ns(vW.xz*.12));vec3 c=asp;xR=mix(.88,.26,wet);float s=.45;
       if(vK>.5&&vK<1.5||vK>2.5&&vK<3.5){vec2 q=vK<2.?vW.xz*vec2(5.,10.)+vec2(.5*mod(floor(vW.z*10.),2.),0.):vW.xz*.4;vec2 g=abs(fract(q)-.5);float j=smoothstep(.44,.5,max(g.x,g.y));c=vec3(.27,.255,.24)*(.8+.3*mix(.5,h1(floor(q)),smoothstep(.12,.02,fw)))*(1.-.45*j*smoothstep(.12,.02,fw));}
       if(vK>1.5&&vK<2.5){c=texture2D(tCob,vW.xz*.42).rgb;c=mix(c,vec3(dot(c,vec3(.333))),.72)*vec3(1.12,1.1,1.06);}
@@ -31,7 +33,7 @@ export class Streets {
       xB+=(vK>1.5&&vK<2.5?dot(texture2D(tCob,vW.xz*.42,1.2).rgb,vec3(1.))*.045:dot(texture2D(tAsph,vW.xz*.16,1.5).rgb,vec3(1.))*.012*(1.-.6*wet))*smoothstep(.08,.015,fw);if(wet>.05){float pu=pud(vW.xz)*wet;c*=1.-.45*pu;xR=mix(xR,.03,pu);xB*=1.-pu;}
       c*=mix(1.,.7,wet);diffuseColor=vec4(mix(c,vec3(.84,.87,.91),snow*mix(s,.85,smoothstep(1.2,.2,e))),a_*smoothstep(-.02,.12,e+ns(vW.xz*2.5)*.08));xE=diffuseColor.rgb*lampL(0.)*1.3;`};
     this.mat = patch(std({...keep, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6}), surf); this.deck = patch(std({side: T.DoubleSide}), {...surf, k: 'gd'});   // mosty jsou neprůhledné
-    this.walk = patch(std({...keep, transparent: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8}), {k: 'gw', b: 1, u2: {}, vd: 'attribute vec4 gv;varying vec3 vR;flat varying float vK;', v: 'vR=gv.xyz;vK=gv.w;', fd: 'varying vec3 vR;flat varying float vK;', c: `${f}
+    this.walk = patch(std({...keep, transparent: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8}), {k: 'gw', b: 1, u2: {}, vd: 'attribute vec4 gv;varying vec3 vR;flat varying float vK;', v: 'vR=gv.xyz;vK=gv.w;', fd: 'varying vec3 vR;flat varying float vK;', c: `${OFFSQ}${f}
       float fw=max(fwidth(vW.x),fwidth(vW.z));vec3 c;if(vK>.5)c=vec3(.40,.385,.37)*(.8+.3*ns(vW.xz*9.));else{vec2 q=vec2(vR.y/.3,vR.x/.3),g=abs(fract(q)-.5);float j=smoothstep(.45,.49,max(g.x,g.y))*smoothstep(.1,.02,fw),h=h1(vec2(floor(vR.z+.5),3.)),nr=smoothstep(.15,.03,fw);
        vec3 b=h<.45?vec3(.33,.32,.3):h<.7?vec3(.36,.3,.27):vec3(.2,.2,.205);c=b*(.88+.2*mix(.5,h1(floor(q)),nr))*(1.-.4*j);if(h>.7)c=texture2D(tAsph,vW.xz*.3).rgb*1.25;c*=.85+.3*ns(vW.xz*.6);}
       c*=1.-.2*smoothstep(.6,.75,ns(vW.xz*.7+3.))*smoothstep(.1,.02,fw);xB=dot(c,vec3(.333))*.02*smoothstep(.06,.01,fw);xR=mix(.9,.35,wet);c*=mix(1.,.72,wet);diffuseColor=vec4(mix(c,vec3(.85,.88,.92),snow*.62*smoothstep(.2,.6,ns(vW.xz*.8)+.25)),a_);xE=diffuseColor.rgb*lampL(0.)*1.3;`});
@@ -77,7 +79,8 @@ export class Streets {
 export function furniture(D, zat, patch, std, cells, mobile) {
   const G = new T.Group(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), SC = new T.Vector3(), far = mobile ? .55 : 1;
   // ploty: 0 plot, 1 zeď, 2 živý plot, 3 opěrná zeď
-  const seg = [[], [], [], []]; D.barriers.forEach(([k, h, p], j) => { for (let i = 2; i < p.length; i += 2) { const L = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), n = Math.ceil(L / 14); for (let q = 0; q < n; q++) { const a = q / n, b = (q + 1) / n, X = t => p[i - 2] + (p[i] - p[i - 2]) * t, Y = t => p[i - 1] + (p[i + 1] - p[i - 1]) * t; seg[k].push([(X(a) + X(b)) / 2, (Y(a) + Y(b)) / 2, Math.atan2(p[i + 1] - p[i - 1], p[i] - p[i - 2]), L / n, h, zat(X(a), Y(a)), zat(X(b), Y(b)), j]); } } });
+  const seg = [[], [], [], []]; D.barriers.forEach(([k, h, p], j) => { if (Math.hypot(p[0] - 16, p[1] + 22) < 66) return;   // náměstí má vlastní kašnu
+    for (let i = 2; i < p.length; i += 2) { const L = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), n = Math.ceil(L / 14); for (let q = 0; q < n; q++) { const a = q / n, b = (q + 1) / n, X = t => p[i - 2] + (p[i] - p[i - 2]) * t, Y = t => p[i - 1] + (p[i + 1] - p[i - 1]) * t; seg[k].push([(X(a) + X(b)) / 2, (Y(a) + Y(b)) / 2, Math.atan2(p[i + 1] - p[i - 1], p[i] - p[i - 2]), L / n, h, zat(X(a), Y(a)), zat(X(b), Y(b)), j]); } } });
   const set = d => (M, [x, y, a, L, h, z0, z1]) => { E.set(0, a, Math.atan2(z1 - z0, L), 'YXZ'); M.compose(V.set(x, (z0 + z1) / 2, -y), Q.setFromEuler(E), SC.set(L + .04, h, d)); }, ub = () => new T.BoxGeometry(1, 1.15, 1, 1, 1, 1).translate(0, .425, 0);
   const co = 'vec3 c=diffuseColor.rgb;', fence = patch(std({side: T.DoubleSide}), {k: 'fe', vd: 'varying vec3 vF;flat varying float vS;', v: 'vF=vec3(position.x*length(instanceMatrix[0].xyz),position.y,length(instanceMatrix[1].xyz));vS=fract(sin(floor(instanceMatrix[3].x*.02)*12.9+floor(instanceMatrix[3].z*.02)*78.2)*437.);', fd: 'varying vec3 vF;flat varying float vS;',
     c: `// u vody bývá kovové zábradlí
@@ -89,8 +92,8 @@ export function furniture(D, zat, patch, std, cells, mobile) {
     bench: [[box(1.7, .05, .13, 0, .46, .02, 0x8a5a32), box(1.7, .05, .13, 0, .46, .19, 0x8a5a32), box(1.7, .12, .04, 0, .66, -.13, 0x8a5a32), box(1.7, .12, .04, 0, .83, -.17, 0x8a5a32), box(.06, .85, .06, -.65, .42, -.12, 0x26282a), box(.06, .85, .06, .65, .42, -.12, 0x26282a), box(.06, .45, .06, -.65, .22, .2, 0x26282a), box(.06, .45, .06, .65, .22, .2, 0x26282a)], 260],
     waste_basket: [[cyl(.2, .62, 0, .55, 0, 0x3a4640, 10), cyl(.035, .9, 0, .45, -.22, 0x26282a)], 220], post_box: [[box(.42, .62, .3, 0, 1.15, 0, 0xe88a12), box(.3, .05, .02, 0, 1.33, .155, 0x20211f), box(.08, .9, .08, 0, .45, -.1, 0x4a4d50)], 260],
     bicycle_parking: [[-.8, 0, .8].map(x => mergeGeometries([cyl(.025, .8, x, .4, -.3, 0x8d9295), cyl(.025, .8, x, .4, .3, 0x8d9295), box(.05, .05, .65, x, .8, 0, 0x8d9295)])), 220].map((q, i) => q), street_cabinet: [[box(.9, 1.15, .35, 0, .58, 0, 0x8f9590), box(.96, .06, .4, 0, 1.17, 0, 0x6e736f)], 240],
-    flagpole: [[cyl(.05, 8, 0, 4, 0, 0xd4d7d8)], 500], planter: [[cyl(.45, .5, 0, .25, 0, 0x77736b, 10), cyl(.4, .5, 0, .7, 0, 0x2f4f24, 7)], 260]
+    flagpole: [[cyl(.05, 8, 0, 4, 0, 0xd4d7d8)], 500], planter: [[cyl(.62, .56, 0, .28, 0, 0x9b978d, 12), cyl(.52, .16, 0, .6, 0, 0x3c5a2c, 9), cyl(.3, .14, .08, .7, .05, 0x5f6f3a, 7)], 260]
   };
-  for (const [k, [g, d]] of Object.entries(F)) { const l = D.furn[k] || []; if (!l.length) continue; G.add(tiled(l, mergeGeometries(g), vm, cells, d * far, (M, [x, y, dir]) => { const a = dir >= 0 ? Math.PI - dir * Math.PI / 180 : hd(x, y); M.makeRotationY(a).setPosition(x, zat(x, y) + .03, -y); }, k != 'waste_basket', 320)); }
+  for (const [k, [g, d]] of Object.entries(F)) { const l = (D.furn[k] || []).filter(([x, y]) => Math.hypot(x - 16.2, y + 21.5) > 9.4); if (!l.length) continue; G.add(tiled(l, mergeGeometries(g), vm, cells, d * far, (M, [x, y, dir]) => { const a = dir >= 0 ? Math.PI - dir * Math.PI / 180 : hd(x, y); M.makeRotationY(a).setPosition(x, zat(x, y) + .03, -y); }, k != 'waste_basket', 320)); }
   return G;
 }
