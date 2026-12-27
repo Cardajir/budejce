@@ -3,8 +3,8 @@
 import * as T from 'three';
 const NA = 448, NR = 80, SM = 9, FAR = 45500, NEAR = 13500, SPLIT = 38;   // NA, NR a SM musí souhlasit s build_horizon.py
 
-export async function horizon({bounds: [X0, X1, Y0, Y1], patch, std, tex, ortho, world, first}) {
-  const pic = n => fetch(`orto/obzor_${n}.webp`).then(r => { if (!r.ok) throw Error('obzor ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, {imageOrientation: 'flipY'}));
+export async function horizon({bounds: [X0, X1, Y0, Y1], patch, std, tex, dir, world, first}) {
+  const pic = n => fetch(`${dir}obzor_${n}.webp`).then(r => { if (!r.ok) throw Error('obzor ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, {imageOrientation: 'flipY'}));
   const [H, a, b] = await Promise.all([fetch('data/horizon.bin').then(r => { if (!r.ok) throw Error('obzor ' + r.status); return r.arrayBuffer(); }).then(b => new Int16Array(b)), pic('a'), pic('b')]);
   const cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2, hx = (X1 - X0) / 2, hy = (Y1 - Y0) / 2, P = new Float32Array(NA * NR * 3);
   for (let r = 0; r < NR; r++) for (let i = 0; i < NA; i++) {

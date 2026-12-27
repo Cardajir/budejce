@@ -1,4 +1,5 @@
 // Osobní auta: 30 nejprodávanějších modelů v ČR ve skutečných rozměrech. Karoserie je vlastní, bez log výrobců.
+import {freeGeo, part} from './mem.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -149,7 +150,7 @@ export class CarFleet {
         v: `vQ=q;vN=normal;vE=em;vB=brk.x;vS=brk.z;vL=vec3(position.x,position.y,position.z-q.z);if(em>.5&&em<2.5||em>5.5){float a=brk.y/q.y,ca=cos(a),sa=sin(a);vec2 d=vec2(position.y-q.y,position.z-q.z);d=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca);transformed.y=q.y+d.x;transformed.z=q.z+d.y;vec3 nn=vec3(normal.x,normal.y*ca-normal.z*sa,normal.y*sa+normal.z*ca);transformedNormal=normalMatrix*(mat3(instanceMatrix)*nn);vNormal=normalize(transformedNormal);}{vec3 wd=(instanceMatrix*vec4(transformed,1.)).xyz-cameraPosition;vV=wd*mat3(instanceMatrix);}`,
         fd: GLSL, c: PAINTC
       }));
-      const mk = (lod, cap) => { const m = new T.InstancedMesh(carGeo(c, lod), mats[lod], cap), a = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3); a.setUsage(T.DynamicDrawUsage); m.geometry.setAttribute('brk', a); m.setColorAt(0, new T.Color(1, 1, 1)); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.instanceColor.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = lod < 2; m.receiveShadow = false; m.count = 0; this.group.add(m); return {m, a, cap}; };
+      const mk = (lod, cap) => { const m = new T.InstancedMesh(carGeo(c, lod), mats[lod], cap), a = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3); a.setUsage(T.DynamicDrawUsage); m.geometry.setAttribute('brk', a); m.setColorAt(0, new T.Color(1, 1, 1)); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.instanceColor.setUsage(T.DynamicDrawUsage); freeGeo(m.geometry); m.frustumCulled = false; m.castShadow = lod < 2; m.receiveShadow = false; m.count = 0; this.group.add(m); return {m, a, cap}; };
       return [mk(0, few ? 6 : 14), mk(1, near), mk(2, far)];
     });
     this.col = new T.Color();
@@ -160,5 +161,5 @@ export class CarFleet {
     const e = M.elements, d = (e[12] - this.cx) ** 2 + (e[14] - this.cz) ** 2, p = this.models[model]; let l = d < this.r0 ? 0 : d < this.r1 ? 1 : 2; while (l < 2 && p[l].m.count >= p[l].cap) l++; const q = p[l]; if (q.m.count >= q.cap) return;
     const i = q.m.count++, s = Math.abs(Math.sin(paint * .013 + model * 7.7)) * 97; q.m.setMatrixAt(i, M); q.m.setColorAt(i, this.col.setHex(paint)); q.a.setXYZ(i, brake, way % 1e3, s % 1);
   }
-  end() { for (const p of this.models) for (const q of p) if (q.m.count) { q.m.instanceMatrix.needsUpdate = q.m.instanceColor.needsUpdate = q.a.needsUpdate = true; } }
+  end() { for (const p of this.models) for (const q of p) { const n = q.m.count; if (q.m.visible = n > 0) { part(q.m.instanceMatrix, n); part(q.m.instanceColor, n); part(q.a, n); } } }
 }

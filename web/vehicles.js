@@ -1,5 +1,6 @@
 // Vozidla: skutečné typy MHD Českých Budějovic a 30 nejprodávanějších osobních aut v Česku (2025).
 // Osa z míří dopředu, pravý bok vozu je na straně -x. Rozměry jsou v metrech.
+import {freeTex, part} from './mem.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -200,5 +201,5 @@ export class BusFleet {
     const p = this.types[ty].parts[part], i = p.m.count; if (i >= this.cap) return; p.m.setMatrixAt(i, M); p.a.setXY(i, this.lines[line] ?? 0, brake); p.m.count++;
   }
   pole(up, M) { const m = this.poles[up ? 0 : 1]; if (m.count < this.cap) m.setMatrixAt(m.count++, M); }
-  end() { for (const t of this.types) for (const p of t.parts) { p.m.instanceMatrix.needsUpdate = true; p.a.needsUpdate = true; } for (const m of this.poles) m.instanceMatrix.needsUpdate = true; }
+  end() { for (const t of this.types) for (const p of t.parts) if (p.m.visible = p.m.count > 0) { part(p.m.instanceMatrix, p.m.count); part(p.a, p.m.count); } for (const m of this.poles) if (m.visible = m.count > 0) part(m.instanceMatrix, m.count); }
 }

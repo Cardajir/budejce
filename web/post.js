@@ -83,7 +83,10 @@ class Grade extends Pass {
   render(ren, wr, rd) { this.m.uniforms.tDiffuse.value = rd.texture; this.m.uniforms.toneMappingExposure.value = ren.toneMappingExposure; ren.setRenderTarget(this.renderToScreen ? null : wr); this.q.render(ren); }
 }
 
+// scéna se kreslí do druhého cíle, první jen přebírá hotový obraz a vyhlazování ani hloubku nepotřebuje
+const slim = c => { const t = c.renderTarget1; t.samples = 0; t.depthTexture?.dispose(); t.depthTexture = null; t.depthBuffer = false; t.dispose(); return c; };
+
 export function makePost(ren, scene, cam, U, hash) {
-  const z = ren.getDrawingBufferSize(new T.Vector2()), rt = new T.WebGLRenderTarget(z.x, z.y, {type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(z.x, z.y, T.FloatType)}), comp = new EffectComposer(ren, rt), fx = new Fx(cam, U, hash), bloom = new UnrealBloomPass(new T.Vector2(z.x / 2, z.y / 2), .3, .55, 1), grade = new Grade();
+  const z = ren.getDrawingBufferSize(new T.Vector2()), rt = new T.WebGLRenderTarget(z.x, z.y, {type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(z.x, z.y, T.FloatType)}), comp = slim(new EffectComposer(ren, rt)), fx = new Fx(cam, U, hash), bloom = new UnrealBloomPass(new T.Vector2(z.x / 2, z.y / 2), .3, .55, 1), grade = new Grade();
   comp.addPass(new RenderPass(scene, cam)); comp.addPass(fx); comp.addPass(bloom); comp.addPass(grade); return {comp, fx, bloom, grade};
 }

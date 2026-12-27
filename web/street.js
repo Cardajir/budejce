@@ -1,16 +1,17 @@
 // Uliční prostor: názvy ulic, troleje, semafory, přechody a zastávky.
 import * as T from 'three';
+import {freeTex} from './mem.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const HALF = [5, 4.5, 4.25, 3.75, 3.5, 2.8, 2.8, 2.6, 1.8, 2.5];   // poloviční šířka vozovky podle třídy
 
 // ---------- názvy ulic: nápis leží podél ulice, čte se vždy zleva a drží čitelnou velikost
 export function streetNames(net, zat, U) {
-  const W = 4096, H = 2048, RH = 44, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const c = cv.getContext('2d'); c.font = '700 31px Overpass,system-ui,sans-serif'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = '#000'; c.fillStyle = '#fff';
+  const W = 4096, H = 2048, RH = 44, k = matchMedia('(pointer:coarse)').matches ? .5 : 1, cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k;
+  const c = cv.getContext('2d'); c.scale(k, k); c.font = '700 31px Overpass,system-ui,sans-serif'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = '#000'; c.fillStyle = '#fff';
   const box = []; let x = 4, y = 0;
   net.names.forEach(n => { const w = Math.ceil(c.measureText(n).width) + 14; if (x + w > W) { x = 4; y += RH; } box.push([x, y, w]); c.strokeText(n, x + 7, y + RH / 2 + 2); c.fillText(n, x + 7, y + RH / 2 + 2); x += w + 4; });
-  const t = new T.CanvasTexture(cv); t.anisotropy = 8;
+  const t = freeTex(new T.CanvasTexture(cv)); t.anisotropy = 8;
   const L = net.labels, g = new T.InstancedBufferGeometry(); g.instanceCount = L.length;
   g.setAttribute('position', new T.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const A = new Float32Array(L.length * 4), B = new Float32Array(L.length * 4), D = new Float32Array(L.length * 2);

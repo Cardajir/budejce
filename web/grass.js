@@ -82,7 +82,7 @@ export class Grass {
     g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.imageSmoothingQuality = 'medium';
     for (const t of this.tiles) {
       if (t.x1 < x0 || t.x0 > x0 + W || t.y1 < y0 || t.y0 > y0 + W) continue;
-      const f = this.TX.get(t.f)?.t, c = this.TX.get(t.c)?.t, im = (f || c || this.base).image, n = f ? 1 : c ? 2 : 16, i = f ? 0 : c ? t.i & 1 : t.i, j = f ? 0 : c ? t.j & 1 : t.j, w = im.width / n, h = im.height / n;
+      const f = this.TX.get(t.f)?.im, c = this.TX.get(t.c)?.im, im = f || c || this.base, n = f ? 1 : c ? 2 : 16, i = f ? 0 : c ? t.i & 1 : t.i, j = f ? 0 : c ? t.j & 1 : t.j, w = im.width / n, h = im.height / n;
       g.drawImage(im, i * w, j * h, w, h, X(t.x0), Y(t.y0), (t.x1 - t.x0) * k + .5, (t.y1 - t.y0) * k + .5);
     }
     g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';

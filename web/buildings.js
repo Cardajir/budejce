@@ -2,6 +2,7 @@
 // v blízkosti kamery se přidají římsy, okapy, svody, balkony, markýzy a vývěsní štíty skutečných obchodů.
 import * as T from 'three';
 import {tiled} from './street.js';
+import {freeTex, freeGeo} from './mem.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
 
 export const S = {HOUSE: 0, OLD: 1, PANEL: 2, HALL: 3, SHED: 4, MODERN: 5, CHURCH: 6, TOWER: 7, TENEMENT: 8, BRICKS: 9, RETAIL: 10, GLASS: 11};
@@ -19,8 +20,8 @@ const ground = (st, fl, H) => (st == 1 || st == 8) && fl > 1 ? Math.min(4.3, H /
 const SP = [3.1, 2.5, 3, 6, 3.1, 2.6, 5.5, 3.1, 2.7, 3, 5, 1.6];
 
 export class Buildings {
-  constructor({B, D, C, cells, bounds, zat, patch, std, tiles, world, U, arcade}) {
-    Object.assign(this, {zat, patch, std, world, U, cells}); const b = this.b = {...B}, N = this.N = b.st.length; b.we = D.we; b.st = D.st; b.fl = D.lv; b.fc = D.fc; this.canopy = new Map(C.canopies); for (const i of this.canopy.keys()) b.base[i] = b.eave[i] - 40;
+  constructor({B, D, C, cells, bounds, zat, patch, std, tiles, world, U, arcade, mobile}) {
+    Object.assign(this, {zat, patch, std, world, U, cells, mobile}); const b = this.b = {...B}, N = this.N = b.st.length; b.we = D.we; b.st = D.st; b.fl = D.lv; b.fc = D.fc; this.canopy = new Map(C.canopies); for (const i of this.canopy.keys()) b.base[i] = b.eave[i] - 40;
     [this.X0, this.X1, this.Y0, this.Y1] = bounds; this.shops = new Map(); this.names = C.names; for (const s of C.shops) (this.shops.get(s[0]) || this.shops.set(s[0], []).get(s[0])).push(s);
     this.tiles = tiles; this.RP = new Uint32Array(N); this.RI = new Uint32Array(N); this.VI = new Uint32Array(N); this.FI = new Uint32Array(N); this.nW = new Uint32Array(N); this.near = new Map(); let ri = 0, rp = 0, vi = 0, fi = 0;
     for (let i = 0; i < N; i++) {
@@ -75,7 +76,7 @@ export class Buildings {
         }
       }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(NR, 4, true)); g.setAttribute('color', new T.BufferAttribute(CL, 4, true)); g.setAttribute('buv', new T.BufferAttribute(UV, 4)); g.setAttribute('inf', new T.BufferAttribute(A, 4)); g.setIndex(new T.BufferAttribute(IX, 1));
-      const m = new T.Mesh(g, this.tiles[tk].mat); m.castShadow = m.receiveShadow = true; this.world.add(m); for (const q of open) this.shopV.set(q[0] + '|' + q[1], [g.attributes.inf, q[2]]); if (++tn % 30 == 0) await progress(tn / grid.size);
+      freeGeo(g, ['inf']); const m = new T.Mesh(g, this.tiles[tk].mat); m.castShadow = m.receiveShadow = true; this.world.add(m); for (const q of open) this.shopV.set(q[0] + '|' + q[1], [g.attributes.inf, q[2]]); if (++tn % 30 == 0) await progress(tn / grid.size);
     }
     this.chimneys(); this.detailInit(); const po = []; for (const [i, q] of this.canopy) for (let k = 0; k < q.length; k += 2) po.push([q[k], q[k + 1], b.eave[i] / 100 - .2, b.z[i] / 100]);
     this.world.add(tiled(po, new T.CylinderGeometry(.12, .12, 1, 8).translate(0, .5, 0), this.std({color: 0x6d7674, roughness: .6}), this.cells, 900, (m, [x, y, h, z]) => m.makeScale(1, h + .3, 1).setPosition(x, z - .3, -y)));
@@ -218,16 +219,16 @@ export class Buildings {
     this.live = new Map(); this.queue = []; this.dm = this.patch(this.std({vertexColors: true, side: T.DoubleSide}), {k: 'dt', u: this.tiles[0].u0, vd: 'attribute float sz;varying float vZ;', v: 'vZ=sz;', fd: 'varying float vZ;', c: 'if(vZ>2.5)diffuseColor.rgb=mix(mix(diffuseColor.rgb*.8,orto(vW),.8),vec3(.88,.91,.95),snow*.8);else if(vZ>1.5){diffuseColor.rgb*=.85+.2*step(.5,fract(vW.x*1.3+vW.z*1.3));}diffuseColor.rgb*=.92+.12*ns(vW.xz*2.+vW.y);xE=diffuseColor.rgb*lampL(3.)*1.1;xR=vZ>.5?.45:.85;'});
     // vývěsní štíty
     const cv = document.createElement('canvas'), W = cv.width = 2048, n = this.names.length, RH = 40; this.sb = []; const c = cv.getContext('2d'), font = '700 25px Overpass,system-ui,sans-serif'; c.font = font; let x = 0, y = 0;
-    for (const s of this.names) { const w = Math.ceil(c.measureText(s).width) + 26; if (x + w > W) { x = 0; y += RH; } this.sb.push([x, y, w]); x += w; } const H = cv.height = Math.min(4096, y + RH); c.font = font; c.textBaseline = 'middle';
+    for (const s of this.names) { const w = Math.ceil(c.measureText(s).width) + 26; if (x + w > W) { x = 0; y += RH; } this.sb.push([x, y, w]); x += w; } const H = Math.min(4096, y + RH), ks = this.mobile ? .5 : 1; cv.width = W * ks; cv.height = H * ks; c.scale(ks, ks); c.font = font; c.textBaseline = 'middle';
     const BR = {albert: ['#fff', '#0a4ea2'], lidl: ['#0050aa', '#ffe500'], billa: ['#ffd400', '#d5202a'], penny: ['#cd1719', '#fff'], kaufland: ['#e10915', '#fff'], tesco: ['#fff', '#d6222a'], žabka: ['#3f8f2e', '#fff'], dm: ['#fff', '#2b2d7c'], rossmann: ['#d4111b', '#fff'], teta: ['#e4007c', '#fff'], mcdonald: ['#264f36', '#ffc72c'], česká: ['#1f5cb4', '#fff'], čsob: ['#003366', '#fff'], komerční: ['#111', '#fff'], pepco: ['#fff', '#1d4f9f'], kfc: ['#e4002b', '#fff']}, BG = [['#f4efe2', '#3a2a20'], ['#23352c', '#f0e3b8'], ['#5a1f1c', '#f6ead2'], ['#1e2a3a', '#f2f2ee'], ['#e8e6e0', '#20303f'], ['#2a2a2a', '#f4d58a'], ['#ffffff', '#b3222a'], ['#d9a23b', '#2a1d10']];
     this.names.forEach((s, i) => { const [bx, by, w] = this.sb[i], k = s.toLowerCase(), b = Object.entries(BR).find(e => k.startsWith(e[0])), [bg, fg] = b ? b[1] : BG[(s.length * 7 + s.charCodeAt(0)) % 8]; c.fillStyle = bg; c.fillRect(bx, by, w, RH - 1); c.fillStyle = fg; c.fillText(s, bx + 13, by + RH / 2 + 2); });
-    const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; this.sH = H; this.sW = W; this.sm = this.patch(this.std({map: t, side: T.DoubleSide, roughness: .5}), {k: 'sg', c: 'xE=diffuseColor.rgb*(lampL(2.)*1.2+night*(hour>6.&&hour<22.5?.75:.12));xR=.4;'});
+    const t = freeTex(new T.CanvasTexture(cv)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; this.sH = H; this.sW = W; this.sm = this.patch(this.std({map: t, side: T.DoubleSide, roughness: .5}), {k: 'sg', c: 'xE=diffuseColor.rgb*(lampL(2.)*1.2+night*(hour>6.&&hour<22.5?.75:.12));xR=.4;'});
   }
   // drží detaily pro buňky 100 m do vzdálenosti reach; nejvýš jedna nová buňka za snímek
   update(x, y, reach, all) {
     const want = new Set(), R = Math.ceil(reach / 100);
     for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const px = (Math.floor(x / 100) + i + .5) * 100, py = (Math.floor(y / 100) + j + .5) * 100, d = Math.hypot(px - x, py - y); if (d < reach + 50) { const k = this.key(px, py); want.add(k); if (!this.live.has(k) && this.near.has(k)) this.queue.push([d, k]); } }
-    for (const [k, m] of this.live) if (!want.has(k) && (this.live.size > 90 || reach < 60)) { for (const g of m) { this.world.remove(g); g.geometry.dispose(); } this.live.delete(k); } else for (const g of m) g.visible = want.has(k);
+    for (const [k, m] of this.live) if (!want.has(k) && (this.live.size > (this.mobile ? 24 : 90) || reach < 60)) { for (const g of m) { this.world.remove(g); g.geometry.dispose(); } this.live.delete(k); } else for (const g of m) g.visible = want.has(k);
     this.queue.sort((a, b) => a[0] - b[0]); let made = 0; for (const [, k] of this.queue) { if (this.live.has(k)) continue; this.live.set(k, this.cell(k)); if (++made >= 1 && !all) break; } this.queue.length = 0; return made;
   }
   cell(k) {
@@ -293,8 +294,8 @@ export class Buildings {
         }
       }
     }
-    const out = [], mk = (p, nn, m, extra) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nn, 3)); extra(g); const q = new T.Mesh(g, m); q.castShadow = q.receiveShadow = true; this.world.add(q); out.push(q); };
-    if (P.length) mk(P, N, this.dm, g => { g.setAttribute('color', new T.Float32BufferAttribute(K, 3)); g.setAttribute('sz', new T.Float32BufferAttribute(Z, 1)); });
+    const out = [], mk = (p, nn, m, extra) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(Int8Array.from(nn, v => v * 127), 3, true)); extra(g); freeGeo(g); const q = new T.Mesh(g, m); q.castShadow = q.receiveShadow = true; this.world.add(q); out.push(q); };
+    if (P.length) mk(P, N, this.dm, g => { g.setAttribute('color', new T.BufferAttribute(Uint8Array.from(K, v => Math.min(255, v * 255 + .5)), 3, true)); g.setAttribute('sz', new T.BufferAttribute(Uint8Array.from(Z), 1)); });
     if (sP.length) mk(sP, sN, this.sm, g => g.setAttribute('uv', new T.Float32BufferAttribute(sU, 2))); return out;
   }
 }
