@@ -20,8 +20,9 @@ const ground = (st, fl, H) => (st == 1 || st == 8) && fl > 1 ? Math.min(4.3, H /
 const SP = [3.1, 2.5, 3, 6, 3.1, 2.6, 5.5, 3.1, 2.7, 3, 5, 1.6];
 
 export class Buildings {
+  // own: domy, které celé staví square.js; arc: domy s podloubím, jejichž průčelí (hrana e) staví square.js a boční stěny jsou u chodby seříznuté do výšky hc; bare: domy se střechou ze square.js
   constructor({B, D, C, cells, bounds, zat, patch, std, tiles, world, U, arcade, mobile}) {
-    Object.assign(this, {zat, patch, std, world, U, cells, mobile}); const b = this.b = {...B}, N = this.N = b.st.length; b.we = D.we; b.st = D.st; b.fl = D.lv; b.fc = D.fc; this.canopy = new Map(C.canopies); for (const i of this.canopy.keys()) b.base[i] = b.eave[i] - 40;
+    Object.assign(this, {zat, patch, std, world, U, cells, mobile}); const b = this.b = {...B}, N = this.N = b.st.length; this.own = new Set(); this.arc = new Map(); this.bare = new Set(); b.we = D.we; b.st = D.st; b.fl = D.lv; b.fc = D.fc; this.canopy = new Map(C.canopies); for (const i of this.canopy.keys()) b.base[i] = b.eave[i] - 40;
     [this.X0, this.X1, this.Y0, this.Y1] = bounds; this.shops = new Map(); this.names = C.names; for (const s of C.shops) (this.shops.get(s[0]) || this.shops.set(s[0], []).get(s[0])).push(s);
     this.tiles = tiles; this.RP = new Uint32Array(N); this.RI = new Uint32Array(N); this.VI = new Uint32Array(N); this.FI = new Uint32Array(N); this.nW = new Uint32Array(N); this.near = new Map(); let ri = 0, rp = 0, vi = 0, fi = 0;
     for (let i = 0; i < N; i++) {
@@ -34,10 +35,10 @@ export class Buildings {
   style(i) { return this.b.st[i] & 15; }
   async build(progress) {
     const {b, N, X0, X1, Y0, Y1} = this, TW = (X1 - X0) / 16, TH = (Y1 - Y0) / 16, W = 16, grid = new Map(), col = new T.Color(); let tn = 0;
-    for (let i = 0; i < N; i++) { const t = clamp((b.c[i * 2] / 100 - X0) / TW | 0, 0, 15) + W * clamp((b.c[i * 2 + 1] / 100 - Y0) / TH | 0, 0, 15); (grid.get(t) || grid.set(t, []).get(t)).push(i); }
+    for (let i = 0; i < N; i++) { if (this.own.has(i)) continue; const t = clamp((b.c[i * 2] / 100 - X0) / TW | 0, 0, 15) + W * clamp((b.c[i * 2 + 1] / 100 - Y0) / TH | 0, 0, 15); (grid.get(t) || grid.set(t, []).get(t)).push(i); }
     for (const t of this.tiles) t.mat = this.material(t.u);
     for (const [tk, ids] of grid) {
-      let nv = 0, ni = 0; for (const i of ids) { const r = (b.nf[i] + b.ng[i]) * 3; nv += this.nW[i] * 4 + r; ni += this.nW[i] * 6 + r; if (this.canopy.has(i)) { nv += r; ni += r; } }
+      let nv = 0, ni = 0; for (const i of ids) { const r = (b.nf[i] + b.ng[i]) * 3; if (this.arc.has(i)) { nv += 8; ni += 12; } nv += this.nW[i] * 4 + r; ni += this.nW[i] * 6 + r; if (this.canopy.has(i)) { nv += r; ni += r; } }
       const P = new Float32Array(nv * 3), NR = new Int8Array(nv * 4), CL = new Uint8Array(nv * 4), UV = new Float32Array(nv * 4), A = new Uint8Array(nv * 4), IX = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
       const open = [], put = (x, y, z, nx, ny, nz, u, w, l, h, c, a, f) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; NR[v * 4] = nx * 127; NR[v * 4 + 1] = ny * 127; NR[v * 4 + 2] = nz * 127; CL.set(c, v * 4); UV[v * 4] = u; UV[v * 4 + 1] = w; UV[v * 4 + 2] = l; UV[v * 4 + 3] = h; A.set(a, v * 4); A[v * 4 + 3] = f; v++; };
       for (const i of ids) {
@@ -45,18 +46,20 @@ export class Buildings {
         const th = Math.hypot(cx + 62, cy + 44) < 27 && st == 1, mon = Math.hypot(cx - 117, cy - 86) < 14;   // radnice, Černá věž
         const pal = PAL[st]; col.setHex(b.fc[i] ? b.fc[i] & 0xffffff : pal[sd % pal.length]); if (th) col.setHex(0xa9c3da); if (mon && !b.fc[i]) col.setHex(0xb9ae9a); calm(col, .5, st == 7 || st == 11 || mon ? .24 : .62); const wc = [col.r * 255, col.g * 255, col.b * 255, 255]; this.colW.set(wc.slice(0, 3), i * 3);
         let rc = b.rc[i] ? b.rc[i] & 0xffffff : flat && st != 1 ? [0x77756f, 0x66676a, 0x8b8880][sd % 3] : ((st == 0 || st == 9) && sd % 7 == 0 ? RDK[sd % 3] : RPAL[(sd >> 3) % 6]); if (st == 6 || st == 7 && !flat || mon) rc = b.rc[i] ? rc : (mon ? 0x9c4a30 : (H < 3 || b.eave[i] > 3000 ? 0x4d6b5e : 0x9a4e34)); calm(col.setHex(rc), .44); const rcc = [col.r * 255, col.g * 255, col.b * 255, 255]; this.colR.set(rcc.slice(0, 3), i * 3);
-        const a = [mon || st == 7 ? 7 : st, sd & 255, clamp(b.fl[i] || 1, 1, 60)], sh = this.shops.get(i); let o = this.RP[i], e0 = o;
+        const a = [mon || st == 7 ? 7 : st, sd & 255, clamp(b.fl[i] || 1, 1, 60)], sh = this.shops.get(i); let o = this.RP[i], e0 = o; const arc = this.arc.get(i);
         for (let k = 0; k < b.nr[i]; k++) {
           const n = b.rl[this.RI[i] + k];
           for (let e = 0; e < n; e++) {
             const s = o + e, t = o + (e + 1) % n, ax = cx + b.rp[s * 2] / 100, ay = cy + b.rp[s * 2 + 1] / 100, bx = cx + b.rp[t * 2] / 100, by = cy + b.rp[t * 2 + 1] / 100, L = Math.hypot(bx - ax, by - ay), nx = (by - ay) / (L || 1), nz = (bx - ax) / (L || 1);
             const mx = (ax + bx) / 2 - 16, my = (ay + by) / 2 + 22, dd = Math.hypot(mx, my), we = b.we[s];
             const f = st == 1 && dd < 98 && (mx * nx - my * nz) / dd < -.6 && H > 6 ? 2 : this.canopy.has(i) || we & 1 ? 5 : sh && sh.some(q => q[1] == s - e0) ? 6 : we & 2 ? 3 : 0;
+            if (arc && !k && e == arc.e) continue; const wall = (u0, u1, h0) => { const s = v, x = u => ax + (bx - ax) * u / L, y = u => -(ay + (by - ay) * u / L); for (const [u, h] of [[u0, h0], [u1, h0], [u1, H], [u0, H]]) put(x(u), base + h, y(u), nx, 0, nz, u, h, L, H, wc, a, f); IX.set([s, s + 1, s + 2, s, s + 2, s + 3], q); q += 6; };
+            if (arc && !k && L > 4) { const D = 3.7; if (e == (arc.e + 1) % n) { wall(0, D, arc.hc); wall(D, L, 0); continue; } if (e == (arc.e - 1 + n) % n) { wall(0, L - D, 0); wall(L - D, L, arc.hc); continue; } }
             const s0 = v; if (f == 6) open.push([i, s - e0, v]); put(ax, base, -ay, nx, 0, nz, 0, 0, L, H, wc, a, f); put(bx, base, -by, nx, 0, nz, L, 0, L, H, wc, a, f); put(bx, top, -by, nx, 0, nz, L, H, L, H, wc, a, f); put(ax, top, -ay, nx, 0, nz, 0, H, L, H, wc, a, f); IX.set([s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3], q); q += 6;
           }
           o += n;
         }
-        const F = this.FI[i], V = this.VI[i], nf = b.nf[i];
+        if (this.bare.has(i)) continue; const F = this.FI[i], V = this.VI[i], nf = b.nf[i];
         if (!flat && (st < 2 || st == 8 || st == 9) && Math.hypot(cx, cy) < 3200 && b.nv[i] >= 6) {
           let mx = 0, at = null; for (let k = 0; k < b.nv[i]; k++) { const w = (V + k) * 3; if (b.rv[w + 2] > mx) { mx = b.rv[w + 2]; at = w; } }
           if (at !== null && mx > 120) {
@@ -236,7 +239,7 @@ export class Buildings {
     const tri = (a, q, c, n, col, z) => { P.push(...a, ...q, ...c); for (let i = 0; i < 3; i++) { N.push(...n); K.push(...col); Z.push(z); } };
     const quad = (a, q, c, d, n, col, z = 0) => { tri(a, q, c, n, col, z); tri(a, c, d, n, col, z); };
     for (const i of this.near.get(k)) {
-      const st = b.st[i] & 15, flat = b.st[i] & 16, sd = b.seed[i], s8 = sd & 255, cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, z = b.z[i] / 100, base = z + b.base[i] / 100, top = z + b.eave[i] / 100, H = top - base, fl = clamp(b.fl[i] || 1, 1, 60); if (H < 2 || b.base[i] > 100 && H < 3) continue;
+      if (this.own.has(i)) continue; const st = b.st[i] & 15, flat = b.st[i] & 16, sd = b.seed[i], s8 = sd & 255, cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, z = b.z[i] / 100, base = z + b.base[i] / 100, top = z + b.eave[i] / 100, H = top - base, fl = clamp(b.fl[i] || 1, 1, 60); if (H < 2 || b.base[i] > 100 && H < 3) continue;
       const wc = [...this.colW.subarray(i * 3, i * 3 + 3)].map(v => v / 255), rc = [...this.colR.subarray(i * 3, i * 3 + 3)].map(v => v / 255), orn = st == 1 || st == 8, trim = orn ? wc.map(v => Math.min(.92, v * .55 + .42)) : wc.map(v => v * .95), zinc = [.42, .44, .45], cop = [.33, .2, .13], gut = s8 % 3 ? zinc : cop, g0 = ground(st, fl, H), fh = fl > 1 ? (H - g0) / (fl - 1) : H;
       const n = b.rl[this.RI[i]], o = this.RP[i], pt = j => [cx + b.rp[(o + (j + n) % n) * 2] / 100, cy + b.rp[(o + (j + n) % n) * 2 + 1] / 100], sh = this.shops.get(i);
       let area = 0; for (let e = 0; e < n; e++) { const p = pt(e), q = pt(e + 1); area += p[0] * q[1] - q[0] * p[1]; } if (Math.abs(area) < 50 && st == 4 || this.canopy.has(i)) continue;
@@ -252,16 +255,18 @@ export class Buildings {
         const slab = (u0, u1, d, h0, h1, col) => { quad(w(u0, d, h0), w(u1, d, h0), w(u1, d, h1), w(u0, d, h1), nn, col); quad(w(u0, 0, h1), w(u0, d, h1), w(u1, d, h1), w(u1, 0, h1), [0, 1, 0], col); quad(w(u0, 0, h0), w(u1, 0, h0), w(u1, d, h0), w(u0, d, h0), [0, -1, 0], col.map(v => v * .8)); quad(w(u0, 0, h0), w(u0, d, h0), w(u0, d, h1), w(u0, 0, h1), tn.map(v => -v), col); quad(w(u1, 0, h0), w(u1, 0, h1), w(u1, d, h1), w(u1, d, h0), tn, col); };
         if (we & 1) continue; const pn = pt(e + 2), pp = pt(e - 1), cv = (a, q, c) => (q[0] - a[0]) * (c[1] - q[1]) - (q[1] - a[1]) * (c[0] - q[0]) > 0, x0 = cv(pp, [ax, ay], [bx, by]) && !(b.we[o + (e - 1 + n) % n] & 1) ? 1 : 0, x1 = cv([ax, ay], [bx, by], pn) && !(b.we[o + (e + 1) % n] & 1) ? 1 : 0;
         if (st == 6 || st == 7) { box(-.25 * x0, L + .25 * x1, 0, .25, top - .5, top - .1, trim); continue; }
+        const own = this.arc.get(i)?.e == e, shop = sh && sh.filter(q => q[1] == e);   // průčelí ze square.js: odsud jen vývěsní štíty
         // římsa, okap, atika
+        if (!own) {
         if (orn) { box(-.12 * x0, L + .12 * x1, 0, .12, top - .75, top - .5, trim); box(-.26 * x0, L + .26 * x1, 0, .26, top - .5, top - .22, trim); box(-.42 * x0, L + .42 * x1, 0, .42, top - .22, top, trim); if (fl > 1 && !(sh && sh.some(q => q[1] == e))) box(-.09 * x0, L + .09 * x1, 0, .09, base + g0 - .16, base + g0 + .02, trim); }
-        if (!flat) {
+        if (!flat && !this.bare.has(i)) {
           const ov = orn ? .5 : st == 4 ? .25 : .55, dr = orn ? .1 : .3; quad(w(-ov * x0 * .9, ov, top - dr), w(L + ov * x1 * .9, ov, top - dr), w(L, -.05, top + .06), w(0, -.05, top + .06), [nx * .5, .86, -ny * .5], rc, 3); if (!orn) quad(w(0, 0, top - dr - .04), w(L, 0, top - dr - .04), w(L + ov * x1 * .9, ov, top - dr - .04), w(-ov * x0 * .9, ov, top - dr - .04), [0, -1, 0], st == 0 ? [.42, .3, .2] : [.6, .58, .54]);
           if (st != 4) box(-ov * x0, L + ov * x1, ov, ov + .13, top - dr - .1, top - dr + .02, gut, 1);
-        } else if (st != 4) box(-.07 * x0, L + .07 * x1, -.25, .07, top - .08, top + .22, st == 2 || st == 5 || st == 9 ? [.5, .52, .53] : zinc, 1);
+        } else if (st != 4 && !this.bare.has(i)) box(-.07 * x0, L + .07 * x1, -.25, .07, top - .08, top + .22, st == 2 || st == 5 || st == 9 ? [.5, .52, .53] : zinc, 1);
         if (st == 4) continue;
         // okapové svody na nárožích uliční stěny
         if (!flat && L > 5 && x0) box(.25, .36, .02, .13, base, top - .3, gut, 1);
-        const sp = SP[st], m = Math.max(1, Math.floor(L / sp)), cw = L / m, front = we & 2, shop = sh && sh.filter(q => q[1] == e);
+        const sp = SP[st], m = Math.max(1, Math.floor(L / sp)), cw = L / m, front = we & 2;
         // balkony: předsazená deska a zábradlí
         const acc = [[.82, .5, .26], [.82, .68, .35], [.5, .63, .47], [.45, .58, .7], [.68, .38, .3]][s8 % 5];
         if (L > 6 && fl > 1) for (let r = 1; r < fl; r++) for (let q = 0; q < m; q++) {
@@ -277,15 +282,16 @@ export class Buildings {
               if (orn) { slab(uc - hw - .15, uc - hw, .045, cy - hh, cy + hh + .15, trim); slab(uc + hw, uc + hw + .15, .045, cy - hh, cy + hh + .15, trim); slab(uc - hw, uc + hw, .045, cy + hh, cy + hh + .15, trim); if (s8 % 2 == 0 && r) slab(uc - hw - .24, uc + hw + .24, .15, cy + hh + .2, cy + hh + .34, trim); } } } }
         // stříška a schod u vchodu
         if (front && !(shop && shop.length) && st != 3 && st != 10 && L > 1.7) { const per = st == 2 || st == 9 ? 6 : m, d0 = Math.min(per >> 1, m - 1); for (let q = d0; q < m; q += per) { const uc = (q + .5) * cw; if (st == 0 ? s8 % 2 : !orn) box(uc - .95, uc + .95, 0, 1, base + (st == 0 ? 2.45 : 2.85), base + (st == 0 ? 2.53 : 2.97), st == 2 ? acc : [.5, .5, .5], 1); box(uc - .85, uc + .85, 0, .42, base - .2, base + .13, [.55, .54, .52]); } }
+        }
         // skutečné obchody a podniky: štít s názvem, u kaváren a restaurací markýza
         for (const [, , t, ni, kd] of shop || []) {
-          const [sx, sy, sw] = this.sb[ni], big = st == 10 || st == 3, hh = big ? 1.5 : .56; let wd = Math.min(sw / 40 * hh, L - .3, big ? 14 : 5.2); const h2 = wd / (sw / 40), u0 = clamp(t - wd / 2, .15, Math.max(.15, L - wd - .15)), y = base + (big ? Math.min(H - h2 - .4, 4.4) : Math.min(3.05, g0 * .79)), d = .1; box(u0 - .04, u0 + wd + .04, .01, d - .01, y - .04, y + h2 + .04, [.2, .2, .2], 1);
+          const [sx, sy, sw] = this.sb[ni], big = st == 10 || st == 3, hh = big ? 1.5 : .56; let wd = Math.min(sw / 40 * hh, L - .3, big ? 14 : 5.2); const h2 = wd / (sw / 40), u0 = clamp(t - wd / 2, .15, Math.max(.15, L - wd - .15)), y = base + (own ? 2.95 : big ? Math.min(H - h2 - .4, 4.4) : Math.min(3.05, g0 * .79)), d = own ? -3.45 : .1; box(u0 - .04, u0 + wd + .04, d - .09, d - .01, y - .04, y + h2 + .04, [.2, .2, .2], 1);
           const q = [w(u0, d, y), w(u0 + wd, d, y), w(u0 + wd, d, y + h2), w(u0, d, y + h2)], U0 = sx / this.sW, U1 = (sx + sw) / this.sW, V1 = 1 - sy / this.sH, V0 = 1 - (sy + 39) / this.sH; for (const [v, a, c] of [[0, U0, V0], [1, U1, V0], [2, U1, V1], [0, U0, V0], [2, U1, V1], [3, U0, V1]]) { sP.push(...q[v]); sU.push(a, c); sN.push(...nn); }
-          if (kd == 2 && !big && ni % 2 == 0) { const a0 = clamp(t - 1.7, .1, Math.max(.1, L - 3.5)), a1 = Math.min(L - .1, a0 + 3.4), co = [[.55, .12, .12], [.16, .3, .2], [.75, .68, .52], [.2, .24, .34]][ni % 4]; quad(w(a0, .05, y - .05), w(a1, .05, y - .05), w(a1, 1.35, y - .62), w(a0, 1.35, y - .62), [nx * .4, .9, -ny * .4], co, 2); quad(w(a0, 1.35, y - .62), w(a1, 1.35, y - .62), w(a1, 1.35, y - .82), w(a0, 1.35, y - .82), nn, co, 2); }
+          if (!own && kd == 2 && !big && ni % 2 == 0) { const a0 = clamp(t - 1.7, .1, Math.max(.1, L - 3.5)), a1 = Math.min(L - .1, a0 + 3.4), co = [[.55, .12, .12], [.16, .3, .2], [.75, .68, .52], [.2, .24, .34]][ni % 4]; quad(w(a0, .05, y - .05), w(a1, .05, y - .05), w(a1, 1.35, y - .62), w(a0, 1.35, y - .62), [nx * .4, .9, -ny * .4], co, 2); quad(w(a0, 1.35, y - .62), w(a1, 1.35, y - .62), w(a1, 1.35, y - .82), w(a0, 1.35, y - .82), nn, co, 2); }
         }
       }
       // střešní okna a vikýře na delších stranách sedlové střechy
-      if (!flat && b.nv[i] == 6 && (orn || st == 9 || st == 0 && s8 % 3 == 0)) {
+      if (!flat && !this.bare.has(i) && b.nv[i] == 6 && (orn || st == 9 || st == 0 && s8 % 3 == 0)) {
         const V = this.VI[i] * 3, r = k => [b.rv[V + k * 3] / 100, b.rv[V + k * 3 + 1] / 100, b.rv[V + k * 3 + 2] / 100], R4 = r(4), R5 = r(5), rh = R4[2]; if (rh > 1.8) for (const [p, q, c, d] of [[r(0), r(1), R5, R4], [r(2), r(3), R4, R5]]) {
           const L = Math.hypot(q[0] - p[0], q[1] - p[1]), cnt = Math.floor(L / 4.2); if (cnt < 1 || L < 5) continue; const up = [(c[0] + d[0] - p[0] - q[0]) / 2, (c[1] + d[1] - p[1] - q[1]) / 2], ul = Math.hypot(...up) || 1, sl = rh / ul, tx = (q[0] - p[0]) / L, ty = (q[1] - p[1]) / L, ox = -up[0] / ul, oy = -up[1] / ul, dorm = orn && s8 % 3 == 0;
           for (let j = 0; j < cnt; j++) { if ((j * 5 + s8) % 7 > (dorm ? 6 : 3)) continue; const u = (j + .5) * L / cnt, f = .42, at = (a, ff, h) => [cx + p[0] + tx * (u + a) + up[0] * ff, top + rh * ff + h, -(cy + p[1] + ty * (u + a) + up[1] * ff)];

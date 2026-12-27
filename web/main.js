@@ -11,6 +11,7 @@ import{Mhd}from'./mhd.js';
 import{horizon}from'./horizon.js';
 import{freeTex,freeGeo,part,guard}from'./mem.js';
 import{Buildings}from'./buildings.js';
+import{Square}from'./square.js';
 import{Streets,furniture,parkAt,streetHalf}from'./ground.js';
 import{Walk}from'./walk.js';
 import{People}from'./people.js';
@@ -350,7 +351,7 @@ async function main(){
  baseTex=tex(R[6],true,false);baseIm=await createImageBitmap(R[6],{resizeWidth:1024,resizeHeight:939});freeTex(baseTex);waterMask(R[7]);U.tRoof.value=freeTex(tex(R[8]));U.tAsph.value=freeTex(tex(R[9]));U.tCob.value=freeTex(tex(R[10]));U.tGrass.value=freeTex(tex(R[11]));U.tPla.value=freeTex(tex(R[12]));orto();tiles[0].u0={oMap:{value:baseTex},oUV:{value:new T.Vector4(1,1,0,0)}};
  hemi=new T.HemisphereLight();sunL=new T.DirectionalLight();sunL.castShadow=true;sunL.shadow.mapSize.setScalar(LITE?1024:MOBILE?2048:4096);sunL.shadow.camera.near=1;sunL.shadow.bias=.0002;sunL.userData.d=new T.Vector3(0,1,0);scene.add(hemi,sunL,sunL.target);
  skyMesh=sky();scene.add(skyMesh);
- lamps();terrain();water();await step();roadsMesh();await step();const DJ=await detP,DB=await detB,D={};for(const[k,[o,t,n]]of Object.entries(DJ.bins))D[k]=new TY[t](DB,o,n);bld=new Buildings({B:B.buildings,D,C:DJ,cells,bounds:[X0,X1,Y0,Y1],zat,patch,std,tiles,world,U,mobile:MOBILE||LITE});await bld.build(async k=>{$('lp').style.width=82+k*12+'%';await step()});trees();grass=new Grass({world,patch,std,HT,NX,NY,CELL,bounds:[X0,X1,Y0,Y1],roads:B.roads,water:B.water,buildings:bld,tiles,TX,base:baseIm,mobile:MOBILE});await step();vehicles(...await netP,DJ);rail=new Trains(await trP,zat,patch,std,cells);world.add(rail.group);landmarks();precip();air=new Air({world,U,hash:HASH,bounds:[X0,X1,Y0,Y1],chimneys:bld.chim,zat,mobile:MOBILE});
+ lamps();terrain();water();await step();roadsMesh();await step();const DJ=await detP,DB=await detB,D={};for(const[k,[o,t,n]]of Object.entries(DJ.bins))D[k]=new TY[t](DB,o,n);bld=new Buildings({B:B.buildings,D,C:DJ,cells,bounds:[X0,X1,Y0,Y1],zat,patch,std,tiles,world,U,mobile:MOBILE||LITE});const sqr=new Square({bld,zat,patch,std,world,U});await bld.build(async k=>{$('lp').style.width=82+k*12+'%';await step()});trees();grass=new Grass({world,patch,std,HT,NX,NY,CELL,bounds:[X0,X1,Y0,Y1],roads:B.roads,water:B.water,buildings:bld,tiles,TX,base:baseIm,mobile:MOBILE});await step();vehicles(...await netP,DJ);rail=new Trains(await trP,zat,patch,std,cells);world.add(rail.group);sqr.build();landmarks();precip();air=new Air({world,U,hash:HASH,bounds:[X0,X1,Y0,Y1],chimneys:bld.chim,zat,mobile:MOBILE});
  ctl=new MapControls(cam,ren.domElement);Object.assign(ctl,{enableDamping:true,dampingFactor:.08,minDistance:7,maxDistance:6500,maxPolarAngle:1.53,zoomToCursor:!MOBILE});
  ctl.addEventListener('start',()=>{idle=false;fly=null});labels();go(PL[1],0);resize();post();resize();addEventListener('resize',resize);
  for(const p of PL){const b=document.createElement('button');b.textContent=p[0];b.onclick=()=>{idle=false;go(p);if(innerWidth<700)tog('bp','places',false)};$('pl').append(b)}

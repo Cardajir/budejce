@@ -1,0 +1,293 @@
+// Náměstí Přemysla Otakara II.: průčelí, radnice a Samsonova kašna vymodelované podle fotografií.
+// Podloubí je skutečný prostor, okna jsou zapuštěná ve zdi. Souřadnice na průčelí: u podél zdi, d ven ze zdi, h výška.
+import * as T from 'three';
+import {freeGeo} from './mem.js';
+
+// druh povrchu určuje shader podle čísla v alfě barvy
+export const M = {PLA: 0, STONE: 1, TILE: 2, COPPER: 3, GOLD: 4, WOOD: 5, IN: 6, LAMP: 7, SHEET: 8};
+// barvy z fotek mírně ztlumit, závěrečné ladění obrazu jim sytost zase přidá
+const hex = c => { const q = new T.Color(c), l = q.r * .3 + q.g * .55 + q.b * .15; return [q.r, q.g, q.b].map(v => (v + (l - v) * .3) * .93); };
+export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+export class Kit {
+  constructor() { this.P = []; this.N = []; this.C = []; this.gP = []; this.gN = []; this.gU = []; this.gI = []; }
+  // rám průčelí: počátek, směr podél zdi a výška země
+  frame(ax, ay, bx, by, z) { const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L; this.f = {ax, ay, ux, uy, nx: uy, ny: -ux, z}; return L; }
+  w(u, d, h) { const f = this.f; return [f.ax + f.ux * u + f.nx * d, f.z + h, -(f.ay + f.uy * u + f.ny * d)]; }
+  n(u, d, h) { const f = this.f; return [f.ux * u + f.nx * d, h, -(f.uy * u + f.ny * d)]; }
+  tri(a, b, c, n, col, k) {
+    // pořadí vrcholů podle normály, aby šlo vykreslovat jen lícní stranu
+    const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], p = c[0] - a[0], q = c[1] - a[1], r = c[2] - a[2], m = Array.isArray(n[0]) ? n : [n, n, n], g = m[0], s = (y * r - z * q) * g[0] + (z * p - x * r) * g[1] + (x * q - y * p) * g[2];
+    for (const i of s < 0 ? [0, 2, 1] : [0, 1, 2]) { this.P.push(...[a, b, c][i]); this.N.push(...m[i]); this.C.push(...col, k / 255); }
+  }
+  quad(a, b, c, d, n, col, k = 0) { const m = Array.isArray(n[0]) ? n : [n, n, n, n]; this.tri(a, b, c, [m[0], m[1], m[2]], col, k); this.tri(a, c, d, [m[0], m[2], m[3]], col, k); }
+  box(u0, u1, d0, d1, h0, h1, col, k = 0, bot = true) {
+    const w = (u, d, h) => this.w(u, d, h), n = (u, d, h) => this.n(u, d, h);
+    this.quad(w(u0, d1, h0), w(u1, d1, h0), w(u1, d1, h1), w(u0, d1, h1), n(0, 1, 0), col, k); this.quad(w(u0, d0, h1), w(u0, d1, h1), w(u1, d1, h1), w(u1, d0, h1), n(0, 0, 1), col, k); if (bot) this.quad(w(u0, d0, h0), w(u1, d0, h0), w(u1, d1, h0), w(u0, d1, h0), n(0, 0, -1), mix(col, [0, 0, 0], .25), k);
+    this.quad(w(u0, d0, h0), w(u0, d1, h0), w(u0, d1, h1), w(u0, d0, h1), n(-1, 0, 0), col, k); this.quad(w(u1, d0, h0), w(u1, d0, h1), w(u1, d1, h1), w(u1, d1, h0), n(1, 0, 0), col, k);
+  }
+  // vytažený obrys s otvory: líc v hloubce d1, boky a ostění sahají k d0
+  prism(c, holes, d0, d1, col, k = 0, rev = null, back = false) {
+    const V = q => q.map(p => new T.Vector2(p[0], p[1])), area = q => T.ShapeUtils.area(V(q)); if (area(c) < 0) c = [...c].reverse(); holes = holes.map(q => area(q) > 0 ? [...q].reverse() : q);
+    const all = [c, ...holes].flat(), f = T.ShapeUtils.triangulateShape(V(c), holes.map(V)), n = this.n(0, 1, 0);
+    for (const [i, j, l] of f) { const a = all[i], b = all[j], e = all[l]; this.tri(this.w(a[0], d1, a[1]), this.w(b[0], d1, b[1]), this.w(e[0], d1, e[1]), n, col, k); if (back) this.tri(this.w(a[0], d0, a[1]), this.w(b[0], d0, b[1]), this.w(e[0], d0, e[1]), this.n(0, -1, 0), col, k); }
+    [c, ...holes].forEach((q, z) => { for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-4) continue; const m = this.n((b[1] - a[1]) / l, 0, -(b[0] - a[0]) / l); this.quad(this.w(a[0], d0, a[1]), this.w(b[0], d0, b[1]), this.w(b[0], d1, b[1]), this.w(a[0], d1, a[1]), m, z && rev ? rev : col, k); } });
+  }
+  // rotační těleso; r = [[poloměr, výška], …], hran = počet stran
+  lathe(u, d, h, r, seg, col, k, rot = 0, flat = false) {
+    const pt = (q, a) => this.w(u + Math.cos(a) * q[0], d + Math.sin(a) * q[0], h + q[1]), A = i => rot + i / seg * Math.PI * 2;
+    for (let j = 1; j < r.length; j++) { const p = r[j - 1], q = r[j], dr = q[0] - p[0], dh = q[1] - p[1], l = Math.hypot(dr, dh); if (l < 1e-5) continue; const nr = dh / l, nh = -dr / l, nn = a => this.n(Math.cos(a) * nr, Math.sin(a) * nr, nh);
+      for (let i = 0; i < seg; i++) { const a = A(i), b = A(i + 1), m = (a + b) / 2, na = flat ? nn(m) : nn(a), nb = flat ? na : nn(b); if (p[0] < .001) this.tri(pt(p, a), pt(q, a), pt(q, b), [na, na, nb], col, k); else if (q[0] < .001) this.tri(pt(p, a), pt(p, b), pt(q, a), [na, nb, na], col, k); else this.quad(pt(p, a), pt(p, b), pt(q, b), pt(q, a), [na, nb, nb, na], col, k); } }
+  }
+  ball(u, d, h, r, col, k, s = 1, seg = 8) { const q = []; for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + i / 6 * Math.PI; q.push([Math.max(0, Math.cos(a) * r), Math.sin(a) * r * s]); } q[0][0] = q[6][0] = 0; this.lathe(u, d, h, q, seg, col, k); }
+  // sklo s rámem: typ 0 okno, 1 výloha, 2 dveře, 3 kostelní nebo tmavé bez světla
+  glass(u, h0, w, h, d, type = 0, seed = Math.random(), mull = 1) {
+    const c = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], n = this.n(0, 1, 0);
+    for (const i of [0, 1, 2, 0, 2, 3]) { this.gP.push(...this.w(u + c[i][0], d, h0 + h / 2 + c[i][1])); this.gN.push(...n); this.gU.push(c[i][0], c[i][1], w / 2, h / 2); this.gI.push(seed * 255 | 0, type, mull); }
+  }
+  meshes(mat, gmat) {
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new T.BufferAttribute(Int8Array.from(this.N, v => Math.max(-127, Math.min(127, v * 127))), 3, true)); g.setAttribute('color', new T.BufferAttribute(Uint8Array.from(this.C, v => Math.max(0, Math.min(255, v * 255 + .5))), 4, true));
+    const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(this.gP, 3)); q.setAttribute('normal', new T.BufferAttribute(Int8Array.from(this.gN, v => v * 127), 3, true)); q.setAttribute('wu', new T.Float32BufferAttribute(this.gU, 4)); q.setAttribute('wi', new T.BufferAttribute(Uint8Array.from(this.gI), 3));
+    const a = new T.Mesh(freeGeo(g), mat); a.castShadow = a.receiveShadow = true; const o = [a]; if (this.gP.length) { const b = new T.Mesh(freeGeo(q), gmat); b.receiveShadow = true; o.push(b); } return o;
+  }
+}
+
+// obrys oblouku (otvor): šířka w, výška svislé části hs, vzepětí r
+export const arch = (u, h0, w, hs, r = w / 2, n = 12) => { const q = [[u - w / 2, h0], [u + w / 2, h0]]; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI; q.push([u + Math.cos(a) * w / 2, h0 + hs + Math.sin(a) * r]); } return q; };
+export const rect = (u, h0, w, h) => [[u - w / 2, h0], [u + w / 2, h0], [u + w / 2, h0 + h], [u - w / 2, h0 + h]];
+
+export function materials(patch, std) {
+  const wall = patch(std({vertexColors: true}), {
+    k: 'sqw', b: 1, vd: 'varying vec3 vG;varying float vK;', v: 'vG=normal;vK=color.a*255.;', fd: 'varying vec3 vG;varying float vK;', a: '1.',
+    c: `vec3 c=diffuseColor.rgb;float k=floor(vK+.5),hz=abs(vG.y);vec2 q=hz>.7?vW.xz:vec2(dot(vW.xz,normalize(vec2(vG.z,-vG.x)+1e-5)),vW.y);float px=max(fwidth(q.x),fwidth(q.y)),nr=1.-smoothstep(.01,.1,px);
+    if(k==0.||k==6.){float t=dot(texture2D(tPla,q*.31).rgb,vec3(.333));c*=.9+.14*ns(vec2(q.x*.5,q.y*.25)+vG.xz*7.);c*=mix(1.,clamp(t/.62,.6,1.25),.6*nr);c*=1.-.13*smoothstep(.5,.95,ns(vec2(q.x*1.9,q.y*.16)));xB=t*.01*nr;c*=1.-.3*smoothstep(.55,1.,hz)*step(0.,vG.y);}
+    else if(k==1.){float t=dot(texture2D(tPla,q*.6).rgb,vec3(.333))/.62;c*=mix(1.,clamp(t,.5,1.35),.8*nr);c*=.72+.4*ns(q*1.3)+.18*ns(q*7.);c=mix(c,c*vec3(.45,.43,.4),smoothstep(.55,.9,ns(vec2(q.x*2.7,q.y*.4)))*.55);xB=t*.006*nr;xR=.85;}
+    else if(k==2.){float r=h1(floor(vec2(q.x*4.6,vW.y*6.)));c*=.75+.4*r;c*=1.-.35*smoothstep(.35,.5,abs(fract(q.x*4.6)-.5))*nr;}
+    else if(k==3.){float s=ns(vec2(q.x*2.4,q.y*.35))*.6+ns(q*3.)*.4;c=mix(c,vec3(.035,.05,.045),smoothstep(.45,.85,s)*.75);c=mix(c,vec3(.11,.19,.155),smoothstep(.6,.95,ns(q*1.7+4.))*.45);xR=.62;}
+    else if(k==4.){xR=.28;}else if(k==5.){c*=.8+.3*ns(vec2(q.x*24.,q.y*1.5));xR=.6;}else if(k==8.){c*=.9+.15*ns(q*2.);xR=.5;}
+    if(k!=6.&&k!=7.)c=mix(c,vec3(.88,.91,.95),snow*smoothstep(.55,.9,vG.y)*.9);
+    if(k!=6.&&k!=7.)c*=mix(1.,.82,wet*smoothstep(.3,.9,vG.y));
+    xE=c*lampL(max(vW.y-5.,0.)*.8)*1.1;if(k==6.)xE=c*vec3(1.,.72,.42)*night*.55;if(k==7.)xE=vec3(1.,.8,.5)*(.05+night*3.2);diffuseColor=vec4(c,1.);`});
+  const glass = patch(std({}), {
+    k: 'sqg', a: '1.', vd: 'attribute vec4 wu;attribute vec3 wi;varying vec4 vU;flat varying vec3 vI;varying vec3 vG;', v: 'vU=wu;vI=wi;vG=normal;', fd: `varying vec4 vU;flat varying vec3 vI;varying vec3 vG;vec3 xN;
+     vec3 rm(vec2 q,vec2 pv,vec2 h,float dp,float r){vec2 e=vec2(sign(pv.x)*h.x,pv.y>0.?h.y:-h.y);vec2 k=(e-q)/(pv+1e-5);float d=min(dp,min(k.x,k.y));vec2 p=q+pv*d;vec3 w=mix(vec3(.62,.56,.47),vec3(.5,.56,.55),h1(vec2(r,7.)));if(d==k.y)w=pv.y>0.?vec3(.8):vec3(.3,.21,.14);else if(d==dp)w*=mix(1.,.5,step(p.y,-h.y+.9+h1(vec2(floor(p.x*1.1),r))));return w*(1.-.5*d/dp);}`,
+    n: 'normal=normalize(normal+xN);',
+    c: `float sd=vI.x,ty=vI.y;vec2 p=vU.xy,h=vU.zw,e=h-abs(p);float px=fwidth(p.x)+fwidth(p.y)+1e-4,r1=h1(vec2(sd,1.3)),r2=h1(vec2(sd,7.7));
+    float fr=smoothstep(.07+px,.07-px,min(e.x,e.y));if(vI.z>.5)fr=max(fr,smoothstep(.045+px,.045-px,abs(p.x))*min(1.,.09/px));if(vI.z>1.5)fr=max(fr,smoothstep(.04+px,.04-px,abs(p.y-h.y*.35))*min(1.,.08/px));
+    if(vI.z>2.5){vec2 g=abs(fract(p/vec2(.42,.42)+.5)-.5)*.42;fr=max(fr,smoothstep(.018+px,.018-px,min(g.x,g.y))*min(1.,.036/px));}
+    vec3 V=normalize(vW-cameraPosition),Tn=vec3(vG.z,0.,-vG.x);vec2 pv=vec2(dot(V,Tn),V.y)/max(.09,-dot(V,vG));float day=1.-night;
+    vec3 fc=ty==1.?vec3(.1):r2<.75?vec3(.8,.79,.75):vec3(.22,.13,.08);
+    float ev=hour<5.?.05:hour<8.?.4:hour<17.?.2:hour<22.?.5:.2;if(ty==1.)ev=hour>7.&&hour<21.?1.:.35;if(ty==3.)ev=0.;float lit=step(1.-ev,r1);vec3 wm=ty==1.?vec3(1.,.88,.7):mix(vec3(1.,.62,.28),vec3(1.,.86,.62),r2);
+    vec3 a=rm(p,pv,h+vec2(.6,ty==1.?.4:.7),ty==1.?5.:3.6,sd),ins=a*mix(.02,.17,day)*(ty==1.?2.:1.),em=a*wm*lit*(ty==1.?.75:1.2);vec2 q=p+pv*.1;
+    if(ty==0.){float f=.8+.2*sin(q.x*46.+ns(vec2(q.x*7.,sd))*5.),l=r2<.45?1.:0.;ins=mix(ins,vec3(.5,.5,.48)*f*mix(.1,.6,day),l*.75);em=mix(em,wm*lit*f*.6,l*.7);float cu=smoothstep(h.x*.6,h.x*.7,abs(q.x))*step(.4,h1(vec2(sd,3.)));vec3 cc=mix(vec3(.5,.4,.3),vec3(.4,.22,.18),r1);ins=mix(ins,cc*f*mix(.05,.4,day),cu);em=mix(em,cc*wm*lit*f*.5,cu);}
+    if(ty==1.){vec2 g=vec2(floor(q.x*5.),floor((q.y+h.y)*3.));float it=step(h1(g+sd),.6)*step(q.y,-h.y*.1+h.y*.5*h1(vec2(floor(q.x*.9),sd)))*step(.1,fract(q.x*5.))*step(.14,fract((q.y+h.y)*3.));vec3 gc=.6*vec3(h1(g+1.),h1(g+2.),h1(g+3.))+.12;ins=mix(ins,gc*mix(.12,.45,day),it*.8);em=mix(em,gc*wm*lit,it*.6);}
+    if(ty==2.){fc=r2<.5?vec3(.2,.11,.06):vec3(.12,.16,.13);fr=max(fr,step(p.y,-h.y*.3));fc*=1.-.4*smoothstep(.03,.0,abs(abs(abs(p.x)-h.x*.5)-h.x*.32))*step(p.y,-h.y*.35);}
+    diffuseColor.rgb=mix(ins,fc*(.9+.15*ns(p*9.)),fr);xR=mix(.04,.5,fr);xE=(1.-fr)*em*night*.85;xN=(vec3(r1,r2,h1(vec2(sd,5.)))-.5)*.03*(1.-fr);`});
+  return {wall, glass};
+}
+
+// ---------- radnice, míry odečtené z fotografie průčelí
+export function townHall(K, A, B, z) {
+  const L = K.frame(...A, ...B, z), C = L / 2, S = L / 996, U = x => C + (x - 638) * S, H = y => (968 - y) * .0348, W = p => p * S;
+  const blu = hex(0x93a1b8), wht = hex(0xe4e6e8), sto = hex(0xa99a82), grn = hex(0x4c6a5e), red = hex(0xa8503e), gold = hex(0xc49a4c), tile = hex(0x8d4f3b), dk = hex(0xa3afc2), sta = hex(0x9a9182);
+  const holes = [], sym = a => [...a, ...a.map(x => 1276 - x)];
+  for (const x of sym([180, 472, 553])) holes.push(rect(U(x), H(950), 1.12, 2.55)); for (const x of sym([346])) holes.push(arch(U(x), 0, 2.75, H(890), 1.32));
+  const w1 = [...sym([190, 271, 353, 482, 558]), 638], w2 = sym([205, 281, 360]);
+  for (const x of w1) holes.push(rect(U(x), H(797), 1.2, H(713) - H(797))); for (const x of w2) holes.push(rect(U(x), H(655), 1.05, H(620) - H(655)));
+  K.prism([[0, 0], [L, 0], [L, H(530)], [0, H(530)]], holes, -.42, 0, blu, 0, wht);
+  w1.forEach((x, i) => K.glass(U(x), H(797) - .05, 1.3, H(713) - H(797) + .1, -.2, 0, (i * .37 + .1) % 1, 2)); w2.forEach((x, i) => K.glass(U(x), H(655) - .05, 1.15, H(620) - H(655) + .1, -.2, 0, (i * .53 + .2) % 1, 1));
+  const s = (x0, x1, y0, y1, d, c = wht, k = 0) => K.box(U(x0), U(x1), 0, d, H(y0), H(y1), c, k);
+  // přízemí: bílé pásy bosáže mezi modrými poli, kamenný sokl
+  const cut = [...sym([180, 472, 553]).map(x => [x - 20, x + 20, 950, 868]), ...sym([346]).map(x => [x - 80, x + 80, 968, 800])].sort((a, b) => a[0] - b[0]);
+  for (let r = 0; r < 6; r++) { const y0 = 943 - r * 19.5, y1 = y0 - 17.5; let x = 150; const g = cut.filter(c => c[2] > y1 && c[3] < y0); for (const c of [...g, [1126, 1126]]) { if (c[0] - x > 6) s(x, c[0], y0, y1, .05); x = c[1]; } }
+  for (const [a, b] of [[141, 266], [426, 850], [1010, 1135]]) s(a, b, 968, 946, .12, sto, 1);
+  for (const x of sym([180, 472, 553])) { for (const q of [-1, 1]) s(x + q * 21.5 - 3.5, x + q * 21.5 + 3.5, 952, 872, .09, dk); s(x - 25, x + 25, 872, 862, .1, dk); s(x - 6, x + 6, 874, 850, .15, dk); }
+  // kamenné portály s vázami
+  for (const x of sym([346])) { const o = arch(U(x), 0, 2.75, H(890), 1.32), q = [[U(x - 78), 0], [U(x + 78), 0], [U(x + 78), H(822)], [U(x - 78), H(822)]]; K.prism(q, [o], -.3, .16, sto, 1); for (const e of [-1, 1]) { K.box(U(x + e * 65) - .3, U(x + e * 65) + .3, .16, .42, 0, H(845), sto, 1); K.box(U(x + e * 65) - .42, U(x + e * 65) + .42, .1, .55, H(845), H(828), sto, 1); K.lathe(U(x + e * 65), .3, H(828), [[.2, 0], [.42, .3], [.36, .55], [.18, .7], [0, .9]], 8, sto, 1); } s(x - 74, x + 74, 830, 820, .5, sto, 1); }
+  // patra: bílá pole mezi pilastry, římsy, šambrány a nadokenní římsy
+  s(141, 1135, 822, 812, .2, blu); s(141, 1135, 680, 670, .1, blu);
+  for (const [a, b] of [[160, 400], [452, 824], [876, 1116]]) { const ho = [...w1.filter(x => x > a && x < b).map(x => rect(U(x), H(797), 1.2, H(713) - H(797)))]; K.prism([[U(a), H(808)], [U(b), H(808)], [U(b), H(684)], [U(a), H(684)]], ho, 0, .05, wht); const hu = w2.filter(x => x > a && x < b).map(x => rect(U(x), H(655), 1.05, H(620) - H(655))); K.prism([[U(a + 14), H(664)], [U(b - 14), H(664)], [U(b - 14), H(606)], [U(a + 14), H(606)]], hu, 0, .05, wht); }
+  for (const x of w1) { for (const e of [-1, 1]) K.box(U(x) + e * .7 - .1, U(x) + e * .7 + .1, 0, .12, H(799), H(711), sto, 1); K.box(U(x) - .8, U(x) + .8, 0, .12, H(713), H(706), sto, 1); K.box(U(x) - .9, U(x) + .9, 0, .2, H(803), H(797), sto, 1); K.box(U(x) - .75, U(x) + .75, 0, .1, H(704), H(692), blu); K.box(U(x) - .95, U(x) + .95, 0, .3, H(691), H(685), blu); K.box(U(x) - .85, U(x) + .85, .05, .1, H(818), H(806), dk); }
+  for (const x of w2) { for (const e of [-1, 1]) K.box(U(x) + e * .62 - .08, U(x) + e * .62 + .08, 0, .11, H(658), H(617), blu); K.box(U(x) - .7, U(x) + .7, 0, .12, H(620), H(614), blu); K.prism([[U(x) - .5, H(614)], [U(x) + .5, H(614)], [U(x) + .3, H(607)], [U(x), H(602)], [U(x) - .3, H(607)]], [], 0, .12, dk); K.box(U(x) - .75, U(x) + .75, 0, .14, H(662), H(656), blu); }
+  for (const x of [150, 412, 440, 838, 866, 1126]) K.box(U(x) - .32, U(x) + .32, 0, .13, H(812), H(592), blu);
+  s(141, 1135, 596, 590, .16, blu); for (const x of [165, 312, 444, 830, 975, 1118]) for (const e of [-5, 5]) s(x + e - 3, x + e + 3, 583, 567, .1); for (const [a, b] of sym([]).concat([[180, 262], [328, 428], [850, 968], [1042, 1105]])) s(a, b, 583, 567, .06);
+  s(545, 731, 585, 563, .06, wht); for (let i = 0; i < 9; i++) K.lathe(U(552 + i * 21.5), .08, H(574), [[0, -.02], [.22, 0], [.1, .05], [0, .06]].map(q => [q[0], q[1]]), 7, blu, 0);
+  // znaky a reliéfy: červená pole a erby v bílých kartuších
+  for (const x of sym([486])) { const o = [[-17, 652], [17, 652], [18, 625], [9, 618], [0, 612], [-9, 618], [-18, 625]].map(([a, y]) => [U(x + a), H(y)]); K.prism(o.map(([a, h]) => [U(x) + (a - U(x)) * 1.28, H(634) + (h - H(634)) * 1.25]), [], 0, .1, blu); K.prism(o, [], .1, .13, red); K.prism([[-9, 648], [8, 648], [11, 636], [5, 626], [-2, 623], [-7, 630]].map(([a, y]) => [U(x + a), H(y)]), [], .13, .19, mix(red, wht, .55), 1); }
+  for (const x of sym([562])) { K.prism(arch(U(x), H(680), 1.7, .9, 1, 10), [], 0, .12, wht); const sh = r => [[-1, 1], [1, 1], [1, -.1], [.55, -.85], [0, -1.15], [-.55, -.85], [-1, -.1]].map(([a, b]) => [U(x) + a * r, H(660) + b * r]); K.prism(sh(.62), [], .12, .2, blu); K.prism(sh(.42), [], .2, .24, x < 638 ? red : gold, 1); K.prism(sh(.2), [], .24, .28, x < 638 ? wht : hex(0x2a2622), 1); K.prism([[-.5, 636], [.5, 636], [.62, 622], [.25, 627], [0, 618], [-.25, 627], [-.62, 622]].map(([a, y]) => [U(x) + a, H(y)]), [], .12, .24, blu); }
+  K.prism([[600, 706], [676, 706], [672, 668], [664, 612], [656, 594], [638, 588], [620, 594], [612, 612], [604, 668]].map(([x, y]) => [U(x), H(y)]), [], 0, .16, blu); K.prism([[622, 652], [654, 652], [656, 618], [638, 610], [620, 618]].map(([x, y]) => [U(x), H(y)]), [], .16, .2, red); K.prism([[-7, 648], [6, 648], [9, 634], [4, 622], [-4, 622], [-3, 632], [-9, 636]].map(([a, y]) => [U(638 + a), H(y)]), [], .2, .26, wht, 1); K.box(U(616), U(660), .16, .24, H(706), H(674), gold, 1); K.prism([[-10, 678], [10, 678], [10, 692], [0, 703], [-10, 692]].map(([a, y]) => [U(638 + a), H(y)]), [], .24, .3, red, 1); K.box(U(618), U(658), .16, .22, H(606), H(592), gold, 1);
+  K.box(U(614), U(657), .05, .14, H(916), H(882), hex(0x2b211b), 5);
+  // taškový pás, atika s poli, římsa
+  K.quad(K.w(-.75, .95, H(536)), K.w(L + .75, .95, H(536)), K.w(L, 0, H(522)), K.w(0, 0, H(522)), K.n(0, .4, .9), tile, 2); K.box(-.7, L + .7, 0, .85, H(545), H(537), blu); K.box(-.4, L + .4, 0, .4, H(553), H(545), blu);
+  K.prism([[0, H(530)], [L, H(530)], [L, H(484)], [0, H(484)]], [], -.45, 0, wht, 0, null, true); K.box(-.08, L + .08, -.5, .1, H(484), H(478), blu); K.box(0, L, 0, .08, H(526), H(518), blu);
+  for (const [a, b] of [[195, 246], [262, 300], [316, 376], [398, 440], [474, 512], [538, 590], [612, 664], [686, 738], [764, 806], [838, 878], [900, 962], [984, 1020], [1036, 1088]]) K.box(U(a), U(b), 0, .07, H(513), H(490), dk);
+  for (const x of [165, 252, 308, 386, 457, 525, 601, 675, 751, 820, 889, 973, 1028, 1111]) K.box(U(x) - .16, U(x) + .16, 0, .1, H(518), H(484), blu);
+  // boky a střecha přední části
+  const dep = -4.4, cap = mix(wht, blu, .4); for (const u of [0, L]) K.quad(K.w(u, 0, 0), K.w(u, dep, 0), K.w(u, dep, H(484)), K.w(u, 0, H(484)), K.n(u ? 1 : -1, 0, 0), cap); K.quad(K.w(0, -.4, H(500)), K.w(L, -.4, H(500)), K.w(L, dep, H(490)), K.w(0, dep, H(490)), K.n(0, 0, 1), tile, 2);
+  // podloubí za oblouky
+  arcade(K, 0, L, 3.9, 4.35, 3, [wht, sto], (u, i) => K.glass(u, .05, 1.8, 2.7, -3.86, 2, i * .3));
+  // štít se třemi nikami, volutami a trojúhelníkovým frontonem
+  const T0 = H(480), g = []; for (const [x, y] of [[440, 480], [441, 462], [452, 449], [470, 452], [490, 436], [504, 412], [512, 380], [514, 345]]) g.push([U(x), H(y)]); const gg = [...g, ...g.map(([u, h]) => [L - u, h]).reverse()];
+  const nic = sym([565]).map(x => arch(U(x), H(476), 1.35, H(408) - H(476), .66)), mid = arch(U(638), H(476), 1.35, H(410) - H(476), .62);
+  K.prism(gg, [...nic, mid], -.9, 0, blu, 0, wht, true); for (const x of sym([565])) { K.box(U(x) - .8, U(x) + .8, -.6, -.35, T0, H(384), hex(0xd8b566)); K.lathe(U(x), -.33, H(470), [[0, 0], [.34, .05], [.3, 1.2], [.36, 1.7], [.14, 2], [.19, 2.2], [0, 2.45]], 7, hex(0xdcc48a), 0); } K.glass(U(638), H(476) - .05, 1.45, H(388) - H(476), -.3, 3, .3, 3); K.box(U(638) - .8, U(638) + .8, -.7, -.45, T0, H(385), hex(0x222222));
+  for (const x of [523, 601, 675, 753]) { K.box(U(x) - .28, U(x) + .28, 0, .16, T0, H(374), wht); K.box(U(x) - .36, U(x) + .36, 0, .24, H(374), H(360), dk); } for (const x of [565, 638, 711]) { K.prism(arch(U(x), H(400), 1.8, .35, .75), [arch(U(x), H(400), 1.35, .3, .66)], 0, .1, dk); }
+  for (const e of [-1, 1]) K.lathe(C + e * W(182), -.45, H(463), [[0, -.55], [.42, -.4], [.55, 0], [.42, .4], [0, .55]], 10, wht, 0);
+  s(508, 768, 360, 350, .28, wht); s(503, 773, 345, 338, .5, blu); K.prism([[U(500), H(338)], [U(776), H(338)], [U(638), H(284)]], [[[U(545), H(334)], [U(731), H(334)], [U(638), H(296)]]], -.9, .35, blu, 0, null, true); K.box(U(545), U(731), -.5, .05, H(338), H(297), wht);
+  for (const x of sym([536])) K.lathe(U(x), -.3, H(326), [[.3, 0], [.3, .3], [.16, .45], [.42, .9], [.36, 1.15], [.16, 1.25], [.22, 1.4], [0, 1.6]], 8, sta, 1);
+  // sochy na atice
+  for (const [i, x] of [318, 400, 886, 964].entries()) statue(K, U(x), -.2, H(478), 2.35, sta, i);
+  // hodinová věž a dvě krajní věže s měděnými báněmi
+  const tw = (x, w, y0, y1, d, dome) => { const u = U(x), a = w / 2, h0 = H(y0), h1 = H(y1), c = d - a; K.box(u - a, u + a, d - w, d, h0, h1, blu); for (const [o, k] of [[0, 1], [1, 0], [-1, 0]]) for (const e of [-1, 1]) if (k) K.box(u + e * (a - .2) - .22, u + e * (a - .2) + .22, d, d + .09, h0, h1, wht); K.box(u - a - .12, u + a + .12, d - w - .12, d + .12, h1 - .45, h1 - .28, wht); K.box(u - a - .4, u + a + .4, d - w - .4, d + .4, h1 - .18, h1 + .02, grn, 3); K.lathe(u, c, h1, dome.map(q => [q[0] * a, q[1] * a]), 8, grn, 3, Math.PI / 8, true); return [u, c, h1, a]; };
+  const D1 = [[1.42, 0], [1.1, .3], [1.12, .42], [1.38, .62], [1.42, .92], [1.22, 1.22], [.8, 1.42], [.5, 1.52], [.5, 1.72], [.66, 1.8], [.4, 2], [.36, 2.25], [.5, 2.4], [.46, 2.62], [.2, 2.85], [.07, 3.1], [.05, 3.9], [0, 3.95]];
+  for (const x of [252, 1038]) { const w = 3.15, y0 = 482, [u, c, h, a] = tw(x, w, y0, 377, -.1, D1), hh = arch(u, H(476), 1.05, H(425) - H(476), .5); K.prism(arch(u, H(480), 1.45, H(425) - H(480), .72), [hh], -.1, 0, wht); K.glass(u, H(476), 1.1, H(408) - H(476), -.08, 3, .5, 3); K.ball(u, c, h + 3.3 * a, .3, gold, 4); K.box(u, u + .6, c - .02, c + .02, h + 3.75 * a, h + 3.95 * a, gold, 4);
+    for (const e of [-1, 1]) { const q = K.f; K.box(u + e * (w / 2 + .02) - .03, u + e * (w / 2 + .02) + .03, c - .6, c + .6, H(476), H(404), hex(0x252a30)); K.f = q; } }
+  { const w = 3.55, D2 = [[1.4, 0], [1.15, .25], [1.2, .45], [1.42, .6], [1.46, .8], [1.3, 1.05], [.95, 1.25], [.72, 1.35], [.72, 1.5]], [u, c, h, a] = tw(638, w, 330, 192, -.55, D2);
+    for (let i = 0; i < 8; i++) { const q = Math.PI / 8 + i * Math.PI / 4; K.box(u + Math.cos(q) * a * .6 - .1, u + Math.cos(q) * a * .6 + .1, c + Math.sin(q) * a * .6 - .1, c + Math.sin(q) * a * .6 + .1, h + 1.5 * a, h + 2.35 * a, grn, 3); } K.lathe(u, c, h, [[.3, 1.5], [.3, 2.35]].map(q => [q[0] * a, q[1] * a]), 8, hex(0x20281f), 3);
+    K.lathe(u, c, h, [[.92, 2.3], [.8, 2.42], [.84, 2.62], [.62, 2.9], [.3, 3.02], [.36, 3.15], [.16, 3.4], [.06, 3.6], [.05, 4.5], [0, 4.52]].map(q => [q[0] * a, q[1] * a]), 8, grn, 3, Math.PI / 8, true); K.ball(u, c, h + 3.72 * a, .34, gold, 4); K.ball(u, c, h + 4.55 * a, .3, gold, 4, 1.5);
+    K.lathe(u, 0, H(231), [[0, 0]], 3, gold, 4); K.clock = {u, d: -.55 + .1, h: H(231), r: 1.05}; }
+  // vlajky na žerdích
+  for (const [x, c] of [[432, [[0, .5, 0xd7141a], [.5, 1, 0xffffff]]], [838, [[0, 1, 0x1f3f94]]]]) { const u = U(x), h = H(660); K.box(u - .04, u + .04, .1, .9, H(655) - .04, H(655) + .04, wht, 8); K.box(u - .03, u + .03, .85, .91, H(745), H(628), wht, 8); for (const [a, b, q] of c) for (let i = 0; i < 6; i++) { const f = t => .88 + Math.sin(t * 5) * .12, a0 = u + (a * .9 + .04), a1 = u + (b * .9 + .04), y0 = h - i * .45, y1 = y0 - .45; K.quad(K.w(a0, f(i / 6), y0), K.w(a1, f(i / 6 + .3), y0 - .15), K.w(a1, f((i + 1) / 6 + .3), y1 - .15), K.w(a0, f((i + 1) / 6), y1), K.n(0, 1, 0), hex(q), 8); K.quad(K.w(a0, f(i / 6) - .01, y0), K.w(a1, f(i / 6 + .3) - .01, y0 - .15), K.w(a1, f((i + 1) / 6 + .3) - .01, y1 - .15), K.w(a0, f((i + 1) / 6) - .01, y1), K.n(0, -1, 0), hex(q), 8); } }
+}
+// vnitřek podloubí: zadní stěna, klenba, dlažba, lucerny
+export function arcade(K, u0, u1, dep, hc, bays, [wall, floor], back) {
+  const L = u1 - u0, d0 = -.4, w = L / bays; K.quad(K.w(u0, -dep, 0), K.w(u1, -dep, 0), K.w(u1, -dep, hc), K.w(u0, -dep, hc), K.n(0, 1, 0), mix(wall, [0, 0, 0], .12), 6); K.quad(K.w(u0, 0, .06), K.w(u1, 0, .06), K.w(u1, -dep, .06), K.w(u0, -dep, .06), K.n(0, 0, 1), mix(floor, [0, 0, 0], .35), 1);
+  // valená klenba ve směru chodby s pasy mezi domy
+  const N = 6, y = t => hc - .9 + Math.sin(Math.acos(1 - 2 * t)) * .9; for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, A = d0 - a * (dep + d0), B = d0 - b * (dep + d0), m = (a + b) / 2, q = 1 - 2 * m; K.quad(K.w(u0, A, y(a)), K.w(u1, A, y(a)), K.w(u1, B, y(b)), K.w(u0, B, y(b)), K.n(0, -q, -Math.sqrt(1 - q * q) - .2), mix(wall, [0, 0, 0], .2), 6); }
+  for (let i = 0; i < bays; i++) { const u = u0 + (i + .5) * w; back?.(u, i, w); if (i % 2 == 0) { K.box(u - .012, u + .012, -dep / 2 - .012, -dep / 2 + .012, hc - .6, hc - .05, [.05, .05, .05], 8); K.lathe(u, -dep / 2, hc - 1, [[.1, 0], [.17, .3], [.05, .42], [0, .45]], 6, [1, .85, .6], 7); } }
+}
+export function statue(K, u, d, h, s, c, i = 0) {
+  const q = r => r.map(([a, b]) => [a * s, b * s]); K.box(u - .17 * s, u + .17 * s, d - .17 * s, d + .17 * s, h, h + .1 * s, c, 1); K.lathe(u, d, h + .1 * s, q([[.14, 0], [.15, .1], [.11, .3], [.13, .42], [.1, .5], [.145, .62], [.13, .7], [.05, .74], [.045, .77]]), 8, c, 1, i);
+  K.ball(u, d, h + .92 * s, .065 * s, c, 1, 1.2); const e = i % 2 ? 1 : -1; for (const [a, b, y0, y1, dd] of [[.12, .22, .62, .82, .05], [-.12, -.2, .5, .74, .08]]) K.quad(K.w(u + e * a * s, d, h + y1 * s), K.w(u + e * b * s, d + dd * s, h + y0 * s), K.w(u + e * b * s, d + dd * s, h + (y0 - .09) * s), K.w(u + e * a * s, d, h + (y1 - .13) * s), K.n(0, 1, .2), c, 1); K.box(u + e * .2 * s - .02 * s, u + e * .2 * s + .02 * s, d + .03 * s, d + .07 * s, h + .12 * s, h + 1.02 * s, c, 1);
+}
+
+// ---------- domy: průčelí podle zadání (viz HOUSES), podloubí jako skutečný prostor
+// obrys pravé poloviny štítu: podíl poloviny šířky a výšky
+const GAB = {tri: [[1, 0], [1, .06], [0, 1]], vol: [[1, 0], [1, .07], [.93, .16], [.78, .2], [.68, .3], [.63, .46], [.56, .53], [.56, .6], [.45, .64], [.38, .74], [.26, .9], [.12, .98], [0, 1]], ped: [[1, 0], [1, .07], [.86, .1], [.72, .2], [.66, .36], [.64, .62], [.72, .62], [.72, .67], [0, 1]], seg: [[1, 0], [1, .1], [.9, .16], [.74, .5], [.52, .78], [.28, .95], [0, 1]], att: [[1, 0], [1, 1], [0, 1]], wav: [[1, 0], [1, .55], [.94, .9], [.88, 1], [.8, .8], [.72, .55], [.64, .8], [.56, 1], [.48, .8], [.4, .55], [.32, .8], [.24, 1], [.16, .8], [.08, .55], [0, .5]], step: [[1, 0], [1, .3], [.66, .3], [.66, .65], [.33, .65], [.33, 1], [0, 1]]};
+export function house(K, L, H, q, sd) {
+  const c = hex(q.c), t = hex(q.t ?? 0xeae5d8), so = hex(q.s ?? 0xa8a092), n = q.n, ar = q.ar, F = q.F, g = q.g0 ?? Math.min(5.1, H * .34), top = H - .75, fh = (top - g - .25) / F, cw = (L - (q.m ?? .5) * 2) / n, ux = i => (q.m ?? .5) + (i + .5) * cw, ho = [], R = k => { const x = Math.sin(sd * 12.9 + k * 78.2) * 43758.5; return x - Math.floor(x); };
+  // oblouky podloubí
+  const aw = L / ar, ow = Math.min(aw - 1.15, 4.4), oh = Math.min(g - .75, 4), rise = Math.min(ow / 2, oh * .5) * (q.low ? .6 : 1); for (let i = 0; i < ar; i++) ho.push(arch((i + .5) * aw, 0, ow, oh - rise, rise, 14));
+  // okna: šířka a výška podle patra, poslední patro bývá nižší
+  const win = []; for (let r = 0; r < F; r++) { const last = r == F - 1 && F > 1 && !q.even, wh = Math.min(fh - .95, last ? 1.55 : 2.05), ww = Math.min(cw - .75, q.w ?? 1.12), y = g + .25 + r * fh + (fh - wh) * .46; for (let i = 0; i < n; i++) { if (q.skip?.includes(r * 10 + i)) continue; win.push([ux(i), y, ww, wh, r, i]); ho.push(q.rnd || q.rndT && last ? arch(ux(i), y, ww, wh - ww / 2, ww / 2, 8) : rect(ux(i), y, ww, wh)); } }
+  K.prism([[0, 0], [L, 0], [L, H], [0, H]], ho, -.32, 0, c, 0, mix(c, t, .4));
+  win.forEach(([u, y, w, h], i) => K.glass(u, y - .04, w + .08, h + .08, -.17, 0, R(i), h > 1.7 ? 2 : 1));
+  // obklad pilířů, šambrány oblouků, sokl
+  for (let i = 0; i < ar; i++) { const u = (i + .5) * aw, o = arch(u, 0, ow, oh - rise, rise, 14), b = arch(u, 0, ow + .5, oh - rise, rise + .25, 14); K.prism(b, [o], 0, .07, mix(c, t, .75)); if (q.key ?? 1) K.box(u - .17, u + .17, 0, .15, oh - .08, oh + .42, t); }
+  for (let i = 0; i <= ar; i++) { const a = Math.max(0, i * aw - (aw - ow) / 2), b = Math.min(L, i * aw + (aw - ow) / 2); K.box(a, b, -.36, .1, 0, .55, so, 1); K.box(a - (i ? .05 : 0), b + (i < ar ? .05 : 0), -.38, .12, oh - rise - .16, oh - rise + .02, t); }
+  if (q.rus) { const st = .46; for (let y = .75; y < g - .4; y += st) for (let i = 0; i <= ar; i++) { const a = i * aw - (aw - ow) / 2, b = i * aw + (aw - ow) / 2, dx = y + st / 2 > oh - rise ? Math.min(ow / 2, ow / 2 - Math.sqrt(Math.max(0, 1 - ((y + st - (oh - rise)) / rise) ** 2)) * ow / 2) : 0, x0 = Math.max(.02, a - dx + (i ? .28 : 0)), x1 = Math.min(L - .02, b + dx - (i < ar ? .28 : 0)); if (x1 - x0 > .25) K.box(x0, x1, 0, .05, y, y + st - .05, c); } }
+  // římsy mezi patry
+  K.box(0, L, 0, .16, g - .12, g + .08, t); K.box(0, L, 0, .09, g - .3, g - .12, mix(c, t, .6)); if (q.band) for (let r = 1; r < F; r++) K.box(0, L, 0, .09, g + .25 + r * fh - .1, g + .25 + r * fh + .06, t);
+  // pilastry
+  const pl = q.p === 2 ? Array.from({length: n + 1}, (_, i) => Math.max(.28, Math.min(L - .28, (q.m ?? .5) + i * cw))) : q.p === 1 ? [.3, L - .3] : []; for (const u of pl) { K.box(u - .24, u + .24, 0, .1, g + .08, top, t); K.box(u - .31, u + .31, 0, .16, top - .34, top - .1, t); K.box(u - .3, u + .3, 0, .15, g + .08, g + .34, t); }
+  if (q.pan) for (let r = 0; r < F; r++) for (let i = 0; i <= n; i++) { const a = Math.max(.35, (q.m ?? .5) + (i - .5) * cw + .8), e = Math.min(L - .35, (q.m ?? .5) + (i + .5) * cw - .8), y = g + .25 + r * fh; if (e - a > .3) { K.box(a, e, 0, .05, y + .15, y + .7, hex(q.pan)); K.box(a, e, 0, .05, y + .85, y + fh - .25, hex(q.pan)); } }
+  if (q.sig) { K.prism([[-.5, 1.1], [.5, 1.1], [.62, .5], [.4, -.1], [0, -.45], [-.4, -.1], [-.62, .5]].map(([a, h]) => [L / 2 + a, g + .1 + h - .4]), [], 0, .16, hex(q.sig), 1); }
+  // ozdoby oken
+  for (const [u, y, w, h, r] of win) {
+    const last = r == F - 1 && F > 1, rnd = q.rnd || q.rndT && last, o = q.o ?? 1, a = w / 2, fr = .16; if (!rnd) { for (const e of [-1, 1]) K.box(u + e * (a + fr / 2) - fr / 2, u + e * (a + fr / 2) + fr / 2, 0, .07, y - .02, y + h + fr, t, 0, false); K.box(u - a, u + a, 0, .07, y + h, y + h + fr, t); } else K.prism(arch(u, y, w + .34, h - w / 2, w / 2 + .17, 8), [arch(u, y, w, h - w / 2, w / 2, 8)], 0, .07, t);
+    K.box(u - a - .24, u + a + .24, 0, .16, y - .13, y - .02, t); const z = y + h + fr;
+    if (o > 0 && !rnd && !(last && o < 3)) { K.box(u - a - .28, u + a + .28, 0, .22, z + .16, z + .28, t); K.box(u - a - .1, u + a + .1, 0, .05, z, z + .16, mix(c, t, .5)); if (o > 1 && fh > 3) { if (q.ot ? q.ot == 'tri' : r % 2 == (sd & 1)) K.prism([[u - a - .3, z + .28], [u + a + .3, z + .28], [u, z + .68]], [], 0, .18, t); else K.prism(arch(u, z + .28, w + .5, 0, .34, 8).slice(0), [], 0, .18, t); } }
+    if (o > 1) { K.box(u - a, u + a, 0, .05, y - .62, y - .22, mix(c, t, .55)); for (const e of [-1, 1]) K.box(u + e * a - .09, u + e * a + .09, 0, .12, y - .34, y - .13, t); }
+  }
+  // hlavní římsa se zubořezem
+  K.box(0, L, 0, .1, top - .1, top + .12, t); for (let u = .2; u < L - .2; u += .42) K.box(u, u + .2, 0, .2, top + .12, top + .28, t, 0, false); K.box(-.05, L + .05, 0, .3, top + .28, top + .46, t); K.box(-.1, L + .1, 0, .48, top + .46, H - .1, t); K.box(-.1, L + .1, 0, .56, H - .1, H, hex(0x6a7470), 8);
+  // štít nebo atika
+  if (q.g) {
+    const G = q.gh ?? 3.4, gw = q.gw ?? 1, r = GAB[q.g], hf = L / 2 * gw, pts = r.map(([a, b]) => [L / 2 + a * hf, H + b * G]), all = [...pts, ...pts.slice(0, -1).reverse().map(([u, h]) => [L - u, h])], hw = []; if (q.g == 'att') all.splice(2, 1);
+    const gn = q.gn ?? (q.g == 'att' || G < 2 ? 0 : hf > 3.4 ? 2 : 1); for (let i = 0; i < gn; i++) { const u = L / 2 + (i - (gn - 1) / 2) * 1.9, w = .85, h = Math.min(1.35, G * .36); hw.push(arch(u, H + G * .14, w, h - w / 2, w / 2, 8)); K.glass(u, H + G * .14 - .04, w + .08, h + .08, -.16, 0, R(90 + i), 1); }
+    if (q.g != 'bal') K.prism(all, hw, -.4, 0, c, 0, mix(c, t, .4), true);
+    // lemování štítu: pás podél obrysu
+    for (let i = 1; i < pts.length; i++) for (const s of [0, 1]) { const f = p => s ? [L - p[0], p[1]] : p, a = f(pts[i - 1]), b = f(pts[i]), l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02) continue; let nu = (b[1] - a[1]) / l, nh = -(b[0] - a[0]) / l; if (nh < 0 || nh == 0 && nu * (a[0] - L / 2) < 0) { nu = -nu; nh = -nh; } const e = .13, A = [a[0] + nu * e, a[1] + nh * e], B = [b[0] + nu * e, b[1] + nh * e], A1 = [a[0] - nu * .1, a[1] - nh * .1], B1 = [b[0] - nu * .1, b[1] - nh * .1]; K.prism([A1, B1, B, A], [], -.46, .14, t, 0); }
+    if (q.g == 'tri' || q.g == 'ped') K.box(L / 2 - (q.g == 'ped' ? .72 : 1) * hf, L / 2 + (q.g == 'ped' ? .72 : 1) * hf, 0, .2, H + (q.g == 'ped' ? .6 : .03) * G, H + (q.g == 'ped' ? .6 : .03) * G + .16, t);
+    if (q.v) for (const [u, h] of q.v == 1 ? [[L / 2, H + G]] : q.v == 2 ? [[.35, H + (q.g == 'att' ? G : .3)], [L - .35, H + (q.g == 'att' ? G : .3)]] : [[L / 2, H + G], [.35, H + .3], [L - .35, H + .3]]) K.lathe(u, -.2, h + .1, [[.24, 0], [.24, .16], [.1, .28], [.13, .34], [.3, .66], [.26, .86], [.1, .95], [.13, 1.04], [0, 1.18]], 8, mix(t, so, .5), 1);
+  }
+  if (q.bal) { const h = q.bal; K.box(0, L, -.4, 0, H, H + .16, t); K.box(-.04, L + .04, -.44, .05, H + h - .14, H + h, t); const m = Math.max(2, Math.round(L / 2.6)); for (let i = 0; i <= m; i++) { const u = Math.max(.25, Math.min(L - .25, i * L / m)); K.box(u - .25, u + .25, -.4, .04, H + .1, H + h - .1, t); } for (let u = .7; u < L - .6; u += .3) if (Math.abs(u / (L / m) - Math.round(u / (L / m))) * L / m > .34) K.lathe(u, -.2, H + .16, [[.07, 0], [.11, .22 * h], [.05, .5 * h], [.08, h - .3]], 5, t, 0); }
+  // podloubí
+  arcade(K, 0, L, 3.6, Math.min(g - .35, oh + .35), ar, [mix(c, [.9, .88, .83], .65), so], (u, i, w) => { const e = R(i + 40); if (e < .7) { K.glass(u - w * .16, .35, Math.min(2.6, w * .52), 2.45, -3.54, 1, R(i + 50), 0); K.glass(u + w * .31, .06, 1.05, 2.5, -3.54, 2, R(i + 60), 0); } else K.glass(u, .06, 1.7, 2.75, -3.54, 2, R(i + 60), 1); });
+}
+// příčný pas podloubí na hranici domů; hrana A→B je boční stěna směrem od náměstí
+export function cross(K, hc, wall, open) { const o = arch(1.95, 0, 2.7, 2.1, 1.15, 10); K.prism([[0, 0], [3.7, 0], [3.7, hc], [0, hc]], [o], -.28, open ? .03 : .28, wall, 6, null, true); }
+// střecha za průčelím; k: par = hřeben podél náměstí, hip = hřeben do hloubky s valbou, perp = hřeben do hloubky za štítem
+function roof(K, L, H, r, side) {
+  const c = hex(r.c ?? 0x8a4433), h = r.h, D = r.d ?? (r.k == 'par' ? h * 2.3 : 15), y = H + .02, w = (u, d, z) => K.w(u, d, z), wc = side;
+  if (r.k == 'par') {
+    const m = -D / 2, l = Math.hypot(h, D / 2), ov = r.in ?? .55; K.quad(w(-.05, ov, y - ov * h / (D / 2) * (r.in ? -1 : .3)), w(L + .05, ov, y - ov * h / (D / 2) * (r.in ? -1 : .3)), w(L + .05, m, y + h), w(-.05, m, y + h), K.n(0, h / l, D / 2 / l), c, M.TILE); K.quad(w(0, -D, y), w(L, -D, y), w(L, m, y + h), w(0, m, y + h), K.n(0, -h / l, D / 2 / l), c, M.TILE);
+    for (const u of [0, L]) { K.tri(w(u, 0, y - .3), w(u, -D, y - .3), w(u, m, y + h - .05), K.n(u ? 1 : -1, 0, 0), wc, 0); } K.box(-.05, L + .05, m - .12, m + .12, y + h - .08, y + h + .08, mix(c, [0, 0, 0], .2), M.TILE);
+    const at = t => [m * t, y + h * t]; for (let i = 0; i < (r.dm ?? 0); i++) { const u = L * (i + 1) / (r.dm + 1), [d0, h0] = at(.24), a = .55, hh = 1.05, d1 = d0 - hh * (D / 2) / h, hr = hh + .55; K.quad(w(u - a, d0, h0), w(u + a, d0, h0), w(u + a, d0, h0 + hh), w(u - a, d0, h0 + hh), K.n(0, 1, 0), wc, 0); K.tri(w(u - a, d0, h0 + hh), w(u + a, d0, h0 + hh), w(u, d0, h0 + hr), K.n(0, 1, 0), wc, 0); K.glass(u, h0 + .12, .74, .85, d0 + .02, 0, .3 + i * .2, 1); for (const e of [-1, 1]) { K.tri(w(u + e * a, d0, h0), w(u + e * a, d0, h0 + hh), w(u + e * a, d1, h0 + hh), K.n(e, 0, 0), wc, 0); const d2 = d0 - hr * (D / 2) / h; K.quad(w(u + e * (a + .14), d0 + .14, h0 + hh - .12), w(u, d0 + .14, h0 + hr + .04), w(u, d2, h0 + hr + .04), w(u + e * (a + .14), d1, h0 + hh - .12), K.n(e * .65, 0, .76), c, M.TILE); } }
+  } else {
+    const m = L / 2, hd = r.k == 'hip' ? -m * .9 : -.3, l = Math.hypot(h, m), y0 = -.05; for (const e of [0, L]) K.quad(w(e, y0, y), w(e, -D, y), w(m, -D, y + h), w(m, hd, y + h), K.n((e ? 1 : -1) * h / l, 0, m / l), c, M.TILE); if (r.k == 'hip') { const q = Math.hypot(h, hd); K.tri(w(0, y0, y), w(L, y0, y), w(m, hd, y + h), K.n(0, h / q, -hd / q), c, M.TILE); } K.tri(w(0, -D, y), w(L, -D, y), w(m, -D, y + h), K.n(0, -1, 0), wc, 0);
+  }
+}
+// Domy kolem náměstí. at = střed průčelí, dál barvy a tvary odečtené z fotografií:
+// H římsa, c zeď, t ozdoby, s sokl, n oken v patře, F pater, ar oblouků, g štít, gh jeho výška, o ozdoba oken, p pilastry,
+// bal balustráda, rus bosáž, band římsa mezi patry, rnd oblá okna, r střecha
+const RED = 0x84402f, BRN = 0x5f4138, SLA = 0x55585c, W = 0xf0ece2;
+const HOUSES = [
+  // západ, od radnice k severu
+  {at: [-52.5, -28.4], H: 15.6, c: 0xe9b18e, t: 0xf0cdb0, n: 5, F: 2, ar: 4, g0: 5, o: 3, p: 0, band: 1, rus: 1, bal: 1.4, w: 1.3, even: 1, r: {k: 'par', h: 3.2, c: RED, in: -1.5}},
+  {at: [-50.6, -17], H: 13.5, c: 0xe6dfd5, t: 0xf3efe8, n: 3, F: 2, ar: 2, o: 2, band: 1, even: 1, r: {k: 'par', h: 3.9, c: 0x7a4032}},
+  {at: [-49.2, -8.7], H: 11.1, c: 0xe3a29d, t: W, n: 3, F: 2, ar: 2, o: 2, p: 1, g: 'tri', gh: 2, gn: 0, r: {k: 'perp', h: 1.7, c: RED, d: 9}},
+  {at: [-47.7, .2], H: 15.8, c: 0xefd78a, t: W, n: 3, F: 3, ar: 1, o: 1, even: 1, r: {k: 'par', h: 4.1, c: RED, dm: 2}},
+  {at: [-46.1, 9], H: 12.5, c: 0xc9cc97, t: 0xeeead2, n: 3, F: 2, ar: 2, o: 2, p: 2, r: {k: 'par', h: 5.6, c: 0x68503f}},
+  {at: [-44.8, 17.3], H: 12.3, c: 0xb9d0b6, t: 0xe6ece0, n: 3, F: 2, ar: 2, o: 1, g: 'vol', gh: 2.7, gn: 1, r: {k: 'hip', h: 2.6, c: SLA}},
+  {at: [-43.3, 25.6], H: 13.2, c: 0xd8ded8, t: 0xf0f1ec, n: 3, F: 2, ar: 2, o: 2, band: 1, r: {k: 'par', h: 4.7, c: RED}},
+  // jih, od západu k východu
+  {at: [-49.8, -78.7], H: 13.2, c: 0xd99a8e, t: 0xeedcd0, n: 3, F: 3, ar: 2, o: 1, r: {k: 'par', h: 3.2, c: BRN}},
+  {at: [-38.6, -80.5], H: 12.2, c: 0xcfc8b4, t: 0xe8e3d4, n: 4, F: 2, ar: 3, o: 1, p: 2, g: 'ped', gh: 5, v: 1, gn: 3, r: {k: 'perp', h: 4.4, c: 0x5c6a62}},
+  {at: [-26.4, -82.5], H: 20, c: 0xc3c8d2, t: 0xf0f1f3, n: 3, F: 4, ar: 3, o: 2, band: 1, w: 2.3, r: {k: 'par', h: 3.6, c: SLA}},
+  {at: [-8, -85.5], H: 20.2, c: 0xdcbd6f, t: 0xeed79a, n: 7, F: 4, ar: 5, g0: 5.2, o: 2, ot: 'tri', p: 2, even: 1, g: 'ped', gw: .42, gh: 3.6, gn: 0, bal: 1, r: {k: 'par', h: 2.5, c: SLA, in: -1.5}},
+  {at: [8, -88], H: 17.8, c: 0xc98660, t: 0xdcc59c, n: 3, F: 4, ar: 2, o: 2, ot: 'tri', p: 0, band: 1, g: 'ped', gw: .8, gh: 2.9, gn: 2, r: {k: 'par', h: 2.8, c: BRN}},
+  {at: [16, -89.4], H: 16.2, c: 0xd3d5d4, t: 0xe9eae8, n: 3, F: 3, ar: 2, o: 0, rus: 1, w: 1.7, even: 1, r: {k: 'par', h: 2.7, c: SLA}},
+  // sever, od západu k východu
+  {at: [23.4, 44.6], H: 14.1, c: 0xa9cfb5, t: 0xe9eee4, n: 3, F: 3, ar: 1, o: 1, p: 2, band: 1, rus: 1, r: {k: 'par', h: 3.3, c: BRN}},
+  {at: [32, 43.2], H: 14.6, c: 0xe9dcc0, t: 0xf3efe6, n: 3, F: 3, ar: 2, o: 0, g: 'wav', gh: 1.1, gn: 0, w: 1.25, r: {k: 'par', h: 3.1, c: RED, in: -1.5}},
+  {at: [42.7, 41.4], H: 12.7, c: 0xe2ab74, t: 0xeed3b0, n: 4, F: 2, ar: 3, o: 1, even: 1, r: {k: 'par', h: 4.4, c: RED}},
+  {at: [56.6, 39.2], H: 13.1, c: 0xc9bfb4, t: 0xeeebe6, n: 6, F: 2, ar: 3, o: 2, rus: 1, band: 1, even: 1, w: 1, r: {k: 'par', h: 4.3, c: RED}},
+  {at: [68.3, 37.7], H: 13.4, c: 0xe9efe9, t: 0xf6f7f4, n: 3, F: 2, ar: 2, o: 0, band: 1, r: {k: 'par', h: 1.4, c: SLA, in: -1}},
+  {at: [78, 36.3], H: 12.6, c: 0xe8c08c, t: W, n: 4, F: 2, ar: 2, o: 0, band: 1, g: 'wav', gh: 1, gn: 0, r: {k: 'hip', h: 1.8, c: SLA}},
+  {at: [88.6, 34.8], H: 13.2, c: 0xd3cfbf, t: 0xe4e1d6, n: 4, F: 2, ar: 2, o: 0, even: 1, w: 1.3},
+  // východ, od severu k jihu
+  {at: [95.1, 26.4], H: 11, c: 0xb98153, t: 0xe9dcc4, n: 2, F: 2, ar: 1, o: 0, band: 1, w: 1.25, r: {k: 'hip', h: 1.8, c: RED}},
+  {at: [94, 20.8], H: 11.2, c: 0xe9e8e0, t: 0xf4f3ee, n: 2, F: 2, ar: 1, o: 0, band: 1, g: 'wav', gh: 1.2, gn: 0, r: {k: 'hip', h: 2, c: RED}},
+  {at: [92.6, 13.5], H: 13.2, c: 0xecdda0, t: 0xf3eedb, n: 3, F: 2, ar: 2, o: 2, p: 2, rndT: 1, r: {k: 'par', h: 4.3, c: 0x574038, dm: 1}},
+  {at: [90.8, 5.3], H: 10.6, c: 0xd77a78, t: 0xf1dcd4, n: 3, F: 2, ar: 2, o: 3, band: 1, even: 1, sig: 0xe8e0c8, r: {k: 'par', h: 4.2, c: RED}},
+  {at: [89, -3.2], H: 10.4, c: 0xe6cb9a, t: 0xdedccb, n: 3, F: 2, ar: 2, o: 0, band: 1, g: 'vol', gh: 3.5, gn: 0, r: {k: 'perp', h: 2.8, c: RED}},
+  {at: [87.2, -12.3], H: 11.4, c: 0xc5d2b9, t: 0xe6e7d6, n: 3, F: 2, ar: 2, o: 2, ot: 'seg', p: 2, band: 1, r: {k: 'hip', h: 2.7, c: SLA}},
+  {at: [85.6, -19.9], H: 12, c: 0xeae29b, t: 0xf3f0dc, n: 2, F: 2, ar: 1, o: 2, ot: 'seg', p: 2, band: 1, r: {k: 'hip', h: 3, c: 0x75767a}},
+  {at: [84, -27.8], H: 12.4, c: 0xdf9a80, t: 0xeee3d2, n: 3, F: 2, ar: 2, o: 2, ot: 'seg', band: 1, rus: 1, r: {k: 'par', h: 3.9, c: BRN}},
+  {at: [82.2, -36.2], H: 12.9, c: 0x853029, t: 0x6f2723, n: 3, F: 2, ar: 2, o: 0, band: 1, even: 1, pan: 0xdedfe0, r: {k: 'par', h: 4.4, c: 0x5c3229, dm: 3}},
+  {at: [79.8, -48.3], H: 18.6, c: 0xdfb350, t: 0xe9c877, n: 5, F: 3, ar: 3, g0: 5.4, o: 1, band: 1, rus: 1, w: 1.5, even: 1, rndT: 1, g: 'att', gh: 1.6, gn: 0, r: {k: 'par', h: 4, c: BRN, in: -1.5, dm: 3}},
+];
+export class Square {
+  constructor(o) {
+    Object.assign(this, o); const B0 = o.bld, b = B0.b; this.TH = [[-59.6, -70.2], [-53.8, -36.2]]; this.houses = []; const near = [];
+    // přední část radnice (věže a štít) nahrazuje townHall
+    const [A, B] = this.TH, L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uy = (B[1] - A[1]) / L; for (let i = 0; i < b.st.length; i++) {
+      const cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100; if (Math.hypot(cx - 16, cy + 22) > 170) continue; const x = cx - A[0], y = cy - A[1], u = x * ux + y * uy, d = x * uy - y * ux; if (u > 0 && u < L && d < 0 && d > -4) { B0.own.add(i); continue; }
+      const n = b.rl[B0.RI[i]], o = B0.RP[i], pt = k => [cx + b.rp[(o + k % n) * 2] / 100, cy + b.rp[(o + k % n) * 2 + 1] / 100]; let best = null; near.push({i, cx, cy, ring: Array.from({length: n}, (_, k) => pt(k))});
+      for (let e = 0; e < n; e++) { const p = pt(e), q = pt(e + 1), L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 6 || b.base[i] > 0) continue; const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, nx = (q[1] - p[1]) / L, ny = -(q[0] - p[0]) / L, X = mx - 16, Y = my + 22; if (onSide(mx, my) && (X * nx + Y * ny) / Math.hypot(X, Y) < -.5 && (!best || L > best.L)) best = {i, e, p, q, L, mx, my, nx, ny, ring: near.at(-1).ring}; }
+      if (best) { best.party = [b.we[o + (best.e - 1 + n) % n] & 1, b.we[o + (best.e + 1) % n] & 1]; this.houses.push(best); }
+    }
+    this.cover = [];
+    for (const h of this.houses) {
+      const {i} = h; let s = null, m = 3.5; for (const q of HOUSES) { const d = Math.hypot(q.at[0] - h.mx, q.at[1] - h.my); if (d < m) { m = d; s = q; } } const sd = b.seed[i] & 255, H = h.H = s?.H ?? (b.eave[i] - b.base[i]) / 100;
+      s ??= {c: [0xe9d8a8, 0xe3c3a0, 0xd5dcc4, 0xeee6d4, 0xdcb9a4][sd % 5], o: sd % 3, p: sd % 3, band: sd % 2}; h.s = s = {n: Math.max(2, Math.round(h.L / 2.9)), ar: Math.max(1, Math.round(h.L / 4.6)), F: Math.max(1, Math.round((H - 5.4) / 3.7)), ...s}; const g = s.g0 ??= Math.min(5.1, H * .34); h.hc = Math.min(g - .35, Math.min(g - .75, 4) + .35);
+      B0.arc.set(i, {e: h.e, hc: h.hc}); b.eave[i] = H * 100 + b.base[i]; b.fc[i] = s.c; b.st[i] = 1 | b.st[i] & 16; if (s.r) { B0.bare.add(i); this.cover.push([h.ring, H, i]); }
+    }
+    // domy těsně za úzkým průčelím nesmějí čnít skrz jeho střechu
+    for (const h of this.houses) if (h.s.r) for (const q of near) { if (this.houses.some(a => a.i == q.i)) continue; const x = q.cx - h.p[0], y = q.cy - h.p[1], d = x * h.nx + y * h.ny, u = (x * h.ny - y * h.nx) * -1; if (d < -3 && d > -12 && u > .5 && u < h.L - .5) { b.eave[q.i] = Math.min(b.eave[q.i], h.H * 100 + b.base[q.i]); B0.bare.add(q.i); this.cover.push([q.ring, b.eave[q.i] / 100, q.i]); } }
+  }
+  build() {
+    const {wall, glass} = materials(this.patch, this.std), z = this.zat(-55, -51) - .05, K = new Kit(), b = this.bld.b; townHall(K, ...this.TH, z); const all = [K];
+    for (const h of this.houses) {
+      const k = new Kit(), z = b.z[h.i] / 100, w = mix(hex(h.s.c), [.9, .88, .83], .5); k.frame(...h.p, ...h.q, z); house(k, h.L, h.H, h.s, b.seed[h.i] & 255); if (h.s.r) roof(k, h.L, h.H, h.s.r, mix(hex(h.s.c), [.6, .58, .54], .7));
+      // hranice domů: pas klenby, na nároží otevřený oblouk do boční ulice
+      const [nx, ny] = [k.f.nx, k.f.ny]; k.frame(h.q[0], h.q[1], h.q[0] - nx, h.q[1] - ny, z); cross(k, h.hc + .02, w, !h.party[1]); k.frame(h.p[0] - nx * 3.7, h.p[1] - ny * 3.7, ...h.p, z); if (!h.party[0]) cross(k, h.hc + .02, w, true); all.push(k);
+    }
+    for (const [r, H, i] of this.cover) { const z = b.z[i] / 100, V = r.map(p => new T.Vector2(...p)); for (const f of T.ShapeUtils.triangulateShape(V, [])) K.tri(...f.map(j => [r[j][0], z + H + .01, -r[j][1]]), [0, 1, 0], hex(0x6d5148), M.TILE); }
+    for (const j of ['P', 'N', 'C', 'gP', 'gN', 'gU', 'gI']) for (const k of all.slice(1)) { const a = K[j], q = k[j]; for (let i = 0; i < q.length; i++) a.push(q[i]); }
+    this.tris = K.P.length / 9; for (const m of K.meshes(wall, glass)) this.world.add(m);
+  }
+}
+// leží bod na jedné ze čtyř stran náměstí?
+const SIDES = [[[-59.6, -70.2], [-39.5, 48.8]], [[-55, -77.9], [63.7, -97.2]], [[71, -90.9], [95.6, 29.8]], [[-30.9, 53.4], [94, 34]]];
+const onSide = (x, y) => SIDES.some(([a, b]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, u = (x - a[0]) * ux + (y - a[1]) * uy; return u > -2 && u < L + 2 && Math.abs((x - a[0]) * uy - (y - a[1]) * ux) < 2.6; });
