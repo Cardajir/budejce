@@ -37,7 +37,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 - `props.js`: místo je skutečné (přednosti, přechody a jednosměrky z OSM, stojany na kola, podniky), počet kol, zahrádky, tabule, zeleň a vpusti jsou odhad a v „O modelu“ to musí zůstat napsané. Nic nesmí stát v jízdním pruhu (`road`, `free`). Zahrádky řídí `Props.set` podle měsíce, teploty a hodiny.
 - Dlážděné pěší ulice do 330 m od náměstí se kreslí o 3 m širší než v mapě (`Streets`), jinak u zdí prosvítá zeleň z letecké fotky.
 - Značky aut mají v pořadí písmeno Q, které se v Česku nepoužívá, aby neodpovídaly skutečnému vozu.
-- Ovládání na počítači (`controls.js`, jen když `FINE`): kolečko nad mapou si řídí `Nav.zoom`, ne `MapControls`. Při chůzi klik na zem = cíl (`Walk.head`), tažení drží obraz u kurzoru jako panorama, zamčená myš (M) otáčí po směru pohybu. Nový způsob ovládání dopsat i do `HELP`.
+- Ovládání na počítači (`controls.js`, jen když `FINE`): kolečko nad mapou si řídí `Nav.zoom`, ne `MapControls`. Pravé tlačítko nikde nepoužívat (gesta prohlížeče otevírají listy), otáčí Shift s tažením a pole `#spin`. Při chůzi klik na zem = cíl (`Walk.head`), tažení drží obraz u kurzoru jako panorama, zamčená myš (M) otáčí po směru pohybu. Nový způsob ovládání dopsat i do `HELP`.
 - Výpočet provozu běží po 0,1 s (`simulate` v `main.js`), kreslí se plynule mezi kroky (`Bus.draw`, `Traffic.draw`). Vzdálená auta se počítají třikrát řidčeji.
 - Zaparkovaná auta v pruhu, na trase MHD nebo v jiném autě vynechává `parkCell`.
 - `node tools/check_overlap.mjs 7.5 60` spočítá překryvy, zpoždění a zácpy; po zásahu do provozu musí být překryvů nula i po 15 minutách (`7 900 1 0 0 1500`).
