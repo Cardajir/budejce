@@ -103,8 +103,8 @@ export class Mhd {
   }
   // jezdí tudy některá linka? (pro zaparkovaná auta)
   onRoute(b) {
-    if (!this.net) { this.net = new Map(); const seen = new Set(); for (const l of this.lines) for (let d = 0; d < l.len; d += 3) { const a = this.at(l, d), q = this.at(l, d + 2), h = Math.atan2(q[1] - a[1], q[0] - a[0]), u = Math.round(a[0]) * 2e4 + Math.round(a[1]) + Math.round(h * 4) * 1e-2; if (seen.has(u)) continue; seen.add(u); const k = Math.floor(a[0] / 16) * 8192 + Math.floor(a[1] / 16); (this.net.get(k) || this.net.set(k, []).get(k)).push({x: a[0], y: a[1], h, l: 5, w: 2.8}); } }
-    const i = Math.floor(b.x / 16), j = Math.floor(b.y / 16); for (let u = i - 1; u < i + 2; u++) for (let v = j - 1; v < j + 2; v++) for (const a of this.net.get(u * 8192 + v) || []) if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 9 && overlap(a, b, b.x - a.x, b.y - a.y)) return true; return false;
+    if (!this.net) { this.net = new Map(); const seen = new Set(); for (const l of this.lines) for (let d = 0; d < l.len; d += 3) { const a = this.at(l, d), q = this.at(l, d + 2), h = Math.atan2(q[1] - a[1], q[0] - a[0]), u = Math.round(a[0]) * 2e4 + Math.round(a[1]) + Math.round(h * 4) * 1e-2; if (seen.has(u)) continue; seen.add(u); const k = Math.floor(a[0] / 16) * 8192 + Math.floor(a[1] / 16); (this.net.get(k) || this.net.set(k, []).get(k)).push(a[0], a[1], h); } }
+    const i = Math.floor(b.x / 16), j = Math.floor(b.y / 16); for (let u = i - 1; u < i + 2; u++) for (let v = j - 1; v < j + 2; v++) { const n = this.net.get(u * 8192 + v) || []; for (let i = 0; i < n.length; i += 3) if (Math.abs(n[i] - b.x) + Math.abs(n[i + 1] - b.y) < 9 && overlap({x: n[i], y: n[i + 1], h: n[i + 2], l: 5, w: 2.8}, b, b.x - n[i], b.y - n[i + 1])) return true; } return false;
   }
   // odjezdy z vybraných nástupišť: [minuta dne, linka, nástupiště, spoj]
   next(ks, p, n = 8) {

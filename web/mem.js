@@ -7,9 +7,17 @@ export const freeTex = t => { t.onUpdate = () => { const i = t.image; t.onUpdate
 // pole sítě po nahrání uvolnit; skip: názvy atributů, které se ještě mění
 export function freeGeo(g, skip = []) {
   g.boundingSphere || g.computeBoundingSphere();
-  const f = a => { if (a && a.isBufferAttribute && !a.isInstancedBufferAttribute) a.onUpload(function () { this.array = new this.array.constructor(0); }); };
+  const f = a => { if (a?.isInterleavedBufferAttribute) return a.data.onUpload(function () { this.array = new this.array.constructor(0); }); if (a && a.isBufferAttribute && !a.isInstancedBufferAttribute) a.onUpload(function () { this.array = new this.array.constructor(0); }); };
   for (const k in g.attributes) if (!skip.includes(k)) f(g.attributes[k]); f(g.index); return g;
 }
+// polohy uložené jako celá čísla kolem středu sítě (8 místo 12 bajtů na bod); síť se pak posune a zvětší, u je nejmenší krok v metrech
+export function pack(m, P, u) {
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
+  u = Math.max(u, ...lo.map((v, k) => (hi[k] - v) / 65000)); const o = lo.map((v, k) => Math.round((v + hi[k]) / 2 / u) * u), n = P.length / 3, A = new Int16Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) A[i * 4 + k] = Math.round((P[i * 3 + k] - o[k]) / u);
+  m.geometry.setAttribute('position', new T.BufferAttribute(A, 4)); m.position.set(...o); m.scale.setScalar(u); m.updateMatrix(); return m;
+}
+// normály po čtyřech bajtech, tři by karta iPhonu musela přerovnat do další kopie
+export function nor4(N, k = 127) { const n = N.length / 3, A = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) A[i * 4 + j] = Math.max(-127, Math.min(127, N[i * 3 + j] * k)); return new T.BufferAttribute(A, 4, true); }
 // z proměnlivého pole poslat na kartu jen použitý začátek
 export function part(a, n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
 

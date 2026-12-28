@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {tiled} from './street.js';
 import {FRONTS, SHOP, portal} from './shop.js';
-import {freeTex, freeGeo} from './mem.js';
+import {freeTex, freeGeo, pack, nor4} from './mem.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
 
 export const S = {HOUSE: 0, OLD: 1, PANEL: 2, HALL: 3, SHED: 4, MODERN: 5, CHURCH: 6, TOWER: 7, TENEMENT: 8, BRICKS: 9, RETAIL: 10, GLASS: 11};
@@ -77,8 +77,8 @@ export class Buildings {
     for (const t of this.tiles) t.mat = this.material(t.u);
     for (const [tk, ids] of grid) {
       let nv = 0, ni = 0; for (const i of ids) { const r = (b.nf[i] + b.ng[i]) * 3; if (this.arc.has(i)) { nv += 8; ni += 12; } nv += this.nW[i] * 4 + r; ni += this.nW[i] * 6 + r; if (this.canopy.has(i)) { nv += r; ni += r; } if (this.bump(i)) { nv += 20; ni += 30; } }
-      const P = new Float32Array(nv * 3), NR = new Int8Array(nv * 4), CL = new Uint8Array(nv * 4), UV = new Float32Array(nv * 4), A = new Uint8Array(nv * 4), IX = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
-      const open = [], put = (x, y, z, nx, ny, nz, u, w, l, h, c, a, f) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; NR[v * 4] = nx * 127; NR[v * 4 + 1] = ny * 127; NR[v * 4 + 2] = nz * 127; CL.set(c, v * 4); UV[v * 4] = u; UV[v * 4 + 1] = w; UV[v * 4 + 2] = l; UV[v * 4 + 3] = h; A.set(a, v * 4); A[v * 4 + 3] = f; v++; };
+      const P = new Float32Array(nv * 3), NR = new Int8Array(nv * 4), CL = new Uint8Array(nv * 4), UV = new Int16Array(nv * 4), A = new Uint8Array(nv * 4), IX = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
+      const open = [], put = (x, y, z, nx, ny, nz, u, w, l, h, c, a, f) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; NR[v * 4] = nx * 127; NR[v * 4 + 1] = ny * 127; NR[v * 4 + 2] = nz * 127; CL.set(c, v * 4); UV[v * 4] = Math.round(u * 64); UV[v * 4 + 1] = Math.round(w * 64); UV[v * 4 + 2] = Math.round(l * 64); UV[v * 4 + 3] = Math.round(h * 64); A.set(a, v * 4); A[v * 4 + 3] = f; v++; };
       for (const i of ids) {
         const cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, z = b.z[i] / 100, base = z + b.base[i] / 100, top = z + b.eave[i] / 100, st = b.st[i] & 15, flat = b.st[i] & 16, sd = b.seed[i], H = top - base;
         const th = Math.hypot(cx + 62, cy + 44) < 27 && st == 1, mon = Math.hypot(cx - 117, cy - 86) < 14;   // radnice, Černá věž
@@ -120,12 +120,12 @@ export class Buildings {
           const g = []; for (let k = 0; k < 3; k++) { const w = (V + b.ri[(F + f) * 3 + k]) * 3; g.push([cx + b.rv[w] / 100, top + b.rv[w + 2] / 100, -(cy + b.rv[w + 1] / 100)]); }
           const [p, r, s] = g, ux = r[0] - p[0], uy = r[1] - p[1], uz = r[2] - p[2], wx = s[0] - p[0], wy = s[1] - p[1], wz = s[2] - p[2]; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
           const roof = f < nf, h = Math.hypot(nx, nz); let tx = 1, tz = 0; if (h > .02) { tx = nz / h; tz = -nx / h; } const by = h, bx = -nx * ny / (h || 1), bz = -nz * ny / (h || 1);
-          for (const w of g) { const u = w[0] * tx + w[2] * tz, vv = h > .02 ? (w[0] - cx) * bx + w[1] * by + (w[2] + cy) * bz : w[2]; if (roof) put(...w, nx, ny, nz, h > .02 ? u : w[0], vv, flat ? 1 : 0, w[1] - z, rcc, a, 1); else put(...w, nx, ny, nz, (w[0] - cx) * tx + (w[2] + cy) * tz, w[1] - top, 0, H, wc, a, 4); IX[q++] = v - 1; }
+          for (const w of g) { const u = (w[0] - cx) * tx + (w[2] + cy) * tz, vv = h > .02 ? (w[0] - cx) * bx + (w[1] - top) * by + (w[2] + cy) * bz : w[2] + cy; if (roof) put(...w, nx, ny, nz, h > .02 ? u : w[0] - cx, vv, flat ? 1 : 0, w[1] - z, rcc, a, 1); else put(...w, nx, ny, nz, (w[0] - cx) * tx + (w[2] + cy) * tz, w[1] - top, 0, H, wc, a, 4); IX[q++] = v - 1; }
           if (this.canopy.has(i)) for (const w of [g[0], g[2], g[1]]) { put(w[0], w[1] - .38, w[2], -nx, -ny, -nz, 0, 0, 0, H, wc, a, 5); IX[q++] = v - 1; }
         }
       }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(NR, 4, true)); g.setAttribute('color', new T.BufferAttribute(CL, 4, true)); g.setAttribute('buv', new T.BufferAttribute(UV, 4)); g.setAttribute('inf', new T.BufferAttribute(A, 4)); g.setIndex(new T.BufferAttribute(IX, 1));
-      freeGeo(g, ['inf']); const m = new T.Mesh(g, this.tiles[tk].mat); m.castShadow = m.receiveShadow = true; this.world.add(m); for (const q of open) this.shopV.set(q[0] + '|' + q[1], [g.attributes.inf, q[2]]); if (++tn % 30 == 0) await progress(tn / grid.size);
+      const g = new T.BufferGeometry(), m = pack(new T.Mesh(g, this.tiles[tk].mat), P, .01); g.setAttribute('normal', new T.BufferAttribute(NR, 4, true)); g.setAttribute('color', new T.BufferAttribute(CL, 4, true)); g.setAttribute('buv', new T.BufferAttribute(UV, 4)); g.setAttribute('inf', new T.BufferAttribute(A, 4)); g.setIndex(new T.BufferAttribute(IX, 1));
+      freeGeo(g, ['inf']); m.castShadow = m.receiveShadow = true; this.world.add(m); for (const q of open) this.shopV.set(q[0] + '|' + q[1], [g.attributes.inf, q[2]]); if (++tn % 30 == 0) await progress(tn / grid.size);
     }
     this.chimneys(); this.detailInit(); const po = []; for (const [i, q] of this.canopy) for (let k = 0; k < q.length; k += 2) po.push([q[k], q[k + 1], b.eave[i] / 100 - .2, b.z[i] / 100]);
     this.world.add(tiled(po, new T.CylinderGeometry(.12, .12, 1, 8).translate(0, .5, 0), this.std({color: 0x6d7674, roughness: .6}), this.cells, 900, (m, [x, y, h, z]) => m.makeScale(1, h + .3, 1).setPosition(x, z - .3, -y)));
@@ -140,7 +140,7 @@ export class Buildings {
 
   material(u) {
     return this.patch(this.std({vertexColors: true}), {
-      k: 'bd', b: 1, u, vd: 'attribute vec4 buv;attribute vec4 inf;varying vec4 vB;flat varying vec4 vI;varying vec3 vG;', v: 'vB=buv;vI=inf;vG=normal;',
+      k: 'bd', b: 1, u, vd: 'attribute vec4 buv;attribute vec4 inf;varying vec4 vB;flat varying vec4 vI;varying vec3 vG;', v: 'vB=buv*.015625;vI=inf;vG=normal;',
       fd: `varying vec4 vB;flat varying vec4 vI;varying vec3 vG;vec3 xN;const vec3 FR[8]=vec3[8](${FRONTS.map(c => `vec3(${c.map(v => v.toFixed(3))})`)});${SHOP}
 ${ROOFING}
        float bx(vec2 p,vec2 c,vec2 h,vec2 w){vec2 d=smoothstep(h+w,h-w,abs(p-c));return d.x*d.y;}
@@ -395,8 +395,8 @@ ${ROOFING}
         }
       }
     }
-    const out = [], mk = (p, nn, m, extra) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(Int8Array.from(nn, v => v * 127), 3, true)); extra(g); freeGeo(g); const q = new T.Mesh(g, m); q.castShadow = q.receiveShadow = true; this.world.add(q); out.push(q); };
-    if (P.length) mk(P, N, this.dm, g => { g.setAttribute('color', new T.BufferAttribute(Uint8Array.from(K, v => Math.min(255, v * 255 + .5)), 3, true)); g.setAttribute('sz', new T.BufferAttribute(Uint8Array.from(Z), 1)); });
-    if (sP.length) mk(sP, sN, this.sm, g => g.setAttribute('uv', new T.Float32BufferAttribute(sU, 2))); return out;
+    const out = [], mk = (p, nn, m, extra) => { const g = new T.BufferGeometry(), q = pack(new T.Mesh(g, m), p, .005); extra(g, nor4(nn)); freeGeo(g); q.castShadow = q.receiveShadow = true; this.world.add(q); out.push(q); };
+    if (P.length) mk(P, N, this.dm, (g, n) => { const c = new Uint8Array(K.length / 3 * 4).fill(255), b = new T.InterleavedBuffer(n.array, 4); for (let i = 0; i < Z.length; i++) { b.array[i * 4 + 3] = Z[i]; for (let k = 0; k < 3; k++) c[i * 4 + k] = Math.min(255, K[i * 3 + k] * 255 + .5); } g.setAttribute('normal', new T.InterleavedBufferAttribute(b, 3, 0, true)); g.setAttribute('sz', new T.InterleavedBufferAttribute(b, 1, 3)); g.setAttribute('color', new T.BufferAttribute(c, 4, true)); });
+    if (sP.length) mk(sP, sN, this.sm, (g, n) => { g.setAttribute('normal', n); g.setAttribute('uv', new T.Float32BufferAttribute(sU, 2)); }); return out;
   }
 }

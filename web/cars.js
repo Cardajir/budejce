@@ -1,5 +1,5 @@
 // Osobní auta: 30 nejprodávanějších modelů v ČR ve skutečných rozměrech. Karoserie je vlastní, bez log výrobců.
-import {freeGeo, part} from './mem.js';
+import {freeGeo, part, nor4} from './mem.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -71,8 +71,7 @@ function carGeo(c, lod) {
   let g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('q', new T.Float32BufferAttribute(Q, 4)); g.setIndex(I); g.computeVertexNormals();
   // společné hrany boků a čel: stejná normála, aby roh nebyl zlomený
   { const N = g.attributes.normal, M = new Map(), K = i => P.slice(i * 3, i * 3 + 3).map(v => Math.round(v * 500)).join(); for (let i = 0; i < N.count; i++) { if (Math.abs(Q[i * 4 + 2]) < E - 1e-3) continue; const k = K(i); (M.get(k) || M.set(k, []).get(k)).push(i); } const v = new T.Vector3(); for (const l of M.values()) if (l.length > 1) { v.set(0, 0, 0); for (const i of l) v.add(new T.Vector3().fromBufferAttribute(N, i)); v.normalize(); for (const i of l) N.setXYZ(i, v.x, v.y, v.z); } }
-  g = g.toNonIndexed();
-  const tag = (g, e, cx = 0, cz = 0) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const n = g.attributes.position.count; if (!g.attributes.q) { const q = new Float32Array(n * 4); for (let i = 0; i < n; i++) q.set([cx, wr, cz, 0], i * 4); g.setAttribute('q', new T.BufferAttribute(q, 4)); } g.setAttribute('em', new T.BufferAttribute(new Float32Array(n).fill(e), 1)); return g; };
+  const tag = (g, e, cx = 0, cz = 0) => { g.deleteAttribute('uv'); const n = g.attributes.position.count; if (!g.index) g.setIndex(Array.from({length: n}, (_, i) => i)); if (!g.attributes.q) { const q = new Float32Array(n * 4); for (let i = 0; i < n; i++) q.set([cx, wr, cz, 0], i * 4); g.setAttribute('q', new T.BufferAttribute(q, 4)); } g.setAttribute('em', new T.BufferAttribute(new Float32Array(n).fill(e), 1)); return g; };
   const G = [tag(g, 0)], sg = [26, 14, 8][lod], turn = g => g.rotateZ(Math.PI / 2);
   // em: 1 pneumatika, 2 ráfek, 3 díl v barvě vozu, 4 černý plast, 5 tmavý prostor, 6 kotouč
   for (const z of [-wz, wz]) for (const s of [-1, 1]) {
@@ -94,7 +93,7 @@ function carGeo(c, lod) {
     if (!lod) { for (const s of [-1, 1]) { const bp = lerp(zt, zc, .52); for (const z of [bp - .17, lerp(zt, bp, .3) + .16]) G.push(tag(new T.CapsuleGeometry(.012, .15, 2, 6).rotateX(Math.PI / 2).translate(s * (HW * .985), belt * .86, z), 3)); if (c.body == 'wagon' || c.body == 'suv' || c.body == 'box') G.push(tag(new T.CapsuleGeometry(.014, zr0 - zr1 - .45, 2, 6).rotateX(Math.PI / 2).translate(s * HW * .67, c.H - .022, (zr0 + zr1) / 2), 4)); G.push(tag(new T.BoxGeometry(.56, .014, .018).rotateZ(s * .03).rotateY(s * .1).translate(s * .3, top(zc - .06) + .03, zc - .1 ), 4)); }
       G.push(tag(new T.ConeGeometry(.03, .07, 5).scale(.7, 1, 2).translate(0, c.H + .02, zr1 + .2), 3)); G.push(tag(new T.BoxGeometry(HW * 1.24, .024, .13).translate(0, top(zr1) - .03, zr1 - .03), 3)); }
   }
-  return mergeGeometries(G);
+  const o = mergeGeometries(G); o.setAttribute('normal', nor4(o.attributes.normal.array)); return o;
 }
 
 const GLSL = `varying vec4 vQ;varying vec3 vN,vL;flat varying float vE;flat varying float vB,vS;varying vec3 vV;uniform vec4 cA,cB,cS,cT;

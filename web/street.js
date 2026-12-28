@@ -47,15 +47,20 @@ const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attribut
 export const box = (w, h, d, x, y, z, c) => col(new T.BoxGeometry(w, h, d).translate(x, y, z), c);
 export const cyl = (r, h, x, y, z, c, s = 7) => col(new T.CylinderGeometry(r, r, h, s).translate(x, y, z), c);
 
-// rozdělí instance do čtverců, které se dají schovat podle vzdálenosti
+// rozdělí instance do čtverců, které se schovávají podle vzdálenosti; síť čtverce vznikne, až je poprvé na dohled, a po čase mimo dohled se uvolní (Lazy)
 export function tiled(items, geo, mat, cells, dist, set, shadow = true, TS = 500) {
-  const m = new Map(), M = new T.Matrix4(), out = new T.Group();
+  const m = new Map(), out = new T.Group(); out.matrixAutoUpdate = false;
   for (const it of items) { const k = Math.floor(it[0] / TS) * 1000 + Math.floor(it[1] / TS); (m.get(k) || m.set(k, []).get(k)).push(it); }
-  for (const l of m.values()) {
-    const h = new T.InstancedMesh(geo, mat, l.length); let x = 0, z = 0; l.forEach((it, i) => { set(M, it); h.setMatrixAt(i, M); x += it[0]; z -= it[1]; });
-    h.computeBoundingSphere(); h.castShadow = shadow; h.receiveShadow = true; h.visible = false; out.add(h); cells.push({hi: h, x: x / l.length, z: z / l.length, d: dist});
-  }
+  const src = {geo, mat, set, shadow, out}; for (const l of m.values()) { let x = 0, z = 0; for (const it of l) { x += it[0]; z -= it[1]; } cells.push(new Lazy(l, src, x / l.length, z / l.length, dist)); }
   return out;
+}
+const LM = new T.Matrix4();
+class Lazy {
+  constructor(l, src, x, z, d) { this.l = l; this.s = src; this.x = x; this.z = z; this.d = d; this.hi = null; this.off = 0; }
+  show(on) {
+    if (on) { this.off = 0; if (!this.hi) { const {l, s} = this, h = this.hi = new T.InstancedMesh(s.geo, s.mat, l.length); l.forEach((it, i) => { s.set(LM, it); h.setMatrixAt(i, LM); }); h.computeBoundingSphere(); h.castShadow = s.shadow; h.receiveShadow = true; h.matrixAutoUpdate = false; s.out.add(h); } this.hi.visible = true; }
+    else if (this.hi) { this.hi.visible = false; if (++this.off > 900) { this.s.out.remove(this.hi); this.hi.dispose(); this.hi = null; } }
+  }
 }
 
 export function wires(net, zat, std, cells) {
