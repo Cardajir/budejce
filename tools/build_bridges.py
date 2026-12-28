@@ -13,7 +13,7 @@ LON0, LAT0 = 14.4741, 48.97475; KX = 111320 * math.cos(math.radians(LAT0)); KY =
 C = json.load(open(OUT + 'city.json')); X0, X1, Y0, Y1 = C['bounds']; CELL, NX, NY, BASE = C['cell'], C['nx'], C['ny'], C['baseAlt']
 DMR = np.load('/tmp/cuzk/dmr5g.npy', mmap_mode='r'); DMP = np.load('/tmp/cuzk/dmp.npy', mmap_mode='r')
 HT = np.fromfile(OUT + 'terrain.bin', np.int16).reshape(NY, NX) / 100.
-NET = json.load(open(OUT + 'net.json')); M = 4   # díly jemného terénu na jednu buňku
+NET = json.load(open(OUT + 'net.json')); M = 4; TOL = .5   # díly jemného terénu na jednu buňku, dovolená odchylka hrubé sítě v metrech
 
 def raw(A, x, y):
     i = np.clip(np.asarray(x) - X0, 0, A.shape[1] - 1).astype(int); j = np.clip(np.asarray(y) - Y0, 0, A.shape[0] - 1).astype(int); return A[j, i] - BASE
@@ -117,8 +117,12 @@ for i, (P, t) in enumerate(decks):
                 if 0 <= ii < NX - 1 and 0 <= jj < NY - 1 and z.intersects(box(X0 + ii * CELL, Y0 + jj * CELL, X0 + (ii + 1) * CELL, Y0 + (jj + 1) * CELL)): cells.add((ii, jj))
 print('mostů', len(D), collections.Counter((d['k'], d['t']) for d in D))
 
-# --- jemný terén kolem mostů: síť po 25/M m, na okraji oblasti navazuje na hrubou
-st = CELL / M; F = {}; SM = {}
+# --- jemný terén kolem mostů a všude, kde hrubá síť stírá břehy, náspy a svahy: síť po 25/M m, na okraji oblasti navazuje na hrubou
+st = CELL / M; F = {}; SM = {}; nb_ = len(cells); cc = int(CELL); yc = np.arange(DMR.shape[0]) + .5 + Y0; xc = np.arange(DMR.shape[1]) + .5 + X0
+for jj in range(NY - 1):   # odchylka hrubé sítě od výškopisu, ve 3 % plochy buňky větší než TOL
+    ys = np.s_[jj * cc:(jj + 1) * cc]; q = np.abs(np.asarray(DMR[ys], float) - BASE - coarse(xc, yc[ys][:, None])); k = q.shape[1] // cc
+    for ii in np.nonzero(np.percentile(q[:, :k * cc].reshape(q.shape[0], k, cc).transpose(1, 0, 2).reshape(k, -1), 97, axis=1) > TOL)[0]: cells.add((int(ii), jj))
+print('buněk u mostů', nb_, 'celkem', len(cells))
 def fine(ii, jj):
     a, b = int(ii * CELL) - 8, int(jj * CELL) - 8; q = np.asarray(DMR[max(0, b):b + int(CELL) + 17, max(0, a):a + int(CELL) + 17], float) - BASE; g = gaussian_filter(q, 1.); k = np.arange(M + 1) * st; J = np.clip(np.round(k + 8 - .5 + min(0, b)).astype(int), 0, g.shape[0] - 1); I = np.clip(np.round(k + 8 - .5 + min(0, a)).astype(int), 0, g.shape[1] - 1); return g[np.ix_(J, I)]
 for c in cells: F[c] = fine(*c)
@@ -154,8 +158,20 @@ for j in range(NY):
 bad = np.isnan(WL); print('uzlů s vodou', (~bad).sum()); ix = distance_transform_edt(bad, return_indices=True)[1]; WL = WL[tuple(ix)]
 WL = np.round(WL * 100).astype(int); WL[distance_transform_edt(bad) > 3.1] = 0
 open(OUT + 'level.bin', 'wb').write(WL.astype('<i2').tobytes())
+# paty domů podle výsledného terénu
+bb = C['bins']['buildings']; fb = bytearray(open(OUT + 'buildings.bin', 'rb').read()); ga = lambda k, t: np.frombuffer(fb, t, bb[k][2], bb[k][0]); c_, nr_, rl_, rp_ = ga('c', '<i4').reshape(-1, 2) / 100., ga('nr', bb['nr'][1].replace('u1', 'u1')), ga('rl', '<' + bb['rl'][1] if bb['rl'][1] != 'u1' else 'u1'), ga('rp', '<i2').reshape(-1, 2) / 100.
+def land(x, y):
+    h = coarse(x, y); i = np.clip(((x - X0) / CELL).astype(int), 0, NX - 2); j = np.clip(((y - Y0) / CELL).astype(int), 0, NY - 2)
+    for n in range(len(x)):
+        g = F.get((int(i[n]), int(j[n])))
+        if g is None: continue
+        u = (x[n] - X0) / st - i[n] * M; v = (y[n] - Y0) / st - j[n] * M; a = min(M - 1, int(u)); b = min(M - 1, int(v)); s = u - a; t = v - b; h[n] = g[b, a] + (g[b, a + 1] - g[b, a]) * s + (g[b + 1, a] - g[b, a]) * t if s + t <= 1 else g[b + 1, a + 1] + (g[b + 1, a] - g[b + 1, a + 1]) * (1 - s) + (g[b, a + 1] - g[b + 1, a + 1]) * (1 - t)
+    return h
+rs_ = np.r_[0, np.cumsum(nr_.astype(int))]; ps_ = np.r_[0, np.cumsum(rl_.astype(int))]; zz = np.array([land(*(rp_[ps_[rs_[k]]:ps_[rs_[k] + 1]] + c_[k]).T).min() - .2 for k in range(len(c_))]); old = ga('z', '<i2') / 100.
+print('paty domů, změna v metrech, percentily', np.round(np.percentile(zz - old, [0, 1, 10, 50, 90, 99, 100]), 2)); o_ = bb['z'][0]; fb[o_:o_ + len(zz) * 2] = np.round(zz * 100).astype('<i2').tobytes(); open(OUT + 'buildings.bin', 'wb').write(fb)
 bank = np.concatenate(rings); lv = WL[np.clip(((bank[:, 1] - Y0) / CELL + .5).astype(int), 0, NY - 1), np.clip(((bank[:, 0] - X0) / CELL + .5).astype(int), 0, NX - 1)] / 100.; print('břeh nad hladinou, percentily', np.round(np.percentile(coarse(*bank.T) - lv, [2, 10, 25, 50, 75, 90, 98]), 2))
-json.dump(dict(decks=D, m=M, cells=[[int(i), int(j)] for i, j in F], fine=[np.round(g * 100).astype(int).ravel().tolist() for g in F.values()]), open(OUT + 'bridges.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump(dict(decks=D, m=M, nf=len(F)), open(OUT + 'bridges.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+K_ = sorted(F, key=lambda q: (q[1], q[0])); open(OUT + 'fine.bin', 'wb').write(np.array(K_, '<i2').tobytes() + np.round(np.array([F[q] for q in K_]) * 100).astype('<i2').tobytes())   # čísla buněk, pak jejich výšky
 print(os.path.getsize(OUT + 'bridges.json') // 1024, 'kB')
 for d in D:
     if d['n'] or d['q'] > 7: print(d['n'], d['k'], d['t'], d['o'], d['e'], 'c', d['c'], 'pil', d['s'], 'q', d['q'], 'h', d['h'][0], d['h'][len(d['h']) // 2], d['h'][-1])

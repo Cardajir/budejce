@@ -54,10 +54,12 @@ export class Streets {
     if (best) this.live.set(best[1], this.make(best[1]));
     for (const [k, g] of this.live) { const v = want.has(k); if (!v && this.live.size > 60) { for (const m of g) { this.world.remove(m); m.geometry.dispose(); } this.live.delete(k); } else for (const m of g) m.visible = v; }
   }
+  // vede úsek přes jemný terén? pak se musí dělit hustěji, aby z něj země neprosvítala
+  rough(A, B, L) { if (this.fine) for (let k = 0, n = Math.ceil(L / 10); k <= n; k++) if (this.fine(lerp(A[0], B[0], k / n), lerp(A[1], B[1], k / n))) return true; return false; }
   make(k) {
     const P = [], G = [], wP = [], wG = [], wN = [], z0 = this.zat, segs = this.cells.get(k);
     for (const s of segs) {
-      const {A, B, L, r, w} = s, c = r[1], hd = Math.atan2(B[1] - A[1], B[0] - A[0]), z = (x, y) => z0(x, y, hd, r[9] > 0 ? 0 : 1), n = Math.ceil(L / (this.fine?.(A[0], A[1]) || this.fine?.(B[0], B[1]) ? 4 : 9)), at = (t, o, h) => { const x = lerp(A[0], B[0], t) + lerp(A[2], B[2], t) * o, y = lerp(A[1], B[1], t) + lerp(A[3], B[3], t) * o; return [x, z(x, y) + h, -y]; };
+      const {A, B, L, r, w} = s, c = r[1], hd = Math.atan2(B[1] - A[1], B[0] - A[0]), z = (x, y) => z0(x, y, hd, r[9] > 0 ? 0 : 1), n = Math.ceil(L / (this.rough(A, B, L) ? 4 : 9)), at = (t, o, h) => { const x = lerp(A[0], B[0], t) + lerp(A[2], B[2], t) * o, y = lerp(A[1], B[1], t) + lerp(A[3], B[3], t) * o; return [x, z(x, y) + h, -y]; };
       if (r[9] > 0 && c > 7) {   // povrch lávky kreslí bridges.js
         continue;
       }

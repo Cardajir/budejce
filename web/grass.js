@@ -27,10 +27,10 @@ export class Grass {
   constructor({world, patch, std, HT, decks, NX, NY, CELL, bounds, roads, water, buildings, tiles, TX, base, mobile}) {
     Object.assign(this, {roads, water, b: buildings, tiles, TX, base, bounds});
     const h = new T.DataTexture(HT, NX, NY, T.RedIntegerFormat, T.ShortType); h.internalFormat = 'R16I'; h.needsUpdate = true;
-    const M = decks.M + 1, it = (a, w, h) => { const t = new T.DataTexture(a, w, h, T.RedIntegerFormat, T.ShortType); t.internalFormat = 'R16I'; t.unpackAlignment = 1; t.needsUpdate = true; return t; }, fa = new Int16Array(decks.fine.length * M * M); decks.fine.forEach((f, i) => fa.set(f, i * M * M));   // jemný terén kolem mostů
+    const M = decks.M + 1, it = (a, w, h) => { const t = new T.DataTexture(a, w, h, T.RedIntegerFormat, T.ShortType); t.internalFormat = 'R16I'; t.unpackAlignment = 1; t.needsUpdate = true; return t; }, fh = Math.ceil(decks.fine.length / 64), fa = new Int16Array(fh * 64 * M * M); fa.set(decks.fz);   // jemný terén, 64 buněk v řádku textury
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = S; this.g = this.cv.getContext('2d');
     this.map = new T.CanvasTexture(this.cv); this.map.flipY = false; this.map.colorSpace = T.SRGBColorSpace; this.map.generateMipmaps = false; this.map.minFilter = T.LinearFilter;
-    this.u = {gMap: {value: this.map}, gWin: {value: new T.Vector3(1e9, 1e9, W)}, hMap: {value: h}, hG: {value: new T.Vector4(bounds[0], bounds[2], CELL, NX)}, fiMap: {value: it(decks.fi, NX, NY)}, fMap: {value: it(fa, M * M, decks.fine.length)}};
+    this.u = {gMap: {value: this.map}, gWin: {value: new T.Vector3(1e9, 1e9, W)}, hMap: {value: h}, hG: {value: new T.Vector4(bounds[0], bounds[2], CELL, NX)}, fiMap: {value: it(decks.fi, NX, NY)}, fMap: {value: it(fa, 64 * M * M, fh)}};
     this.group = new T.Group(); this.key = '';
     this.index();
     // blízký prstenec hustý, vzdálený řidší s širšími stébly
@@ -44,7 +44,7 @@ export class Grass {
          float gh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
          float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
          float hAt(ivec2 i){return float(texelFetch(hMap,i,0).r);}
-         float fAt(ivec2 i,int k){return float(texelFetch(fMap,ivec2(i.y*${M}+i.x,k),0).r);}`,
+         float fAt(ivec2 i,int k){return float(texelFetch(fMap,ivec2(k%64*${M * M}+i.y*${M}+i.x,k/64),0).r);}`,
         v: `vG=vec3(0.);vC=vec3(0.);{float st=${st};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=mod(off-c0,${n}.)-${n / 2}.+c0;
          float q=gh(mod(k,977.));vec2 p=(k+vec2(q,gh(mod(k,977.)+31.7)))*st;float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
          vec2 uv=(p-gWin.xy)/gWin.z;vec3 col=vec3(0.);float ok=0.;

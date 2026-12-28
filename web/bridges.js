@@ -12,9 +12,9 @@ const SPECIAL = {
 };
 
 export class Decks {
-  constructor(J, level, {X0, Y0, CELL, NX, NY, ground}) {
-    Object.assign(this, {X0, Y0, CELL, NX, NY, M: J.m, level}); this.fi = new Int16Array(NX * NY).fill(-1); this.fine = J.fine.map(a => Int16Array.from(a)); this.cells = J.cells;
-    J.cells.forEach(([i, j], k) => { this.fi[j * NX + i] = k; }); this.grid = new Map(); this.ground = ground;
+  constructor(J, fine, level, {X0, Y0, CELL, NX, NY, ground}) {
+    Object.assign(this, {X0, Y0, CELL, NX, NY, M: J.m, level}); this.fi = new Int16Array(NX * NY).fill(-1); const m = (J.m + 1) ** 2, c = new Int16Array(fine, 0, J.nf * 2); this.fz = new Int16Array(fine, J.nf * 4); this.fine = Array.from({length: J.nf}, (_, k) => this.fz.subarray(k * m, k * m + m));
+    for (let k = 0; k < J.nf; k++) this.fi[c[k * 2 + 1] * NX + c[k * 2]] = k; this.grid = new Map(); this.ground = ground;
     this.D = J.decks.map((d, id) => this.deck(d, id));
   }
   deck(d, id) {
@@ -27,7 +27,7 @@ export class Decks {
     for (let i = Math.floor(D.box[0] / 40); i <= D.box[2] / 40; i++) for (let j = Math.floor(D.box[1] / 40); j <= D.box[3] / 40; j++) { const k = i * 4096 + j; (this.grid.get(k) || this.grid.set(k, []).get(k)).push(D); }
     return D;
   }
-  // terén: kolem mostů jemná síť 6 m, jinde hrubá 25 m
+  // terén: kolem mostů, na březích, náspech a svazích jemná síť 6 m, jinde hrubá 25 m
   land(x, y) {
     const fx = clamp((x - this.X0) / this.CELL, 0, this.NX - 1.001), fy = clamp((y - this.Y0) / this.CELL, 0, this.NY - 1.001), i = fx | 0, j = fy | 0, k = this.fi[j * this.NX + i]; if (k < 0) return this.ground(x, y);
     const M = this.M, F = this.fine[k], u = (fx - i) * M, v = (fy - j) * M, a = Math.min(M - 1, u | 0), b = Math.min(M - 1, v | 0), s = u - a, t = v - b, q = b * (M + 1) + a, A = F[q], B = F[q + 1], C = F[q + M + 1], D = F[q + M + 2]; return (s + t <= 1 ? A + (B - A) * s + (C - A) * t : D + (C - D) * (1 - s) + (B - D) * (1 - t)) / 100;

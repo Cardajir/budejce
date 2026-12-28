@@ -1,47 +1,24 @@
 // Známé domy mimo náměstí, vymodelované podle fotografií. Stejná stavebnice (Kit) a materiály jako square.js.
 // Místo a půdorys jsou z mapy, výšky z ČÚZK a z fotografií, drobná výzdoba odhadem od oka.
-import {Kit as Base, M, hex, mix, arch, rect, statue, text} from './square.js';
-
-// volně stojící kvádry (komíny, atiky) jsou vidět i zezadu, ozdoby na zdi zadní stranu nepotřebují
-class Kit extends Base {
-  su = 1; sv = 1;   // poměr, kterým se průčelí vykreslené z fotografie dorovná na skutečnou šířku a výšku
-  w(u, d, h) { return super.w(u * this.su, d, h * this.sv); }
-  box(u0, u1, d0, d1, h0, h1, col, k = 0, bot = true) { super.box(u0, u1, d0, d1, h0, h1, col, k, bot); if (d0 <= -.4) this.quad(this.w(u0, d0, h0), this.w(u1, d0, h0), this.w(u1, d0, h1), this.w(u0, d0, h1), this.n(0, -1, 0), col, k); }
-}
-// ---------- společné díly
-// svislá stěna délky L a výšky H s okny; okno = {u, y, w, h, r vzepětí oblouku, t druh skla, m členění}
-function face(K, L, H, ws, {c, k = M.BOSS, rev = c, h0 = -1.5, dp = -.32}) {
-  K.prism([[0, h0], [L, h0], [L, H], [0, H]], ws.map(q => q.r ? arch(q.u, q.y, q.w, q.h - q.r, q.r, 10) : rect(q.u, q.y, q.w, q.h)), dp, 0, c, k, rev);
-  ws.forEach((q, i) => K.glass(q.u, q.y - .04, q.w + .08, q.h + .08, dp + .1, q.t ?? 5, (i * .377 + L * .13) % 1, q.m ?? 2));
-}
-// šambrána, parapet a nadokenní římsa nebo trojúhelník
-function trim(K, q, t, {ped = 0, sill = 1, f = .16} = {}) {
-  const a = q.w / 2, y = q.y + q.h; if (q.r) K.prism(arch(q.u, q.y, q.w + f * 2, q.h - q.r, q.r + f, 10), [arch(q.u, q.y, q.w, q.h - q.r, q.r, 10)], 0, .09, t); else { for (const e of [-1, 1]) K.box(q.u + e * (a + f / 2) - f / 2, q.u + e * (a + f / 2) + f / 2, 0, .08, q.y, y + f, t, 0, false); K.box(q.u - a, q.u + a, 0, .08, y, y + f, t); }
-  if (sill) K.box(q.u - a - .22, q.u + a + .22, 0, .2, q.y - .16, q.y, t);
-  if (ped) { const h = y + f + .18, b = a + .42; K.box(q.u - b, q.u + b, 0, .28, h, h + .13, t); if (ped == 2) K.prism([[q.u - b, h + .13], [q.u + b, h + .13], [q.u, h + .13 + b * .42]], [[[q.u - b * .6, h + .2], [q.u + b * .6, h + .2], [q.u, h + .13 + b * .28]]], 0, .26, t); }
-}
-// průběžná římsa: pásy [spodek, vršek, vysazení] od u0 do u1
-const bands = (K, u0, u1, l, t, k = 0) => { for (const [a, b, d] of l) K.box(u0 - d, u1 + d, -.2, d, a, b, t, k); };
-// šikmá plocha střechy z bodů [u, d, h], normála míří vzhůru
-function slope(K, p, c, k) {
-  const q = p.map(a => K.w(...a)), a = q[1].map((v, i) => v - q[0][i]), b = q[q.length - 1].map((v, i) => v - q[0][i]); let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; const l = Math.hypot(...n) * (n[1] < 0 ? -1 : 1); n = n.map(v => v / l);
-  for (let i = 2; i < q.length; i++) K.tri(q[0], q[i - 1], q[i], n, c, k);
-}
-const urn = (K, u, d, h, s, c) => K.lathe(u, d, h, [[.42, 0], [.42, .18], [.2, .3], [.24, .42], [.5, .85], [.56, 1.15], [.44, 1.25], [.5, 1.38], [.25, 1.5], [0, 1.52]].map(q => [q[0] * s, q[1] * s]), 10, c, M.STONE);
-const obelisk = (K, u, d, h, s, c) => { K.box(u - .42 * s, u + .42 * s, d - .42 * s, d + .42 * s, h, h + .3 * s, c); K.lathe(u, d, h + .3 * s, [[.5, 0], [.5, .12], [.36, .2], [.17, 1.75], [.24, 1.8], [.24, 1.9], [0, 1.92]].map(q => [q[0] * s, q[1] * s]), 4, c, 0, Math.PI / 4, true); K.ball(u, d, h + 2.34 * s, .2 * s, c, 0); };
-
-// místní souřadnice domu: F(u0, d0, u1, d1) nastaví rám zdi mezi dvěma body půdorysu (ven je vpravo od směru)
-const xy = ({A, u: [ux, uy]}, u, d) => [A[0] + ux * u + uy * d, A[1] + uy * u - ux * d];
-const site = (K, S, z) => (u0, d0, u1, d1) => K.frame(...xy(S, u0, d0), ...xy(S, u1, d1), z);
-// zábradlí s kuželkami mezi u0 a u1
-function balustrade(K, u0, u1, d, h, t, H = .95, step = .32, post = 3.2) {
-  K.box(u0, u1, d - .16, d + .16, h, h + .14, t); K.box(u0, u1, d - .18, d + .18, h + H - .14, h + H, t); const n = Math.max(1, Math.round((u1 - u0) / post)), w = (u1 - u0) / n; for (let i = 0; i <= n; i++) { const u = Math.max(u0 + .2, Math.min(u1 - .2, u0 + i * w)); K.box(u - .22, u + .22, d - .2, d + .2, h, h + H + .04, t); }
-  for (let i = 0; i < n; i++) for (let u = u0 + i * w + .42; u < u0 + (i + 1) * w - .35; u += step) K.lathe(u, d, h + .14, [[.05, 0], [.1, .22], [.04, .5], [.07, H - .28]], 5, t, 0);
-}
-// kovaná mříž na hřebeni střechy
-const crest = (K, u0, u1, d, h, c, H = .9) => { for (const e of [.12, H * .7]) K.box(u0, u1, d - .02, d + .02, h + e, h + e + .05, c, M.SHEET); const n = Math.round((u1 - u0) / .42); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n; K.box(u - .02, u + .02, d - .02, d + .02, h, h + H * (i % 2 ? .75 : 1), c, M.SHEET); if (i % 2 == 0) K.box(u - .09, u + .09, d - .02, d + .02, h + H * .84, h + H * .9, c, M.SHEET); } for (const u of [u0, u1]) { K.lathe(u, d, h, [[.1, 0], [.05, .3], [.04, H * 2], [.13, H * 2.1], [.03, H * 2.25], [0, H * 2.7]], 6, c, M.SHEET); K.box(u - .28, u + .28, d - .02, d + .02, h + H * 2.32, h + H * 2.4, c, M.SHEET); } };
-const finial = (K, u, d, h, s, c) => K.lathe(u, d, h, [[.3, 0], [.3, .15], [.12, .3], [.34, .6], [.36, .8], [.12, 1.05], [.2, 1.2], [.05, 1.4], [.04, 2.1], [0, 2.15]].map(q => [q[0] * s, q[1] * s]), 8, c, M.SHEET);
-const cols = (K, us, d, h, H, r, t) => { for (const u of us) { K.box(u - r * 1.45, u + r * 1.45, d - r * 1.45, d + r * 1.45, h, h + .22, t); K.lathe(u, d, h + .22, [[r * 1.3, 0], [r * 1.25, .12], [r, .2], [r * .84, H - .62], [r * 1.05, H - .56], [r * .9, H - .5], [r * 1.35, H - .34], [0, H - .34]], 12, t, 0); K.box(u - r * 1.45, u + r * 1.45, d - r * 1.45, d + r * 1.45, h + H - .16, h + H, t); } };
+import {Kit, M, hex, mix, arch, rect, statue, text, face, trim, bands, slope, urn, obelisk, xy, site, balustrade, crest, finial, cols, along, frustum, hip} from './kit.js';
+import jirsik from './lm/jirsik.js';
+import lannova3 from './lm/lannova3.js';
+import lannova45 from './lm/lannova45.js';
+import lannova57 from './lm/lannova57.js';
+import lannova55 from './lm/lannova55.js';
+import prior from './lm/prior.js';
+import solnice from './lm/solnice.js';
+import masnekramy from './lm/masnekramy.js';
+import klaster from './lm/klaster.js';
+import srdcejezisovo from './lm/srdcejezisovo.js';
+import divadlo from './lm/divadlo.js';
+import slavie from './lm/slavie.js';
+import justice from './lm/justice.js';
+import kohinoor from './lm/kohinoor.js';
+import budvar from './lm/budvar.js';
+import arena from './lm/arena.js';
+import stadion from './lm/stadion.js';
+import metropol from './lm/metropol.js';
 
 // ---------- vlakové nádraží (1908, architekt Gustav Kulhavý), podoba po opravě z roku 2024
 // osa u běží od severu k jihu podél Nádražní, d ven do ulice; dům je souměrný kolem u = 58,4
@@ -281,82 +258,7 @@ function waterTower(K, z) {
   for (const f of all(0)) { const l = F(...f), m = l / 2; K.box(m - .55, m + .55, -3, -.75, 34.6, 36.3, tb, M.WOOD); K.glass(m, 35, .7, 1, -.73, 5, .4, 2); steep(K, m - .55, m + .55, -2.6, -.7, 36.3, 39.3, .02, sl, {o: .35, kick: .5}); K.lathe(m, -1.65, 39.2, [[.05, 0], [.03, 1], [0, 1.02]], 5, tb, 8); }
 }
 
-// ---------- začátek Lannovy třídy, jižní strana: Jirsíkův národní dům a sousedé; průčelí na sever, u běží od východu k západu
-// obrys v půdorysu po úsecích: body [u, d], strana i dostane rám zdi a zavolá f(délka, i)
-const along = (F, p, f) => { for (let i = 0; i + 1 < p.length; i++) f(F(...p[i], ...p[i + 1]), i); };
-// valba nebo mansarda nad obdélníkem [u0, u1, d0, d1]: spodní obdélník ve výšce h0, horní zmenšený o e ve výšce h1
-const frustum = (K, [a, b, c, d], h0, e, h1, col, k, e0 = 0) => { const q = (o, h) => [[a + o, d - o, h], [b - o, d - o, h], [b - o, c + o, h], [a + o, c + o, h]], p = q(e0, h0), r = q(e, h1); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; slope(K, [p[i], p[j], r[j], r[i]], col, k); } };
-// valbová střecha s hřebenem podél delší strany
-const hip = (K, [a, b, c, d], h, H, col, k, i = Math.min(b - a, d - c) / 2) => { const u = b - a > d - c, m = u ? (c + d) / 2 : (a + b) / 2, p = u ? [a + i, m, H] : [m, d - i, H], q = u ? [b - i, m, H] : [m, c + i, H]; const A = [a, d, h], B = [b, d, h], C = [b, c, h], D = [a, c, h]; if (u) { slope(K, [A, B, q, p], col, k); slope(K, [B, C, q], col, k); slope(K, [C, D, p, q], col, k); slope(K, [D, A, p], col, k); } else { slope(K, [A, B, p], col, k); slope(K, [B, C, q, p], col, k); slope(K, [C, D, q], col, k); slope(K, [D, A, p, q], col, k); } };
-
-const JD = {A: [413.8, -45], u: [-.99529, .09694], box: [0, 17.5, -27, -8], at: [2, 8, 14], solid: []};
-function jirsik(K, z) {
-  const F = site(K, JD, z), L = 15.47, D = 17, E = 16.6, bl = hex(0x9fb2c2), t = hex(0xc6ccd1), mt = hex(0x2f3231), sl = hex(0x39423f), gr = hex(0x85868a), ir = hex(0x26282a), dk = hex(0x55595c), or = hex(0xb97a52), O = {c: bl, k: 0, rev: t}, s = 4.1, W = L - s;
-  // levá část se vchodem
-  F(0, 0, s, 0); { const m = 2.05, q = [{u: m, y: 4.45, w: 1.4, h: 2.5}, {u: m, y: 8.25, w: 1.4, h: 2.45}, {u: m, y: 13.35, w: 1.35, h: 1.95}]; face(K, s, E, [{u: m, y: 0, w: 1.75, h: 3.25, t: 2}, ...q], O); for (const e of [-1, 1]) { K.box(m + e * 1.35 - .35, m + e * 1.35 + .35, 0, .1, 0, 11.1, t); K.box(m + e * 1.2 - .28, m + e * 1.2 + .28, 0, .09, 12.3, E - .4, t); } K.box(0, s, 0, .16, 11.1, 12.3, t); K.box(m - 1, m + 1, 0, .09, 15.45, E - .4, t); for (const a of q) K.box(m - .95, m + .95, 0, .14, a.y - .16, a.y, t); K.prism(Array.from({length: 16}, (_, i) => [m + Math.cos(i / 8 * Math.PI) * .34, 12.82 + Math.sin(i / 8 * Math.PI) * .44]), [], 0, .06, gr, M.STONE); for (const e of [-1, 1]) K.box(m + e * 1.45 - .5, m + e * 1.45 + .5, 0, .14, -1, .9, gr, M.STONE); text(K, m, 3.55, .42, 'OREL', .1, dk, 0); }
-  // pravá část se třemi osami, nápisem a štítkem
-  F(s, .3, L, .3); { const us = [2.5, 5.7, 8.9], q = us.flatMap(u => [{u, y: 1.35, w: 1.5, h: 2.5}, {u, y: 4.75, w: 1.4, h: 2.35}, {u, y: 8.3, w: 1.4, h: 2.35}, {u, y: 13.3, w: 1.15, h: 2}]); face(K, W, E, q, O); K.box(0, W, 0, .08, -1.5, 1.05, gr, M.STONE);
-    for (const u of [.75, 4.1, 7.3, 10.65]) { K.box(u - .42, u + .42, 0, .2, 0, 10.6, t); K.box(u - .5, u + .5, 0, .28, 10.35, 10.62, t); K.box(u - .5, u + .5, 0, .34, 3.95, 4.3, t); }
-    for (const u of us) { K.box(u - 1.05, u + 1.05, 0, .3, 4.05, 4.18, t); K.box(u - 1.05, u + 1.05, .16, .3, 4.85, 4.97, t); for (let i = -4; i <= 4; i++) K.box(u + i * .235 - .055, u + i * .235 + .055, .18, .28, 4.18, 4.85, t); K.box(u - 1, u + 1, 0, .14, 8.14, 8.3, t); K.box(u - .85, u + .85, 0, .05, 7.35, 7.9, t); K.box(u - .7, u + .7, .05, .06, 7.45, 7.8, bl); K.box(u - .82, u + .82, 0, .14, 13.14, 13.3, t); K.box(u - .75, u + .75, 0, .06, 15.35, 15.5, t); for (const e of [-1, 1]) { K.box(u + e * 1.02 - .16, u + e * 1.02 + .16, 0, .1, 12.25, 15.9, t); K.box(u + e * .66 - .08, u + e * .66 + .08, 0, .05, 13.3, 15.4, t); } }
-    K.box(-.02, W + .02, 0, .32, 10.62, 12.25, t); K.box(-.08, W + .08, 0, .4, 12.2, 12.33, t); text(K, W / 2 + .1, 11.15, .62, 'JIRSÍKŮV NÁRODNÍ DŮM', .32, dk, 0); K.box(0, W, 0, .08, 15.9, E, t);
-    // vlajky restaurace a lezecké stěny
-    for (const [u, c, w] of [[.7, hex(0x7f9440), hex(0x22261c)], [10.5, hex(0x9c2426), hex(0xd8d8d8)]]) { K.box(u - .03, u + .03, .3, 2, 8.35, 8.41, ir, 8); K.box(u - .02, u + .02, .75, 1.9, 4.5, 8.3, c); for (const e of [-1, 1]) K.box(u + e * .025 - .006, u + e * .025 + .006, 1.18, 1.48, 4.9, 7, w); K.box(u - .03, u + .03, .95, 1.7, 7.3, 8, w); } }
-  F(s, 0, s, .3); face(K, .3, E, [], O);
-  // zaoblený arkýř na nároží s terasou
-  const P = [[L, .05], [16, .02], [17.35, -.4], [18.1, -.95], [19.15, -2.5], [19.45, -3.3], [19.4, -4.9], [19.05, -5.75], [18.35, -6.8], [17.75, -7.5], [17.45, -8.3], [17.4, -11], [L, -11]], T0 = 11.75;
-  along(F, P, (l, i) => { const w = [0, 1.15, 0, 1.65, 0, 1.2][i], m = l / 2, q = w ? [{u: m, y: 4.5, w, h: 2.6}, {u: m, y: 8.2, w, h: 2.45}] : []; if (w) q.push({u: m, y: 1.3, w, h: 2.4}); face(K, l + .02, T0, q, {c: w || i > 7 ? bl : t, k: 0, rev: t}); K.box(-.02, l + .04, 0, .08, -1.5, 1.05, gr, M.STONE); for (const a of q) K.box(m - w / 2 - .1, m + w / 2 + .1, 0, .15, a.y - .15, a.y, t); bands(K, 0, l, [[7.55, 7.68, .12], [3.95, 4.1, .1], [10.95, 11.2, .06], [T0 - .25, T0 - .05, .3], [T0 - .05, T0 + .05, .42]], t);
-    const n = Math.max(1, Math.round(l / .46)), H = i > 9 ? .8 : 1.15; K.prism([[0, T0], [l, T0], [l, T0 + H], [0, T0 + H]], [], -.2, .02, t, 0, null, true); for (let j = 0; j < n; j++) { const u = (j + .5) * l / n; K.box(u - .13, u + .13, .02, .03, T0 + .28, T0 + H - .28, mix(bl, [0, 0, 0], .1), 0, false); } bands(K, 0, l, [[T0 + H - .1, T0 + H + .03, .06]], t); });
-  F(0, 0, L, 0); for (let i = 1; i < P.length - 1; i++) K.tri(K.w(L, -11, T0), K.w(...P[i], T0), K.w(...P[i + 1], T0), K.n(0, 0, 1), dk, M.SHEET);
-  // západní štítová stěna nad terasou, zadní a východní stěna
-  F(L, 0, L, -D); { const q = [{u: 8.2, y: 12.9, w: 2, h: 1.5, m: 2}, {u: 12.6, y: 13, w: 1.05, h: 1.5}, {u: 15.4, y: 12.4, w: 1, h: 2.4}, {u: 15.4, y: 8.4, w: .85, h: 1.8}, {u: 15.4, y: 4.9, w: .85, h: 1.8}]; face(K, D, E, q, O); for (const a of q) trim(K, a, t, {f: .13}); K.box(12, D, 0, .06, 11.4, 11.9, t); K.box(0, .7, 0, .08, 12, E, t); K.box(D - .45, D + .05, 0, .08, 0, E, t); for (const u of [6.4, 10]) K.box(u - .25, u + .25, 0, .08, 12, 16, t); K.box(0, D, 0, .1, 16.05, E, t); }
-  F(L, -D, 0, -D); face(K, L, E, [1.8, 5, 8.2, 11.4, 13.8].map(u => ({u, y: 14, w: 1.1, h: 1.5})), O); F(0, -D, 0, 0); face(K, D, E, [], O);
-  // střecha: plechová mansarda, nad ní nízká valba
-  F(0, 0, L, 0); const R = [0, L, -D, .3]; K.box(-.1, L + .62, -D - .62, .92, E - .06, E + .06, mix(t, [0, 0, 0], .25), 0); frustum(K, R, E + .06, .15, E + .95, mt, M.SEAM, -.68); frustum(K, R, E + .95, .95, 20.7, mt, M.SEAM, .15); { const q = [.8, L - .8, -D + .8, -.5]; K.box(q[0], q[1], q[2], q[3], 20.6, 20.75, ir, M.SHEET); hip(K, q, 20.74, 23.1, sl, M.SLATE); }
-  // žlab a svody
-  for (const u of [s, L]) { K.box(u - .06, u + .06, .32, .44, 0, 15.6, ir, 8); K.limb([u, .4, 15.6], [u, .95, 16.45], .07, .07, ir, 8, 6); }
-  // štítek mezi dvěma oblými vikýři
-  F(s, 0, L, 0); { const m = W / 2 - .3; K.box(m - 2.7, m + 2.7, -1.2, .28, E + .75, E + 1.25, t); K.prism([[m - 2.25, E + 1.25], [m + 2.25, E + 1.25], [m + 2.25, E + 1.95], ...arch(m, E + 1.95, 4.1, 0, 1.05, 14).slice(2), [m - 2.25, E + 1.95]], [], -1.3, .1, bl); K.prism(arch(m, E + 1.95, 4.5, 0, 1.25, 14), [arch(m, E + 1.94, 3.9, 0, .95, 14)], -1.3, .24, t); K.prism(arch(m, E + 1.95, 3.3, 0, .75, 14), [arch(m, E + 1.95, 3.05, .01, .62, 14)], .1, .15, t); for (const e of [-1, 1]) { K.box(m + e * 2.4 - .28, m + e * 2.4 + .28, -.6, .26, E + 1.25, E + 2, t); K.ball(m + e * 2.4, -.12, E + 2.32, .34, t, 0, 1, 10); const u = m + e * 4.05; K.prism([...arch(u, E + 1.1, 1.5, 1.5, .7, 10)], [arch(u, E + 1.35, 1.1, 1.15, .55, 10)], -2, .12, t); K.glass(u, E + 1.3, 1.15, 1.75, -.25, 5, .3, 2); K.prism(arch(u, E + 1, 1.62, 1.62, .78, 10), [arch(u, E + 1, 1.5, 1.6, .7, 10)], -2.2, .2, mt, M.SHEET); } }
-  F(L, 0, L, -D); for (const u of [5.9, 8.3, 10.6, 12.6, 15.1]) { K.box(u - .62, u + .62, -1.6, -.2, E + 1.35, E + 3.35, mt, M.SHEET); K.glass(u, E + 1.5, .95, 1.65, -.18, 5, u / 20, 1); K.box(u - .7, u + .7, -1.7, -.05, E + 3.35, E + 3.45, mt, M.SHEET); }
-  F(0, 0, L, 0); K.box(3.4, 4.6, -7.2, -6.2, 21.5, 24.1, hex(0x8a5a48), M.BRICK); for (const u of [11, 11.5, 12]) K.box(u - .06, u + .06, -8.6, -8.4, 22.8, 24.6, t, 8);
-  // sál za domem a nízký přístavek
-  { const q = [2, L - .1, -30.4, -D]; along(F, [[q[1], q[3]], [q[1], q[2]], [q[0], q[2]], [q[0], q[3]]], (l, i) => face(K, l, 13.2, i == 1 ? [] : [2.5, 5.5, 8.5, 11].map(u => ({u, y: 9.6, w: 1.1, h: 1.7})), {c: or, k: 0})); F(0, 0, L, 0); K.box(q[0] - .2, q[1] + .2, q[2] - .2, q[3], 13.2, 13.4, dk, M.SHEET); hip(K, [q[0] - .2, q[1] + .2, q[2] - .2, q[3]], 13.4, 14.1, sl, M.SEAM, 5); }
-  { const q = [-6.3, 2, -30.2, -18.2]; along(F, [[q[1], q[3]], [q[1], q[2]], [q[0], q[2]], [q[0], q[3]], [q[1], q[3]]], (l, i) => face(K, l, 8.4, i ? [1.8, 5].filter(u => u < l - 1).flatMap(u => [{u, y: 1.2, w: 1.2, h: 1.6}, {u, y: 5, w: 1.2, h: 1.6}]) : [], {c: hex(0xb9b6ac), k: 0})); F(0, 0, L, 0); K.box(q[0] - .15, q[1], q[2] - .15, q[3] + .15, 8.35, 8.5, dk, M.SHEET); }
-}
-
-// růžový dům se dvěma oblými arkýři a balkony, čp. 3 podle fotografie z roku 2018
-const LR = {A: [429, -46.3], u: [-.99637, .08521], box: [2, 13, -14, -2], at: [2, 8, 13], solid: []};
-function pinkBays(K, z) {
-  const F = site(K, LR, z), L = 15.25, D = 15, E = 17, c = hex(0xbfa6a4), t = hex(0xc9b8b5), rd = hex(0x7e1f1c), ir = hex(0x2a2728), ti = hex(0x55332c), O = {c, k: 0, rev: t};
-  F(0, 0, L, 0); const sh = [{u: 2.3, y: .75, w: 2.9, h: 2.5, t: 1}, {u: 5.6, y: 0, w: 1.6, h: 3.25, t: 2}, {u: 9, y: .75, w: 2.9, h: 2.5, t: 1}, {u: 12.9, y: .75, w: 2.9, h: 2.5, t: 1}], hi = [{u: .85, y: 13.2, w: .6, h: 2.2, m: 1}, {u: 3.4, y: 12.7, w: 1.4, h: 2.7}, {u: L / 2, y: 13.2, w: 1.5, h: 2.2}, {u: L - 3.4, y: 12.7, w: 1.4, h: 2.7}, {u: L - .85, y: 13.2, w: .6, h: 2.2, m: 1}], mid = [5.1, 8.7].flatMap(y => [{u: .75, y, w: .55, h: 2.2, m: 1}, {u: L / 2, y: y - .5, w: 1.6, h: 2.7}, {u: L - .75, y, w: .55, h: 2.2, m: 1}]);
-  face(K, L, E, [...sh, ...hi, ...mid], O); for (const q of [...hi, ...mid]) if (q.w != 1.4 && q.w != 1.6) K.box(q.u - q.w / 2 - .1, q.u + q.w / 2 + .1, 0, .13, q.y - .13, q.y, t);
-  // výkladce cukrárny
-  K.box(0, L, 0, .06, -1, .75, hex(0x5a3f3a), M.BRICK); for (const q of sh) for (const e of [-1, 1]) K.box(q.u + e * (q.w / 2 + .12) - .12, q.u + e * (q.w / 2 + .12) + .12, 0, .12, 0, 3.3, rd, M.WOOD); K.box(.2, L - .2, 0, .22, 3.3, 4.15, rd, M.WOOD); K.box(.2, L - .2, .22, .24, 3.36, 3.42, hex(0xb8902f)); K.box(.2, L - .2, .22, .24, 4.03, 4.09, hex(0xb8902f)); text(K, 9.6, 3.52, .4, 'CUKRÁRNA', .22, hex(0xc9a13c), 0);
-  bands(K, 0, L, [[4.2, 4.4, .12], [E - .45, E - .3, .12], [E - .3, E - .05, .3]], t);
-  // arkýře ve dvou patrech, nahoře zděný balkon
-  for (const m of [3.4, L - 3.4]) { const r = 1.75, dp = 1.15, n = 7, p = i => { const a = Math.PI * (1 - i / n); return [m + Math.cos(a) * r, Math.max(0, Math.sin(a)) ** .75 * dp]; }; for (let i = 0; i < n; i++) { const l = F(...p(i), ...p(i + 1)), q = i % 2 && i ? [{u: l / 2, y: 5.1, w: l - .16, h: 2.2, m: 1}, {u: l / 2, y: 8.7, w: l - .16, h: 2.2, m: 1}] : []; face(K, l + .01, 12.4, q, {c, k: 0, rev: t, h0: 4.3, dp: -.15}); bands(K, 0, l, [[12.15, 12.4, .12], [4.3, 4.5, .1]], t); K.prism([[0, 12.4], [l, 12.4], [l, 13.4], [0, 13.4]], [], -.14, .03, c, 0, null, true); K.box(0, l, -.18, .07, 13.36, 13.46, t); K.box(.12, l - .12, .03, .05, 12.65, 13.15, t, 0, false); }
-    F(0, 0, L, 0); K.lathe(m, 0, 3.75, [[.2, 0], [.9, .15], [1.3, .55]], 14, t, 0); K.box(m - 1.3, m + 1.3, -.1, .9, 12.35, 12.42, t); }
-  // kované balkony mezi arkýři, ve druhém patře s truhlíky
-  for (const y of [4.45, 8]) { const a = 4.9, b = L - 4.9; K.box(a, b, 0, 1.15, y - .16, y, t); for (const h of [.12, .95]) K.box(a, b, 1.08, 1.12, y + h, y + h + .04, ir, 8); for (let u = a; u <= b; u += .13) K.box(u - .012, u + .012, 1.09, 1.11, y, y + .95, ir, 8, false); if (y < 5) for (let u = a + .2; u < b; u += .26) K.ball(u, 1.2, y + .75 + Math.sin(u * 7) * .06, .2 + Math.sin(u * 13) * .04, hex(0x35502a), 0, 1.3, 6); }
-  F(L, 0, L, -D); face(K, D, E, [], O); K.prism([[0, E], [D, E], [D / 2, 22.8]], [], -.3, 0, c); F(0, -D, 0, 0); face(K, D, E, [], O); K.prism([[0, E], [D, E], [D / 2, 22.8]], [], -.3, 0, c); F(L, -D, 0, -D); face(K, L, E, [2, 5.6, 9.6, 13].flatMap(u => [1.5, 5.1, 8.7, 13].map(y => ({u, y, w: 1.2, h: 1.9}))), O);
-  F(0, 0, L, 0); for (const [d, e] of [[.65, 1], [-D - .5, -1]]) slope(K, [[0, d, E - .05], [L, d, E - .05], [L, -D / 2, 22.9], [0, -D / 2, 22.9]], ti, M.TILE);
-  // trojúhelníkové vikýře
-  for (let i = 0; i < 6; i++) { const u = 1.6 + i * 2.42, h = 18.3; K.prism([[u - .75, h], [u + .75, h], [u, h + 1.7]], [[[u - .5, h + .12], [u + .5, h + .12], [u, h + 1.2]]], -2, -.75, ti, M.WOOD); K.prism([[u - .5, h + .12], [u + .5, h + .12], [u, h + 1.2]], [], -1.1, -.95, hex(0x8a9298)); for (const e of [-1, 1]) slope(K, [[u + e * .9, -.6, h - .1], [u, -.6, h + 1.85], [u, -3.1, h + 1.85], [u + e * .9, -1.2, h - .1]], ti, M.TILE); }
-  K.box(6.6, 8, -8, -7, 22, 24.2, hex(0x8a5a48), M.BRICK);
-}
-
-// lososový dům s lodžiemi vedle, vyšší o půl patra
-const LL = {A: [442.9, -47.5], u: [-.9963, .086], box: [2, 13, -14, -2], at: [2, 7, 12], solid: []};
-function salmon(K, z) {
-  const F = site(K, LL, z), L = 13.95, D = 16, E = 18, c = hex(0xc9b4a4), p = hex(0xb98672), t = hex(0xcbbfb2), ti = hex(0x6d3a2b), O = {c, k: 0, rev: t}, fy = [4.9, 8.1, 11.3, 14.5];
-  F(0, 0, L, 0); const sh = [{u: 2.4, y: .6, w: 2.8, h: 2.7, t: 1}, {u: 7, y: 0, w: 1.7, h: 3.1, t: 2}, {u: 11.3, y: .6, w: 2.8, h: 2.7, t: 1}], w = fy.flatMap(y => [{u: 1.75, y, w: 1.3, h: 1.95}, {u: L - 1.75, y, w: 1.3, h: 1.95}, {u: 5.1, y: y - .75, w: 1.9, h: 2.65, t: 3, m: 1}, {u: L - 5.1, y, w: 1.3, h: 1.95}]); face(K, L, E, [...sh, ...w], O);
-  for (const u of [1.75, L - 1.75]) for (let i = 0; i < 4; i++) { K.box(u - 1.05, u + 1.05, 0, .05, i ? fy[i - 1] + 1.97 : 4.2, fy[i] - .14, p); K.box(u - .85, u + .85, 0, .16, fy[i] - .14, fy[i], t); for (const e of [-1, 1]) K.box(u + e * .85 - .2, u + e * .85 + .2, 0, .05, fy[i] - .14, fy[i] + 1.97, p); }
-  for (const y of fy) { K.box(4, 6.2, 0, .85, y - .95, y + .15, p); K.box(3.95, 6.25, 0, .9, y + .15, y + .25, t); } K.box(0, L, 0, .15, 3.3, 4.05, hex(0x5a2c26), M.WOOD); bands(K, 0, L, [[4.05, 4.2, .12], [E - .3, E - .05, .35]], t); K.box(0, L, 0, .05, -1, .6, hex(0x6d6660), M.STONE);
-  K.prism([[5.1, E], [8.9, E], [8.9, E + 1.1], ...arch(7, E + 1.1, 3.2, 0, 1.1, 12).slice(2), [5.1, E + 1.1]], [], -.6, .1, p); K.prism(arch(7, E + 1.1, 3.5, 0, 1.28, 12), [arch(7, E + 1.1, 3, .01, .95, 12)], -.65, .22, t);
-  F(L, 0, L, -D); face(K, D, E, [], O); K.prism([[0, E], [D, E], [D / 2, 23.2]], [], -.3, 0, c); F(0, -D, 0, 0); face(K, D, E, [4, 8, 12].flatMap(u => fy.map(y => ({u, y, w: 1.1, h: 1.7}))), O); K.prism([[0, E], [D, E], [D / 2, 23.2]], [], -.3, 0, c); F(L, -D, 0, -D); face(K, L, E, [2.5, 7, 11.5].flatMap(u => [1.5, ...fy].map(y => ({u, y, w: 1.2, h: 1.8}))), O);
-  F(0, 0, L, 0); for (const d of [.6, -D - .5]) slope(K, [[-.2, d, E - .05], [L, d, E - .05], [L, -D / 2, 23.3], [-.2, -D / 2, 23.3]], ti, M.TILE); K.box(10.5, 11.7, -7, -6, 22, 24.4, hex(0x8a5a48), M.BRICK);
-}
-
-const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], [JD, jirsik], [LR, pinkBays], [LL, salmon]];
+const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], ...[jirsik, lannova3, lannova45, lannova57, lannova55, prior, solnice, masnekramy, klaster, srdcejezisovo, divadlo, slavie, justice, kohinoor, budvar, arena, stadion, metropol].flat()];
 export class Landmarks {
   constructor(o) {
     Object.assign(this, o); const b = this.bld.b; this.solids = [];
