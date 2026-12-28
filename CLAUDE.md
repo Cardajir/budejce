@@ -12,6 +12,8 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 ## Co víme
 - Zem zblízka kreslí `gnd()` v `main.js`: letecký snímek jen určí druh plochy (tráva, hlína, zpevněno) a jas, barvu dávají materiály; do 480 m přejde ve snímek. Barvy trávy v `grass.js` jsou stejné jako v `gnd`, měnit společně.
 - Letecký snímek zblízka nikdy nekreslit přímo. Střechy: `roofs.bin` dá domu barvu a druh krytiny (odhad), tašky, plech a lepenku kreslí `ROOFING` v `buildings.js`; druh jde do shaderu alfou barvy vrcholu. Tráva: zelený kanál `water.png` (`build_cover.py`) říká, kde je jistá, stejně ho čtou `gnd` i `grass.js`.
+- Panelové domy: schodiště a zapuštěné lodžie kreslí shader v `buildings.js` (`stair`, `log`), zábradlí k nim staví `cell`; podmínky, která osa je lodžie, musí být na obou místech stejné. Paneláky nad 4 podlaží mají vždy rovnou střechu.
+- Bílá v rozptýleném světle (`U.wb`) je kompromis: víc teplé dá olivové stíny, bez ní jsou stíny tmavě modré.
 - Koruny stromů: hloubku a chomáče dělá šum `ao`/`rg` ve shaderu `trees.js`, bez něj karty vypadají jako papírové listy. Zdi domů držet pod .75 odrazivosti, jinak na slunci zbělají.
 - Barvy držet neutrální: teplé tónování (`U.wb`, `Grade`, `hemi`) dělalo zelenožlutý nádech a stíny byly černé. Po změně světla zkontrolovat 10 h, 16 h, 21 h, leden a pohled z výšky.
 - `xS` v `patch()` je odrazivost (skla oken .2). `worn()` ošlape barvu čar, `crk()` kreslí praskliny. Povrchy v `web/tex` dělá `tools/build_tex.py`.
