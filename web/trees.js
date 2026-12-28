@@ -30,12 +30,13 @@ function grow(g, x, y, a, len, w, depth, tips) {
   }
 }
 
-function leaves(g, tips, r, cy) {
-  for (const [x, y] of tips.sort(() => rnd() - .5)) for (let i = 0; i < 5; i++) {
-    const a = rnd() * 6.3, d = rnd() * r, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
-    const light = 120 + rnd() * 90 + (cy - py) * .16;
-    g.fillStyle = `rgb(${light | 0},0,0)`;
-    g.beginPath(); g.ellipse(px, py, 3 + rnd() * 4, 2 + rnd() * 2.5, rnd() * 3, 0, 7); g.fill();
+// chomáče listí: každý má vlastní světlo, dole tmavší listy, nahoře světlejší, mezi nimi díry
+function leaves(g, tips, r, cy, max = 240) {
+  const T = tips.sort(() => rnd() - .5).slice(0, max).map(([x, y]) => [x, y, .62 + rnd() * .62 + (cy - y) * .0011]).sort((a, b) => a[2] - b[2]);
+  for (const [x, y, k] of T) for (let i = 0; i < 26; i++) {
+    const a = rnd() * 6.3, d = Math.sqrt(rnd()) * r * (.7 + rnd() * .6), px = x + Math.cos(a) * d * 1.15, py = y + Math.sin(a) * d * .8, top = (y - py) / r;
+    g.fillStyle = `rgb(${Math.max(24, Math.min(250, (112 + top * 62 + rnd() * 56) * k)) | 0},0,0)`;
+    g.beginPath(); g.ellipse(px, py, 2.4 + rnd() * 2.8, 1.5 + rnd() * 1.6, rnd() * 3, 0, 7); g.fill();
   }
 }
 
@@ -61,13 +62,13 @@ function atlas() {
   let b = sheet(), l = sheet(), tips = [];
   for (const [a, k] of [[-1.57, 1], [-2.15, .82], [-1, .82], [-1.85, .95], [-1.28, .95]]) grow(b, 256, 385 - k * 20, a, 92 * k, 8, 6, tips);
   b.lineWidth = 15; b.beginPath(); b.moveTo(256, S); b.lineTo(256, 360); b.stroke();
-  leaves(l, tips.filter((_, i) => i % 2 == 0), 15, 230);
+  leaves(l, tips.filter(t => t[2] < 3), 19, 230);
   l.fillStyle = 'rgb(60,0,0)'; l.fillRect(250, 330, 12, 182);
   put(0, 0, b, l);
   // chomáč větví, z něj je objem koruny i pohled shora
   b = sheet(); l = sheet(); tips = [];
   for (let i = 0; i < 9; i++) grow(b, 256, 256, i * .698 + rnd() * .3, 62, 5, 5, tips);
-  leaves(l, tips.filter((_, i) => i % 3 == 0 && Math.hypot(_[0] - 256, _[1] - 256) < 235), 16, 256);
+  leaves(l, tips.filter(t => t[2] < 3 && Math.hypot(t[0] - 256, t[1] - 256) < 226), 22, 256, 190);
   put(1, 0, b, l);
   // jehličnan z boku
   b = sheet(); l = sheet();
@@ -112,9 +113,9 @@ const mat = (x, y, z, rx, ry, rz) => new T.Matrix4().compose(new T.Vector3(x, y,
 export function treeGeometries() {
   const side = (n, w, cell, kd) => [...Array(n)].map((_, i) => card(w, 1, cell, mat(0, .5, 0, 0, i * Math.PI / n, 0), kd));
   const flat = (y, s, cell, kd, r = 0) => card(s, s, cell, mat(0, y, 0, -Math.PI / 2, r, 0), kd);
-  const puffs = [...Array(11)].map((_, i) => {
-    const a = i * 2.4, y = .42 + .046 * i, r = .19 * Math.sqrt(Math.max(.05, 1 - ((y - .62) / .36) ** 2));
-    return card(.4, .4, [1, 0], mat(Math.cos(a) * r, y, Math.sin(a) * r, -.5 - rnd() * .9, a, rnd() * 3), 1);
+  const puffs = [...Array(22)].map((_, i) => {
+    const a = i * 2.4, y = .36 + .0255 * i, r = .27 * Math.sqrt(Math.max(.05, 1 - ((y - .62) / .34) ** 2)), s = .24 + rnd() * .1;
+    return card(s, s, [1, 0], mat(Math.cos(a) * r, y, Math.sin(a) * r, -.35 - rnd() * 1.1, a, rnd() * 6), 1);
   });
   const limbs = [...Array(6)].map((_, i) => wood(new T.CylinderGeometry(.005, .016, .3, 4, 1, true).translate(0, .15, 0).rotateZ(.4 + .1 * (i % 3)).rotateY(i * 2.4).translate(0, .27, 0)));
   return {
@@ -143,7 +144,7 @@ function twigs() {
   grow(b, 256, 508, -1.57, 128, 7, 5, tips);
   for (const [a, y] of [[-2.4, 440], [-.75, 410], [-2.2, 350], [-.95, 330]]) grow(b, 256, y, a, 84, 4, 4, tips);
   for (const [x, y] of tips.sort(() => rnd() - .5)) for (let i = 0; i < 2; i++) {
-    const a = rnd() * 6.283, r = 13 + rnd() * 11, px = x + Math.cos(a) * r * .8, py = y + Math.sin(a) * r * .8, v = 95 + rnd() * 110 | 0;
+    const a = rnd() * 6.283, r = 13 + rnd() * 11, px = x + Math.cos(a) * r * .8, py = y + Math.sin(a) * r * .8, v = 45 + rnd() * 190 | 0;
     if (px < 14 || px > 498 || py < 14) continue;
     l.save(); l.translate(px, py); l.rotate(a); l.fillStyle = `rgb(${v},0,0)`;
     l.beginPath(); l.moveTo(-r, 0); l.quadraticCurveTo(-r * .2, -r * .75, r, 0); l.quadraticCurveTo(-r * .2, r * .75, -r, 0); l.fill();
@@ -183,12 +184,12 @@ function leafTree(sd, light) {
     const n = lv < 2 ? 4 : lv < 3 ? 3 : 2, pts = [p.clone()], rad = [r]; let q = p.clone(), e = d.clone();
     for (let i = 1; i <= n; i++) { e.add(V(R(.16), R(.1) + (lv ? .1 : 0), R(.16))).normalize(); q = q.clone().addScaledVector(e, len / n); pts.push(q); rad.push(r * (1 - .42 * i / n)); }
     B.tube(pts, rad, [7, 6, 4, 3, 3][lv]);
-    if (lv >= 2) for (let i = lv > 2 ? 1 : 2; i <= n; i++) for (let k = 0; k < (light ? 1 : 2); k++) { const a = e.clone().add(V(R(.9), R(.55) + .15, R(.9))).normalize(), l = (.105 + rnd() * .05) * (light ? 1.25 : 1); B.card(pts[i], a, l, l * .95, rnd() * 6.3, 0, 1, c); }
+    if (lv >= 2) for (let i = lv > 2 ? 1 : 2; i <= n; i++) for (let k = 0; k < (light ? 1 : 3); k++) { const a = e.clone().add(V(R(.9), R(.55) + .15, R(.9))).normalize(), l = (.085 + rnd() * .05) * (light ? 1.4 : 1); B.card(pts[i], a, l, l * .95, rnd() * 6.3, 0, 1, c); }
     if (lv == 3) return;
     const kids = lv ? 3 : 0; for (let k = 0; k < kids; k++) { const at = k ? pts[n - (k == 2 && n > 2 ? 1 : 0)] : pts[n], s = k == 0 ? .28 : .75, a = e.clone().add(V(R(1) * s * 1.2, R(.45) * s + .06, R(1) * s * 1.2)).normalize(); const o = at.clone().addScaledVector(a, len * .7).sub(c); if (o.length() > .47) a.addScaledVector(o.normalize(), -.55).normalize(); limb(at, a, len * (.66 + rnd() * .16), rad[n] * (k ? .72 : .92), lv + 1); }
   };
   const top = .24 + rnd() * .06, pts = [V(0, -.02, 0), V(0, .025, 0), V(R(.006), top * .5, R(.006)), V(R(.012), top, R(.012)), V(R(.03), .5, R(.03)), V(R(.045), .72, R(.045))];
-  B.tube(pts, [.043, .027, .022, .02, .013, .006], 9);
+  B.tube(pts, [.034, .021, .0175, .0155, .011, .006], 9);
   for (let i = 0; i < 9; i++) { const t = i / 8, a = i * 2.4 + rnd() * .5, y = top * .92 + t * .42, k = (y - top) / (.5 - top), p = y < .5 ? pts[3].clone().lerp(pts[4], Math.max(0, k)) : pts[4].clone().lerp(pts[5], (y - .5) / .22), up = .45 + t * .9; limb(p, V(Math.cos(a), up, Math.sin(a)).normalize(), .235 * (1 - t * .32), .0125 * (1 - t * .5), 1); }
   return B.done();
 }
@@ -230,13 +231,16 @@ export function treeMaterials(patch, std, U, near) {
        // kůra: brázdy, u některých bříza s černými skvrnami, u paty mech
        if(vS>.93){float s=smoothstep(.62,.72,ns(vec2(vT.x*7.,vW.y*5.)));c=mix(vec3(.62,.6,.55),vec3(.07),s);xB=.004*s*nr;}else{c=mix(vec3(.06,.048,.038),mix(vec3(.2,.165,.13),vec3(.17,.165,.15),vS),smoothstep(.25,.7,f));xB=f*.03*nr;}
        c=mix(c,vec3(.07,.1,.03),smoothstep(.1,.0,vL.y)*smoothstep(.4,.7,ns(vW.xz*6.))*.7);c*=mix(1.,.6,smoothstep(.35,.7,vL.y));}` : ''}
-     if(vK>.5){a=treeA(vT,vK,leaf)*smoothstep(${near ? '.8,2.2' : '3.,8.'},distance(vW,cameraPosition));if(a<.12)discard;float b=texture2D(tTree,vT).b*1.7;
-      if(vK<1.5)c=mix(vec3(.128,.113,.098)*(.85+.4*vS),leafCol*mix(vec3(.8,.9,.8),vec3(1.35,1.12,1.1),vS)*b*mix(.55,1.15,smoothstep(.3,.95,vL.y)),leaf);
+     // hloubka koruny: uvnitř tma, na povrchu světlejší a tmavší chomáče
+     float ao=1.,rg=0.;if(vK>.5){vec2 lq=vL.xz+vL.y*vec2(.71,-.63)+vS*3.;float n1=ns(lq*7.+vS*40.),n2=ns(lq*27.),n3=ns(vL.xz*88.+vL.y*vec2(-61.,77.));rg=n2*.6+n3*.4;
+      ao=mix(.6,1.,smoothstep(.1,.38,length((vL-vec3(0.,.6,0.))*vec3(1.,.85,1.))))*(.6+.8*n1)*(.5+1.*n2)*(.55+.9*n3);}
+     if(vK>.5){a=treeA(vT,vK,leaf)*smoothstep(${near ? '.8,2.2' : '3.,8.'},distance(vW,cameraPosition));a=clamp(a*1.25-smoothstep(.42,.72,rg)*.95,0.,1.);if(a<.2)discard;float b=texture2D(tTree,vT).b*1.7;
+      if(vK<1.5)c=mix(vec3(.128,.113,.098)*(.85+.4*vS),leafCol*mix(vec3(.8,.9,.8),vec3(1.35,1.12,1.1),vS)*b*mix(.62,1.12,smoothstep(.3,.95,vL.y))*ao,leaf);
       else c=mix(vec3(.04,.075,.04),vec3(.06,.1,.045),vS)*b*mix(.7,1.2,vL.y);}
      c=mix(c,vec3(.85),snow*(vK>1.5?.5:.3)*smoothstep(.35,.7,ns(vL.xz*30.+vL.y*22.)));
      diffuseColor.rgb=c;diffuseColor.a=a;xR=.95;xE=c*lampL(vL.y*9.)*1.3;
      // slunce prosvítající listím
-     if(vK>.5&&vK<1.5&&leaf>0.)xE+=leafCol*vec3(1.7,1.75,.7)*sunC*pow(max(dot(normalize(vW-cameraPosition),sunD),0.),4.)*texture2D(tTree,vT).b*smoothstep(.25,.9,vL.y)*.3*leaf;`,
+     if(vK>.5&&vK<1.5&&leaf>0.)xE+=leafCol*vec3(1.7,1.75,.7)*sunC*pow(max(dot(normalize(vW-cameraPosition),sunD),0.),4.)*texture2D(tTree,vT).b*smoothstep(.25,.9,vL.y)*ao*.3*leaf;`,
     n: 'normal=normalize(vNormal);'
   });
   const dep = new T.MeshDepthMaterial({side: T.DoubleSide});
