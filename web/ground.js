@@ -59,18 +59,18 @@ export class Streets {
   make(k) {
     const P = [], G = [], wP = [], wG = [], wN = [], z0 = this.zat, segs = this.cells.get(k);
     for (const s of segs) {
-      const {A, B, L, r, w} = s, c = r[1], hd = Math.atan2(B[1] - A[1], B[0] - A[0]), z = (x, y) => z0(x, y, hd, r[9] > 0 ? 0 : 1), n = Math.ceil(L / (this.rough(A, B, L) ? 4 : 9)), at = (t, o, h) => { const x = lerp(A[0], B[0], t) + lerp(A[2], B[2], t) * o, y = lerp(A[1], B[1], t) + lerp(A[3], B[3], t) * o; return [x, z(x, y) + h, -y]; };
+      const {A, B, L, r, w} = s, c = r[1], hd = Math.atan2(B[1] - A[1], B[0] - A[0]), z = (x, y) => z0(x, y, hd, r[9] > 0 ? 0 : 1), fine = this.rough(A, B, L), n = Math.ceil(L / (fine ? 3.5 : 9)), at = (t, o, h) => { const x = lerp(A[0], B[0], t) + lerp(A[2], B[2], t) * o, y = lerp(A[1], B[1], t) + lerp(A[3], B[3], t) * o; return [x, z(x, y) + h, -y]; };
       if (r[9] > 0 && c > 7) {   // povrch lávky kreslí bridges.js
         continue;
       }
       {
         const lift = c == 9 ? .1 : c == 8 ? .13 : .16, sf = c == 9 && !r[8] ? 1 : r[8];
-        for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, v = [[a, 1], [a, -1], [b, -1], [b, 1]].map(([t, q]) => [...at(t, q * w, lift), q * w, s.s + t * L]); for (const q of [0, 1, 2, 0, 2, 3]) { const u = v[q]; P.push(u[0], u[1], u[2]); G.push(u[3], u[4], w, sf); } }
+        const m = fine ? Math.ceil(2 * w / 3.5) : 1; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i / n, b = (i + 1) / n, l = 1 - 2 * j / m, h = 1 - 2 * (j + 1) / m, v = [[a, l], [a, h], [b, h], [b, l]].map(([t, q]) => [...at(t, q * w, lift), q * w, s.s + t * L]); for (const q of [0, 1, 2, 0, 2, 3]) { const u = v[q]; P.push(u[0], u[1], u[2]); G.push(u[3], u[4], w, sf); } }
         if (c < 9) for (const [on, t, d] of [[s.e0, 0, -1], [s.e1, 1, 1]]) if (on) { const o = at(t, 0, lift), dx = (B[0] - A[0]) / L * d, dy = (B[1] - A[1]) / L * d; for (let i = 0; i < 6; i++) { const g = q => { const a = -Math.PI / 2 + q * Math.PI / 6, x = o[0] + (dx * Math.cos(a) - dy * Math.sin(a)) * w, y = -o[2] + (dy * Math.cos(a) + dx * Math.sin(a)) * w; return [x, z(x, y) + lift, -y]; }; P.push(...o, ...g(i), ...g(i + 1)); if (sf) { const y0 = s.s + t * L, c2 = q => { const a = -Math.PI / 2 + q * Math.PI / 6; return [Math.sin(a) * w * d, y0 + Math.cos(a) * w * d, w, sf]; }; G.push(0, y0, w, sf, ...c2(i), ...c2(i + 1)); } else G.push(0, 0, w, sf, w, 0, w, sf, w, 0, w, sf); } }
       }
     }
     // křižovatky překryjí konce ulic souvislým asfaltem, chodník s obrubníkem lemuje společný okraj vozovky
-    const J = this.J.get(k), zr = (x, y) => z0(x, y) + .16, jP = [], jG = []; for (const p of J?.patch || []) { const t = surface(p, zr); for (let i = 0; i < t.length; i += 3) { jP.push(t[i], t[i + 1], t[i + 2]); jG.push(99, 0, 200, 0); } }
+    const J = this.J.get(k), zr = (x, y) => z0(x, y) + .16, jP = [], jG = []; for (const p of J?.patch || []) { const t = surface(p, zr, this.fine?.(p[0][0] / 10, p[0][1] / 10) ? 4 : 9); for (let i = 0; i < t.length; i += 3) { jP.push(t[i], t[i + 1], t[i + 2]); jG.push(99, 0, 200, 0); } }
     const tri = (a, b, c, u, kd, nn) => { [a, b, c].forEach((v, i) => { wP.push(...v); wG.push(...u[i], kd); wN.push(...nn); }); };
     for (const [A, B, nA, nB, s, id, fl] of J?.kerb || []) {
       const L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.ceil(L / 7), tone = id * 7 % 97 + 2, g = (t, o, h) => { const x = lerp(A[0], B[0], t) + lerp(nA[0], nB[0], t) * o, y = lerp(A[1], B[1], t) + lerp(nA[1], nB[1], t) * o; return [x, z0(x, y) + h, -y]; }, nn = [(B[1] - A[1]) / -L, 0, (B[0] - A[0]) / -L];

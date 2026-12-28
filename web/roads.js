@@ -19,7 +19,7 @@ export function paint(J, {zat, patch, std, world, cells, mobile}) {
   for (const l of J.line) {
     const k = l[0], p = dec(l, 1), w = W[k]; let s = 0;
     for (let i = 1; i < p.length; i++) {
-      const [ax, ay] = p[i - 1], [bx, by] = p[i], L = Math.hypot(bx - ax, by - ay); if (L < .05) continue; const dx = (bx - ax) / L, dy = (by - ay) / L, n = Math.ceil(L / 8), h = Math.atan2(dy, dx);
+      const [ax, ay] = p[i - 1], [bx, by] = p[i], L = Math.hypot(bx - ax, by - ay); if (L < .05) continue; const dx = (bx - ax) / L, dy = (by - ay) / L, n = Math.ceil(L / 4), h = Math.atan2(dy, dx);
       for (let j = 0; j < n; j++) { const u = j / n * L - (j ? 0 : i > 1 ? .04 : 0), v = (j + 1) / n * L, g = w + .06, A = [ax + dx * u, ay + dy * u], B = [ax + dx * v, ay + dy * v], q = (P, o) => [P[0] - dy * o, P[1] + dx * o]; quad(cell(...A), q(A, -g), q(B, -g), q(B, g), q(A, g), [s + u, -g, k, w], [s + v, -g, k, w], [s + v, g, k, w], [s + u, g, k, w], k == 3 ? undefined : h); }
       s += L;
     }

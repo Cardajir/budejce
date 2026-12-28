@@ -10,12 +10,10 @@ import prior from './lm/prior.js';
 import solnice from './lm/solnice.js';
 import masnekramy from './lm/masnekramy.js';
 import klaster from './lm/klaster.js';
-import srdcejezisovo from './lm/srdcejezisovo.js';
 import divadlo from './lm/divadlo.js';
 import slavie from './lm/slavie.js';
 import justice from './lm/justice.js';
 import kohinoor from './lm/kohinoor.js';
-import samson from './lm/samson.js';
 import arena from './lm/arena.js';
 import stadion from './lm/stadion.js';
 
@@ -257,7 +255,7 @@ function waterTower(K, z) {
   for (const f of all(0)) { const l = F(...f), m = l / 2; K.box(m - .55, m + .55, -3, -.75, 34.6, 36.3, tb, M.WOOD); K.glass(m, 35, .7, 1, -.73, 5, .4, 2); steep(K, m - .55, m + .55, -2.6, -.7, 36.3, 39.3, .02, sl, {o: .35, kick: .5}); K.lathe(m, -1.65, 39.2, [[.05, 0], [.03, 1], [0, 1.02]], 5, tb, 8); }
 }
 
-const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], ...[jirsik, lannova3, lannova45, lannova57, lannova55, prior, solnice, masnekramy, klaster, srdcejezisovo, divadlo, slavie, justice, kohinoor, samson, arena, stadion].flat()];
+const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], ...[jirsik, lannova3, lannova45, lannova57, lannova55, prior, solnice, masnekramy, klaster, divadlo, slavie, justice, kohinoor, arena, stadion].flat()];
 export class Landmarks {
   constructor(o) {
     Object.assign(this, o); const b = this.bld.b; this.solids = [];

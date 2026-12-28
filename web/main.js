@@ -152,10 +152,10 @@ function roadsMesh(N){const r=B.roads,P=[],UV=[],K=[],I=[],Q=[];let o=0,nv=0;
  for(const a of N.roads)if(a[1]<5){const p=[];for(let i=0;i<a[0].length;i+=2)p.push([a[0][i],a[0][i+1]]);Q.push([p,a[1],streetHalf(a),.12-a[1]*.004])}
  for(const[pts,c,w,lift]of Q){const n=pts.length;
   const d=[pts[0]];for(let i=1;i<n;i++){const a=pts[i-1],b=pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);let e=decks.isFine(...a)||decks.isFine(...b);for(let k=10;k<L&&!e;k+=10)e=decks.isFine(lerp(a[0],b[0],k/L),lerp(a[1],b[1],k/L));const s=Math.ceil(L/(e?4:12));for(let k=1;k<=s;k++)d.push([lerp(a[0],b[0],k/s),lerp(a[1],b[1],k/s)])}
-  let len=0;
+  let len=0;const M=c<16&&d.some(p=>decks.isFine(...p))?Math.max(1,Math.ceil(2*w/3.5)):1;   // na svahu i napříč, aby z vozovky neprosvítala zem
   for(let i=0;i<d.length;i++){const a=d[Math.max(0,i-1)],b=d[Math.min(d.length-1,i+1)],m=d[i],hd=Math.atan2(b[1]-a[1],b[0]-a[0]),dm=c==16?2:0;let dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;if(i)len+=Math.hypot(m[0]-d[i-1][0],m[1]-d[i-1][1]);let f=1;if(i&&i<d.length-1){const e=Math.hypot(m[0]-a[0],m[1]-a[1])||1,cs=Math.abs((m[0]-a[0])/e*dx+(m[1]-a[1])/e*dy);f=1/Math.max(cs,.5)}
-   for(const s of[-1,1]){const x=m[0]-dy*w*f*s,y=m[1]+dx*w*f*s;P.push(x,zat(x,y,hd,dm)+lift,-y);UV.push(s*w,len);K.push(c)}
-   if(i)I.push(nv-2,nv,nv-1,nv-1,nv,nv+1);nv+=2}
+   for(let j=0;j<=M;j++){const s=2*j/M-1,x=m[0]-dy*w*f*s,y=m[1]+dx*w*f*s;P.push(x,zat(x,y,hd,dm)+lift,-y);UV.push(s*w,len);K.push(c)}
+   if(i)for(let j=0;j<M;j++){const a=nv-M-1+j,b=nv+j;I.push(a,b,a+1,a+1,b,b+1)}nv+=M+1}
   if(c<10)for(const[e,f]of[[d[0],d[1]],[d[d.length-1],d[d.length-2]]]){if(!f)continue;const t=Math.atan2(e[1]-f[1],e[0]-f[0]),z=nv;P.push(e[0],zat(...e,t)+lift-.01,-e[1]);UV.push(99,0);K.push(c);nv++;for(let i=0;i<=6;i++){const g=t-Math.PI/2+i*Math.PI/6,x=e[0]+Math.cos(g)*w,y=e[1]+Math.sin(g)*w;P.push(x,zat(x,y,t)+lift-.01,-y);UV.push(99,0);K.push(c);nv++;if(i)I.push(z,nv-2,nv-1)}}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('ruv',new T.Float32BufferAttribute(UV,2));g.setAttribute('kd',new T.Uint8BufferAttribute(K,1));const nr=new Int8Array(nv*3);for(let i=0;i<nv;i++)nr[i*3+1]=127;g.setAttribute('normal',new T.BufferAttribute(nr,3,true));g.setIndex(I);
  const m=new T.Mesh(g,patch(std({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}),{k:'rd',b:1,a:'vK<15.5&&vR.x<50.?2.:1.',u:tiles[0].u0,vd:'attribute vec2 ruv;attribute float kd;varying vec2 vR;flat varying float vK;',v:'vR=ruv;vK=kd;transformed.y+=(18.-(kd>15.5?1.:kd))*max(0.,distance(cameraPosition,position)-(kd>15.5?0.:280.))*.000035;',fd:'varying vec2 vR;flat varying float vK;',c:`${OFFSQ}vec3 a=texture2D(tAsph,vW.xz*.16).rgb;float s=.35,fw=fwidth(vR.x)+.001;float far=smoothstep(.8,.15,fw);vec3 c=a*1.35*(.88+.2*ns(vW.xz*.12));xR=mix(.88,.26,wet);float sB=-1.,sR=.9;
@@ -164,9 +164,22 @@ function roadsMesh(N){const r=B.roads,P=[],UV=[],K=[],I=[],Q=[];let o=0,nv=0;
  else if(vK>8.5&&vK<10.5||vK>12.5&&vK<13.5){c=mix(vec3(.42,.41,.39),vec3(.33),step(.93,max(fract(vW.x*1.6),fract(vW.z*1.6)))*far*.5)*(.85+.3*ns(vW.xz*.5));s=.5;}
  else if(vK>10.5&&vK<11.5)c=a*vec3(1.15,.95,.88);
  else if(vK>11.5&&vK<15.5){c=vec3(.42,.36,.27)*(.8+.4*ns(vW.xz));s=.75;xR=.95;}
- else if(vK>15.5&&vK<16.5){c=vec3(.3,.27,.25)*(.6+.8*ns(vW.xz*5.)*far+.2);float sl=step(.6,fract(vR.y/.65))*step(abs(vR.x),1.25)*far;c=mix(c,vec3(.42,.4,.37),sl);float rl=smoothstep(.06+fw,.06,abs(abs(vR.x)-.72));c=mix(c,vec3(.55,.52,.5),rl);xR=mix(.9,.25,rl);}
+ else if(vK>15.5&&vK<16.5){vec2 q=vW.xz;float px=length(fwidth(q))+.001,gn=smoothstep(.09,.025,px),x=abs(vR.x);
+  // štěrkové lože: zrna po pár cm, v dálce jen střední barva
+  vec2 gq=mat2(.8,.6,-.6,.8)*q*19.+vec2(ns(q*11.),ns(q*11.+7.))*2.4;float g1=h1(mod(floor(gq),289.)),g2=ns(q*7.);c=vec3(.17,.148,.126)*(.9+.2*ns(q*.45))*(1.+((g1-.5)*.95+(g2-.5)*.45)*gn);
+  float rust=1.-smoothstep(.12,.42,abs(x-.75));c=mix(c,vec3(.15,.098,.065),rust*(.3+.4*ns(q*1.3))*.8);
+  // betonové pražce po 0,6 m: pokrytí pixelu spočítané přesně, proto neblikají
+  float t=vR.y/.6,ft=max(fwidth(t),.001),t0=t-.5*ft,t1=t+.5*ft,sl=clamp((floor(t1)*.43+min(fract(t1),.43)-floor(t0)*.43-min(fract(t0),.43))/ft,0.,1.)*clamp((1.3-x)/fw+.5,0.,1.);
+  vec3 sc=vec3(.225,.212,.192)*(.82+.36*mix(.5,h1(vec2(floor(t),7.)),smoothstep(.6,.25,ft)))*(1.+(g2-.5)*.3*gn);sc=mix(sc,vec3(.15,.102,.072),rust*.45);c=mix(c,sc,sl);
+  float oil=(1.-smoothstep(.1,.55,x))*smoothstep(.3,.75,ns(vec2(vR.x*3.,vR.y*.35)));c*=1.-.38*oil;
+  // kolejnice: stín, rezavá pata a bok, ojetá hlava (rozchod 1,435 m)
+  float d=x-.752,sh=clamp((min(d+.5*fw,.15)-max(d-.5*fw,.05))/fw,0.,1.),ft2=clamp((min(d+.5*fw,.072)-max(d-.5*fw,-.072))/fw,0.,1.),hd=clamp((min(d+.5*fw,.034)-max(d-.5*fw,-.034))/fw,0.,1.);
+  c*=1.-.5*sh;c=mix(c,vec3(.13,.072,.042),ft2);c=mix(c,vec3(.4,.395,.39),hd);
+  sB=hd*.035+ft2*.02+sl*.012+(g1*.014+g2*.012)*gn*(1.-sl)*(1.-ft2);sR=mix(.93,.32,hd);xS=.22*hd;s=.6*(1.-hd);
+  // měkký roztřepený okraj
+  float e=x+(ns(q*1.6)-.5)*.5+(ns(q*8.)-.5)*.22*gn;c=mix(c,vec3(.125,.11,.082)*(.85+.3*g2),smoothstep(1.32,1.6,e));if(e>1.66)discard;}
  else if(vK>16.5){c=vec3(.07,.11,.1);xR=.12;s=0.;}
- vec3 oc=orto(vW);if(vK<15.5){float nr=1.-smoothstep(12.,170.,distance(vW,cameraPosition));oc=mix(oc,c*clamp(dot(oc,vec3(.333))/max(dot(c,vec3(.333)),.02),.7,1.3),nr);}{float mk=smoothstep(.45,.7,c.r);xB=dot(texture2D(tAsph,vW.xz*.16,1.5).rgb,vec3(1.))*.012*smoothstep(.08,.015,fw);if(sB>=0.){xB=sB;xR=mix(sR,.2,wet);}c=vK>15.5?mix(c,oc,.4):mix(mix(c,oc,.62),c,mk);}if(vR.x>97.&&vR.x<98.5)c=vec3(.5,.48,.45);
+ vec3 oc=orto(vW);if(vK<15.5){float nr=1.-smoothstep(12.,170.,distance(vW,cameraPosition));oc=mix(oc,c*clamp(dot(oc,vec3(.333))/max(dot(c,vec3(.333)),.02),.7,1.3),nr);}{float mk=smoothstep(.45,.7,c.r);xB=dot(texture2D(tAsph,vW.xz*.16,1.5).rgb,vec3(1.))*.012*smoothstep(.08,.015,fw);if(sB>=0.){xB=sB;xR=mix(sR,.2,wet);}c=vK>16.5?mix(c,oc,.4):vK>15.5?c:mix(mix(c,oc,.62),c,mk);}if(vR.x>97.&&vR.x<98.5)c=vec3(.5,.48,.45);
  diffuseColor.rgb=mix(c,vec3(.84,.87,.91),snow*s);xE=diffuseColor.rgb*lampL(0.)*1.35;`}));m.receiveShadow=true;world.add(m)}
 let bld;
 // ---------- stromy
