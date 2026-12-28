@@ -88,7 +88,7 @@ export class Grass {
     g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';
     const ring = (p, o, n, cx, cy) => { for (let i = 0; i < n; i++) g[i ? 'lineTo' : 'moveTo'](X(cx + p[(o + i) * 2] / 100), Y(cy + p[(o + i) * 2 + 1] / 100)); g.closePath(); };
     for (let i = Math.floor(x0 / 100); i <= Math.floor((x0 + W) / 100); i++) for (let j = Math.floor(y0 / 100); j <= Math.floor((y0 + W) / 100); j++) {
-      for (const q of this.rm.get(i * 4096 + j) || []) { if (seen.has(q)) continue; seen.add(q); const [o, n, c] = q, p = this.roads.p; g.lineWidth = (RW[c] + (c < 8 ? 4.6 : .5)) * k; g.beginPath(); for (let a = 0; a < n; a++) g[a ? 'lineTo' : 'moveTo'](X(p[(o + a) * 2] / 100), Y(p[(o + a) * 2 + 1] / 100)); g.stroke(); }
+      for (const q of this.rm.get(i * 4096 + j) || []) { if (seen.has(q)) continue; seen.add(q); const [o, n, c] = q, p = this.roads.p; g.lineWidth = (RW[c] + (c < 8 ? 4.6 : c == 9 && Math.hypot(p[o * 2], p[o * 2 + 1]) < 2e4 ? 6 : .5)) * k; g.beginPath(); for (let a = 0; a < n; a++) g[a ? 'lineTo' : 'moveTo'](X(p[(o + a) * 2] / 100), Y(p[(o + a) * 2 + 1] / 100)); g.stroke(); }
       for (const q of this.wm.get(i * 4096 + j) || []) { if (seen.has(q)) continue; seen.add(q); g.beginPath(); ring(this.water.rp, q[0], q[1], 0, 0); g.fill('evenodd'); }
     }
     g.lineWidth = .8 * k; g.beginPath();

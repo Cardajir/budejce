@@ -14,7 +14,8 @@ export class Streets {
   constructor(net, zat, patch, std, world, u, main = () => true) {
     this.zat = zat; this.world = world; this.cells = new Map(); this.live = new Map(); this.net = net;
     net.roads.forEach((r, ri) => {
-      const p = r[0], n = p.length / 2, w = streetHalf(r); let len = 0; const D = [];
+      const p = r[0], n = p.length / 2, w = streetHalf(r) + (r[1] == 9 && r[2] >= 0 && r[8] < 3 && !r[9] && Math.hypot(p[0], p[1]) < 330 ? 3 : 0);   // dlážděné pěší ulice starého města sahají až ke zdem
+      let len = 0; const D = [];
       for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); let dx = p[b * 2] - p[a * 2], dy = p[b * 2 + 1] - p[a * 2 + 1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L; let f = 1; if (i && i < n - 1) { const ex = p[i * 2] - p[a * 2], ey = p[i * 2 + 1] - p[a * 2 + 1], e = Math.hypot(ex, ey) || 1; f = 1 / Math.max(.55, Math.abs((ex * dx + ey * dy) / e)); } D.push([p[i * 2], p[i * 2 + 1], -dy * f, dx * f]); }
       for (let i = 1; i < n; i++) { const A = D[i - 1], B = D[i], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < .05) continue; const k = this.key((A[0] + B[0]) / 2, (A[1] + B[1]) / 2); (this.cells.get(k) || this.cells.set(k, []).get(k)).push({bare: r[1] < 5 && !r[9] && ![.3, .7].every(t => main(lerp(A[0], B[0], t), lerp(A[1], B[1], t))), A, B, L, s: len, w, r, ri, e0: i == 1, e1: i == n - 1}); len += L; }
     });
