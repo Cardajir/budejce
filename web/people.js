@@ -1,7 +1,7 @@
 // Chodci na chodnících. Jsou ilustrační: počet se řídí jen denní dobou a rušností ulice.
 import * as T from 'three';
 import {Figures, POSE} from './figures.js';
-import {streetHalf} from './ground.js';
+import {streetHalf} from './lanes.js';
 
 const seeded = v => { let s = Math.floor(Math.abs(Math.sin(v)) * 2147483000) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
 
@@ -31,7 +31,7 @@ export class People {
   step(dt, x, y, R, hour, on) {
     const day = hour < 5 ? .03 : hour < 7 ? .3 : hour < 19 ? 1 : hour < 22 ? .5 : .15, L = this.list, M = new T.Matrix4(), Q = new T.Quaternion(), U = new T.Vector3(0, 1, 0), P = new T.Vector3(), S = new T.Vector3(); const F = this.fig; this.m.visible = on; if (!on) { L.length = 0; this.px = null; return; } F.load(this.temp > 13 ? 's' : 'w'); F.cold.value = this.temp < 7 ? 1 : 0; if (!F.ids) return; F.begin(); if (this.rider && !this.rider.own) { const w = F.all.find(w => w.id == this.rid) || F.all.find(w => /^(Female_Adult_04|Male_Adult_0[1-9])$/.test(w.id)) || F.all.find(w => !w.id.includes('Child')); this.rid = w?.id; this.rw = w && F.put(w, this.rider.m, POSE.ride, this.rider.ph, .37, false, 1, true) ? w : null; } this.T = (this.T || 0) + dt;
     if (Math.hypot(x - (this.px ?? 1e9), y - (this.py ?? 1e9)) > 30) { this.px = x; this.py = y; this.cand = this.pick(x, y, R); this.stand(x, y, Math.min(R, 170), day); } const want = Math.min(this.cap, this.cand.length * 2.2) * day; const fill = L.length < want * .4; for (let q = 0; q < (fill ? 200 : 3) && L.length < want; q++) this.spawn(x, y, R, fill);
-    const draw = (w, g, pose, t, um, up) => { const e = Math.hypot(w.x - (this.ex ?? 1e9), w.y - (this.ey ?? 1e9)); if (e < .55 || !g) return; M.compose(P.set(w.x, this.zat(w.x, w.y) + up, -w.y), Q.setFromAxisAngle(U, w.h + Math.PI / 2), S.setScalar(w.sz)); F.put(g, M, pose, t, w.c, um, w.wear, e < (F.mobile ? 11 : 17)); };
+    const draw = (w, g, pose, t, um, up) => { const e = Math.hypot(w.x - (this.ex ?? 1e9), w.y - (this.ey ?? 1e9)); if (e < .55 || !g) return; M.compose(P.set(w.x, this.zat(w.x, w.y, w.h) + up, -w.y), Q.setFromAxisAngle(U, w.h + Math.PI / 2), S.setScalar(w.sz)); F.put(g, M, pose, t, w.c, um, w.wear, e < (F.mobile ? 11 : 17)); };
     for (let j = L.length; j--;) {
       const w = L[j]; let r = this.net.roads[w.i], p = r[0], a = w.k, l = Math.hypot(p[a + 2] - p[a], p[a + 3] - p[a + 1]) || .1; w.t += w.dir * w.v * dt / l;
       if (w.t > 1 || w.t < 0) { const f = w.dir > 0; w.k += f ? 2 : -2; w.t = f ? 0 : 1; if (w.k < 0 || w.k > p.length - 4) { const e = f ? p.length - 2 : 0, o = (this.ends.get(this.K(p[e], p[e + 1])) || []).filter(q => q != w.i); if (o.length) { const z = this.net.roads[w.i = o[Math.random() * o.length | 0]][0], st = Math.hypot(z[0] - p[e], z[1] - p[e + 1]) < 2; const od = w.dir; w.dir = st ? 1 : -1; w.s *= od * w.dir; w.k = st ? 0 : z.length - 4; w.t = st ? 0 : 1; } else { w.dir *= -1; w.k = f ? p.length - 4 : 0; w.t = f ? 1 : 0; } } r = this.net.roads[w.i]; p = r[0]; a = w.k; l = Math.hypot(p[a + 2] - p[a], p[a + 3] - p[a + 1]) || .1; }

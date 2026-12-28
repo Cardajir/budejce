@@ -2,14 +2,17 @@
 // a z obvyklého průběhu dne. Řidiči drží odstup (model IDM), stojí na semaforech, dávají přednost
 // a nikdy nevjedou do obrysu jiného vozidla. Stejným krokem popojíždějí i autobusy MHD.
 import {CARS, carModel, carPaint} from './cars.js';
+import {LANE, split, streetHalf} from './lanes.js';
 
 const DAY = [.6, .4, .3, .4, .9, 2.6, 5.6, 7.6, 6.8, 5.7, 5.6, 5.9, 6, 6.2, 7.3, 8, 7.6, 6.2, 4.6, 3.4, 2.4, 1.7, 1.2, .8];   // % denního počtu
 const END = [1.5, 1.1, .8, .7, .7, 1, 1.8, 2.8, 4.6, 6.2, 7, 7, 6.4, 6.2, 6.6, 6.8, 6.9, 6.6, 6, 4.8, 3.6, 2.8, 2.2, 1.7];
-const LANE = 3.1, G = 40, BOX = 16, SL = 4.5;
+const G = 40, BOX = 16, SL = 4.5;
 const key = p => Math.round(p[0] * 10) + ',' + Math.round(p[1] * 10);
 
 // vyhnutí doprava: o.lat je současný posun, o.lt cílový, mění se jen za jízdy
 export const shift = (o, x) => o.lat + Math.max(-x * .28, Math.min(x * .28, o.lt - o.lat));
+// vozidla v různých úrovních (most a silnice pod ním) si nepřekážejí
+const apart = (a, b) => a.z != null && b.z != null && Math.abs(a.z - b.z) > 3;
 // překrývají se dva natočené obdélníky? c, s je směr prvního, dx, dy spojnice středů
 export function overlap(a, b, dx, dy, c = Math.cos(a.h), s = Math.sin(a.h)) {
   const C = Math.cos(b.h), S = Math.sin(b.h), p = Math.abs(c * C + s * S), q = Math.abs(c * S - s * C), al = a.l / 2, aw = a.w / 2, bl = b.l / 2, bw = b.w / 2;
@@ -19,35 +22,37 @@ export function overlap(a, b, dx, dy, c = Math.cos(a.h), s = Math.sin(a.h)) {
 export class Traffic {
   constructor(net, cap) {
     this.cap = cap; this.cars = []; this.active = []; this.t = 0; this.cx = 1e9; this.r = 0; this.want = 0; this.B = new Map(); this.P = new Map(); this.nb = []; this.np = []; this.probe = {}; this.S = new Map(); this.n = 0;
-    const roads = net.roads.filter(r => r[1] < 9 && !r[10]), use = new Map(), id = new Map(), pts = [];
+    const ids = [], roads = net.roads.filter((r, i) => r[1] < 9 && !r[10] && ids.push(i)), use = new Map(), id = new Map(), pts = [];
     const lines = roads.map(r => { const p = []; for (let i = 0; i < r[0].length; i += 2) p.push([r[0][i], r[0][i + 1]]); return p; });
     lines.forEach(p => p.forEach((q, i) => use.set(key(q), (use.get(key(q)) || 0) + (i && i < p.length - 1 ? 1 : 2))));
     const node = q => { const k = key(q); if (!id.has(k)) { id.set(k, pts.length); pts.push(q); this.out.push([]); this.into.push([]); } return id.get(k); };
     this.out = []; this.into = []; this.E = [];
     roads.forEach((r, i) => {
       const p = lines[i]; let a = 0;
-      for (let k = 1; k < p.length; k++) if (k == p.length - 1 || use.get(key(p[k])) > 1) { this.edge(r, p.slice(a, k + 1), node); a = k; }
+      for (let k = 1; k < p.length; k++) if (k == p.length - 1 || use.get(key(p[k])) > 1) { this.edge(r, p.slice(a, k + 1), node, split(net, ids[i])); a = k; }
     });
     // mřížka úseků pro hledání, kde právě jede autobus
     this.grid = new Map();
     this.E.forEach((e, i) => e.p.forEach((q, k) => { if (k) { const o = e.p[k - 1], n = Math.ceil(Math.hypot(q[0] - o[0], q[1] - o[1]) / G) + 1; for (let z = 0; z <= n; z++) { const c = this.cell(o[0] + (q[0] - o[0]) * z / n, o[1] + (q[1] - o[1]) * z / n); let s = this.grid.get(c); if (!s) this.grid.set(c, s = new Set()); s.add(i); } } }));
     this.signals(net);
     for (const g of net.giveway) this.mark(g, 6, (e, s) => { if (e.L - s < 30) e.yield = s - 1.5; });
+    // čáry zastavení nakreslené na vozovce (roads.js): řidič stojí u nich, ne uprostřed křižovatky
+    for (const [x, y, a, k] of net.bar || []) for (const e of this.near(x / 10, y / 10)) { const q = this.proj(e, x / 10, y / 10); if (q[0] > .8 || Math.cos(q[2] - a * Math.PI / 180) < .9) continue; if (k == 1 && e.stop != null) e.stop = Math.max(1, q[1] - .5); else if (k > 1) e.yield = Math.max(.5, q[1] - .5); }
     // vedlejší ulice dává přednost i bez značky v mapě
     this.E.forEach(e => { if (e.stop == null && e.yield == null && e.L > 9 && this.into[e.to].some(f => f != e && f.c + 1 < e.c && f != e.rev)) e.yield = e.L - 4; });
   }
   cell(x, y) { return Math.floor(x / G) * 4096 + Math.floor(y / G); }
-  edge(r, p, node) {
+  edge(r, p, node, [F, B]) {
     const s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
     const L = s[s.length - 1]; if (L < .3) return;
-    const one = r[3], mk = (q, sum, from, to) => {
-      const lanes = Math.max(1, one ? r[5] : r[5] >> 1), h = (i, j) => Math.atan2(q[j][1] - q[i][1], q[j][0] - q[i][0]);
-      const e = {p: q, s: sum, L, from, to, c: r[1], v: Math.max(3, r[4] / 3.6 * (r[1] == 8 ? .5 : .92)), lanes, one: !!one, flow: r[11] / (one ? 1 : 2), cars: [], h0: h(0, 1), h1: h(q.length - 2, q.length - 1), mx: (q[0][0] + q[q.length - 1][0]) / 2, my: (q[0][1] + q[q.length - 1][1]) / 2, half: r[1] == 8 ? 1.3 : LANE / 2, name: r[2]};
+    const one = r[3], mk = (q, sum, from, to, own, opp) => {
+      const lanes = Math.max(1, own), h = (i, j) => Math.atan2(q[j][1] - q[i][1], q[j][0] - q[i][0]);
+      const e = {p: q, s: sum, L, from, to, c: r[1], v: Math.max(3, r[4] / 3.6 * (r[1] == 8 ? .5 : .92)), lanes, one: !!one, flow: r[11] / (one ? 1 : 2), cars: [], h0: h(0, 1), h1: h(q.length - 2, q.length - 1), mx: (q[0][0] + q[q.length - 1][0]) / 2, my: (q[0][1] + q[q.length - 1][1]) / 2, half: r[1] == 8 ? 1.3 : LANE / 2, hw: streetHalf(r), sh: one ? 0 : (opp - own) * LANE / 2, name: r[2]};
       e.d = q.slice(1).map((b, i) => { const g = h(i, i + 1); return [Math.cos(g), Math.sin(g), g]; }); this.E.push(e); this.out[from].push(e); this.into[to].push(e); return e;
     };
     const a = node(p[0]), b = node(p[p.length - 1]); let f, g;
-    if (one >= 0) f = mk(p, s, a, b);
-    if (one <= 0) g = mk([...p].reverse(), s.map(v => L - v).reverse(), b, a);
+    if (one >= 0) f = mk(p, s, a, b, F, B);
+    if (one <= 0) g = mk([...p].reverse(), s.map(v => L - v).reverse(), b, a, B, F);
     if (f && g) { f.rev = g; g.rev = f; }
   }
   near(x, y) { const o = new Set(); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const e of this.grid.get(this.cell(x + i * G, y + j * G)) || []) o.add(this.E[e]); return o; }
@@ -84,7 +89,7 @@ export class Traffic {
     for (let z = 0; z < 6; z++) {
       const r = Math.random() * this.want; let a = 0, b = this.cum.length - 1; while (a < b) { const m = a + b >> 1; this.cum[m] < r ? a = m + 1 : b = m; }
       const e = this.active[a]; if (!e || e.L < 8) continue; const s = Math.random() * (e.L - 4) + 2, l = Math.random() * e.lanes | 0, q = this.pos(e, s, l); if (!fill && Math.hypot(q[0] - ex, q[1] - ey) < 170) continue;
-      const m = carModel(Math.random()), len = CARS[m].L; if (this.hits({x: q[0], y: q[1], h: q[2], l: len + 5, w: 2}, null)) continue;
+      const m = carModel(Math.random()), len = CARS[m].L; if (this.hits({x: q[0], y: q[1], h: q[2], l: len + 5, w: 2, z: this.zat?.(q[0], q[1], q[2])}, null)) continue;
       const c = {e, s, l, v: e.v * .6, m, paint: carPaint(Math.random()), len, ag: .86 + Math.random() * .26, h: q[2], ox: 0, oy: 0, w: 0, x: q[0], y: q[1], brake: 0, no: this.no = (this.no || 0) + 1, rt: [], jam: 0, idle: 0, lat: 0, lt: 0, dt: 0, px: q[0], py: q[1], ph: q[2], t0: this.t, T: .1};
       c.box = {x: c.x, y: c.y, h: c.h, l: len, w: 1.8, o: c}; this.route(c); e.cars.push(c); this.cars.push(c); this.add(c.box); return;
     }
@@ -95,7 +100,7 @@ export class Traffic {
   }
   pos(e, s, l) {
     const S = e.s, n = S.length - 1; let i = 1; if (n > 8) { let a = 1, b = n; while (a < b) { const m = a + b >> 1; S[m] < s ? a = m + 1 : b = m; } i = a; } else while (i < n && S[i] < s) i++;
-    const d = e.d[i - 1], a = e.p[i - 1], t = s - S[i - 1], o = e.one ? (l - (e.lanes - 1) / 2) * LANE : (l + .5) * 2 * e.half; return [a[0] + d[0] * t + d[1] * o, a[1] + d[1] * t - d[0] * o, d[2]];
+    const d = e.d[i - 1], a = e.p[i - 1], t = s - S[i - 1], o = e.one ? (l - (e.lanes - 1) / 2) * LANE : (l + .5) * 2 * e.half + e.sh; return [a[0] + d[0] * t + d[1] * o, a[1] + d[1] * t - d[0] * o, d[2]];
   }
   busy(e) {   // blíží se po hlavní silnici někdo, komu se musí dát přednost?
     for (const f of this.into[e.to]) if (f != e && f != e.rev && f.c <= e.c && !(f.c == e.c && f.yield != null)) for (const c of f.cars) if (f.L - c.s < Math.max(9, c.v * 3.2)) return true;
@@ -106,7 +111,7 @@ export class Traffic {
   add(b, M = this.B) { const k = Math.floor(b.x / BOX) * 8192 + Math.floor(b.y / BOX), c = M.get(k); c ? c.push(b) : M.set(k, [b]); }
   hits(a, own, M = this.B, ok) {
     const R = (a.l + a.w) / 2 + 7, i0 = Math.floor((a.x - R) / BOX), i1 = Math.floor((a.x + R) / BOX), j0 = Math.floor((a.y - R) / BOX), j1 = Math.floor((a.y + R) / BOX); let c, s, best = null, bd = 1e9;
-    for (let u = i0; u <= i1; u++) for (let v = j0; v <= j1; v++) { const L = M.get(u * 8192 + v); if (L) for (const b of L) { if (b.o === own) continue; const dx = b.x - a.x, dy = b.y - a.y, d = dx * dx + dy * dy, R = (a.l + a.w + b.l + b.w) / 2; if (d > R * R || d > bd) continue; if (c == null) { c = Math.cos(a.h); s = Math.sin(a.h); } if (overlap(a, b, dx, dy, c, s) && (!ok || ok(b))) { best = b; bd = d; } } }
+    for (let u = i0; u <= i1; u++) for (let v = j0; v <= j1; v++) { const L = M.get(u * 8192 + v); if (L) for (const b of L) { if (b.o === own || apart(a, b)) continue; const dx = b.x - a.x, dy = b.y - a.y, d = dx * dx + dy * dy, R = (a.l + a.w + b.l + b.w) / 2; if (d > R * R || d > bd) continue; if (c == null) { c = Math.cos(a.h); s = Math.sin(a.h); } if (overlap(a, b, dx, dy, c, s) && (!ok || ok(b))) { best = b; bd = d; } } }
     return best;
   }
   // zaparkovaná auta v okolí kamery, aby do nich nikdo neuhnul
@@ -126,12 +131,12 @@ export class Traffic {
   // všechno, co leží do vzdálenosti H před vozidlem (a těsně kolem něj)
   around(o, H, M, out) {
     out.length = 0; const c = Math.cos(o.h), s = Math.sin(o.h), R = H / 2 + 8, x = o.x + c * H / 2, y = o.y + s * H / 2, i1 = Math.floor((x + R) / BOX), j0 = Math.floor((y - R) / BOX), j1 = Math.floor((y + R) / BOX);
-    for (let i = Math.floor((x - R) / BOX); i <= i1; i++) for (let j = j0; j <= j1; j++) { const L = M.get(i * 8192 + j); if (L) for (let k = 0; k < L.length; k++) { const b = L[k]; if (b.o === o) continue; const dx = b.x - x, dy = b.y - y; if (dx * dx + dy * dy < R * R) out.push(b); } } return out;
+    for (let i = Math.floor((x - R) / BOX); i <= i1; i++) for (let j = j0; j <= j1; j++) { const L = M.get(i * 8192 + j); if (L) for (let k = 0; k < L.length; k++) { const b = L[k]; if (b.o === o || o.box && apart(o.box, b)) continue; const dx = b.x - x, dy = b.y - y; if (dx * dx + dy * dy < R * R) out.push(b); } } return out;
   }
   // vzdálenost k první překážce na dráze; at(x) vrací polohu středu zkoumaného obrysu
   look(o, at, l, w, H, rank) {
     this.by = null; const B = this.around(o, H, this.B, this.nb), P = this.around(o, H, this.P, this.np); let m = 0; for (const b of P) if (b.r > rank && !overlap(o.box, b, b.x - o.x, b.y - o.y)) P[m++] = b; P.length = m; if (!B.length && !m && !(o.lt > .1)) return 1e3;
-    const c = Math.cos(o.h), s = Math.sin(o.h), a = this.probe; a.l = l; a.w = w;
+    const c = Math.cos(o.h), s = Math.sin(o.h), a = this.probe; a.l = l; a.w = w; a.z = o.box?.z;
     const test = x => {
       const q = at(x); a.x = q[0]; a.y = q[1]; a.h = q[2]; const C = Math.cos(a.h), S = Math.sin(a.h);
       for (const b of B) { const dx = b.x - a.x, dy = b.y - a.y, R = (l + w + b.l + b.w) / 2; if (dx * dx + dy * dy < R * R && (x > 7 || (b.x - o.x) * c + (b.y - o.y) * s > 0) && overlap(a, b, dx, dy, C, S)) { this.soft = 0; return b; } }
@@ -150,9 +155,9 @@ export class Traffic {
     o.lt = bt; if (g < 900) { this.look(o, at, l, w, H, rank); if (this.dir < -.3) g = Math.max(0, g - 5); } return g;
   }
   frame(buses) {
-    const B = this.B, P = this.P; B.clear(); P.clear(); for (const b of buses) for (const q of b.boxes) this.add(q); for (const c of this.cars) { const b = c.box; b.x = c.x; b.y = c.y; b.h = c.h; this.add(b); c.rank = null; }
-    for (const b of buses) if (b.v > 1 && b.at) for (const t of [.8, 1.7, 2.6]) { const q = b.at(b.v * t + 1); this.add({x: q[0], y: q[1], h: q[2], l: 6, w: 2.5, o: b, r: 1e3 + b.pr}, P); }
-    for (const c of this.cars) if (c.v > 1 && (c.e.L - c.s < c.v * 2.4 || c.s < 6)) for (const t of [.8, 1.6, 2.4]) { const q = this.ahead(c, c.v * t); this.add({x: q[0], y: q[1], h: q[2], l: c.len, w: 1.8, o: c, r: this.rank(c)}, P); }
+    const B = this.B, P = this.P, z = this.zat ? b => { b.z = this.zat(b.x, b.y, b.h); } : () => {}; B.clear(); P.clear(); for (const b of buses) for (const q of b.boxes) { z(q); this.add(q); } for (const c of this.cars) { const b = c.box; b.x = c.x; b.y = c.y; b.h = c.h; z(b); this.add(b); c.rank = null; }
+    for (const b of buses) if (b.v > 1 && b.at) for (const t of [.8, 1.7, 2.6]) { const q = b.at(b.v * t + 1); this.add({x: q[0], y: q[1], h: q[2], l: 6, w: 2.5, z: b.boxes[0].z, o: b, r: 1e3 + b.pr}, P); }
+    for (const c of this.cars) if (c.v > 1 && (c.e.L - c.s < c.v * 2.4 || c.s < 6)) for (const t of [.8, 1.6, 2.4]) { const q = this.ahead(c, c.v * t); this.add({x: q[0], y: q[1], h: q[2], l: c.len, w: 1.8, z: c.box.z, o: c, r: this.rank(c)}, P); }
   }
   // dva nebo víc vozů, které stojí navzájem v cestě: couvne ten s nejmenší předností
   loop(c) { let o = c.by, n = 0; while (o && n++ < 7) { if (o === c) return true; o = o.by; } return false; }
@@ -161,7 +166,7 @@ export class Traffic {
   yieldBus(buses, dt) {
     if ((this.yb = (this.yb || 0) - dt) > 0) { for (const b of buses) if (b.wall != null) b.wall -= b.v * dt; return; } this.yb = .3; const L = buses.filter(b => b.trace); for (const b of L) { b.wall = null; b.tr = null; }
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy > 120 * 120) continue; const A = a.tr ??= a.trace(), B = b.tr ??= b.trace(); let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+      const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy > 120 * 120 || apart(a.box, b.box)) continue; const A = a.tr ??= a.trace(), B = b.tr ??= b.trace(); let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
       for (const p of A) for (const q of B) { const u = q.x - p.x, v = q.y - p.y; if (u * u + v * v > 30) continue; const c = Math.cos(p.h - q.h); if (c > .6) continue; const w = c < -.75 ? 1.7 : 2.6; p.w = q.w = w; if (!overlap(p, q, u, v)) continue; a0 = Math.min(a0, p.f); a1 = Math.max(a1, p.f); b0 = Math.min(b0, q.f); b1 = Math.max(b1, q.f); }
       if (a0 > 1e8 || a1 + a.len < 0 || b1 + b.len < 0) continue; const ia = a0 < 3, ib = b0 < 3; let first; if (ia != ib) first = ia; else if (ia) continue; else { const k = a.let === b ? -6 : b.let === a ? 6 : 0; first = a0 / Math.max(a.v, 3) + (a.stand ? 9 : 0) + k < b0 / Math.max(b.v, 3) + (b.stand ? 9 : 0); }
       const lose = first ? b : a, win = first ? a : b, z = (first ? b0 : a0) - 3.5; win.let = lose; if (lose.wall == null || z < lose.wall) { lose.wall = z; lose.wby = win; }
@@ -209,7 +214,7 @@ export class Traffic {
     let ds = c.v * dt, q = null, h = c.h; if (!(ds > 1e-4)) ds = 0;
     if (ds) {
       q = this.ahead(c, ds); let th = q[2]; const mx = q[0] - c.x, my = q[1] - c.y; if (mx * mx + my * my > 1e-5 && c.ox * c.ox + c.oy * c.oy > .02) th = Math.atan2(my, mx); h += Math.atan2(Math.sin(th - h), Math.cos(th - h)) * Math.min(1, dt * (.5 + c.v));
-      const t = this.probe; t.x = q[0]; t.y = q[1]; t.h = h; t.l = c.len; t.w = 1.8; const k = this.hits(t, c); if (k && !this.hits(c.box, c, this.B, b => b === k)) { ds = 0; c.v = 0; c.by = k.o; }
+      const t = this.probe; t.x = q[0]; t.y = q[1]; t.h = h; t.l = c.len; t.w = 1.8; t.z = c.box.z; const k = this.hits(t, c); if (k && !this.hits(c.box, c, this.B, b => b === k)) { ds = 0; c.v = 0; c.by = k.o; }
     }
     c.brake += ((acc < -.7 || c.v < .3 ? 1 : 0) - c.brake) * Math.min(1, dt * 8); c.jam = c.v < .2 && c.by ? c.jam + dt : 0; const D = Math.hypot(c.x - ex, c.y - ey); c.idle = c.v < .5 ? c.idle + dt : Math.max(0, c.idle - dt * 2); let dead = c.jam > (D > 170 ? 4 : 14) && this.loop(c) || D > 170 && c.idle > 75;
     if (ds > 0) {
@@ -223,7 +228,7 @@ export class Traffic {
     const B = c.box; B.x = c.x; B.y = c.y; B.h = c.h; this.route(c);
   }
   // po skoku v čase: auta, která by stála v autobusu, zmizí
-  clear(boxes) { for (const b of boxes) for (let i = this.cars.length; i--;) { const c = this.cars[i]; if (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) < 16 && overlap(b, c.box, c.x - b.x, c.y - b.y, Math.cos(b.h), Math.sin(b.h))) this.drop(i); } }
+  clear(boxes) { for (const b of boxes) for (let i = this.cars.length; i--;) { const c = this.cars[i]; if (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) < 16 && !apart(b, c.box) && overlap(b, c.box, c.x - b.x, c.y - b.y, Math.cos(b.h), Math.sin(b.h))) this.drop(i); } }
   // poloha pro kreslení mezi dvěma kroky, t je čas od posledního kroku
   draw(c, t) { const k = Math.min(1, (this.t - c.t0 + t) / c.T), d = Math.atan2(Math.sin(c.h - c.ph), Math.cos(c.h - c.ph)); return [c.px + (c.x - c.px) * k, c.py + (c.y - c.py) * k, c.ph + d * k]; }
   reset() { for (const c of this.cars) c.e.cars.length = 0; this.cars.length = 0; this.warm = 0; this.cx = 1e9; }

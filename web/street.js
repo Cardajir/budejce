@@ -1,9 +1,9 @@
 // Uliční prostor: názvy ulic, troleje, semafory, přechody a zastávky.
 import * as T from 'three';
 import {freeTex} from './mem.js';
+import {streetHalf} from './lanes.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-const HALF = [5, 4.5, 4.25, 3.75, 3.5, 2.8, 2.8, 2.6, 1.8, 2.5];   // poloviční šířka vozovky podle třídy
 
 // ---------- názvy ulic: nápis leží podél ulice, čte se vždy zleva a drží čitelnou velikost
 export function streetNames(net, zat, U) {
@@ -62,13 +62,13 @@ export function wires(net, zat, std, cells) {
   const G = new T.Group(), seg = new Map(), poles = [], H = 5.55;
   const add = (ax, ay, az, bx, by, bz) => { const k = Math.floor(ax / 500) * 1000 + Math.floor(ay / 500); let s = seg.get(k); if (!s) seg.set(k, s = []); s.push(ax, az, -ay, bx, bz, -by); };
   for (const r of net.roads) {
-    if (!r[6]) continue; const p = r[0], half = HALF[r[1]], off = r[3] ? [0] : [-half * .5, half * .5]; let run = 14;
+    if (!r[6]) continue; const p = r[0], half = streetHalf(r), off = r[3] ? [0] : [-half * .5, half * .5]; let run = 14;
     for (let i = 2; i < p.length; i += 2) {
-      const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1], L = Math.hypot(bx - ax, by - ay); if (L < .5) continue; const nx = -(by - ay) / L, ny = (bx - ax) / L, za = zat(ax, ay) + H, zb = zat(bx, by) + H;
+      const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1], L = Math.hypot(bx - ax, by - ay); if (L < .5) continue; const nx = -(by - ay) / L, ny = (bx - ax) / L, hd = Math.atan2(by - ay, bx - ax), za = zat(ax, ay, hd) + H, zb = zat(bx, by, hd) + H;
       for (const o of off) for (const w of [-.3, .3]) add(ax + nx * (o + w), ay + ny * (o + w), za, bx + nx * (o + w), by + ny * (o + w), zb);
       while (run < L) {
-        const t = run / L, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = zat(x, y) + H, e = half + 1.3;
-        for (const s of r[3] ? [1] : [1, -1]) poles.push([x + nx * e * s, y + ny * e * s]);
+        const t = run / L, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = zat(x, y, hd) + H, e = half + 1.3;
+        for (const s of r[3] ? [1] : [1, -1]) poles.push([x + nx * e * s, y + ny * e * s, hd]);
         const s = r[3] ? -.4 : -e; add(x + nx * e, y + ny * e, z + .75, x + nx * .35, y + ny * .35, z + .06); add(x + nx * .35, y + ny * .35, z + .06, x + nx * s, y + ny * s, r[3] ? z : z + .75); run += 27;
       }
       run -= L;
@@ -76,24 +76,15 @@ export function wires(net, zat, std, cells) {
   }
   const lm = new T.LineBasicMaterial({color: 0x15171a, transparent: true, opacity: .55});
   for (const [k, s] of seg) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(s, 3)); const l = new T.LineSegments(g, lm); l.visible = false; g.computeBoundingSphere(); G.add(l); const c = g.boundingSphere.center; cells.push({hi: l, x: c.x, z: c.z, d: 520}); }
-  G.add(tiled(poles, new T.CylinderGeometry(.07, .11, 6.9, 7).translate(0, 3.45, 0), std({color: 0x6b7072, metalness: .5, roughness: .6}), cells, 620, (M, [x, y]) => M.makeTranslation(x, zat(x, y), -y)));
+  G.add(tiled(poles, new T.CylinderGeometry(.07, .11, 6.9, 7).translate(0, 3.45, 0), std({color: 0x6b7072, metalness: .5, roughness: .6}), cells, 620, (M, [x, y, h]) => M.makeTranslation(x, zat(x, y, h), -y)));
   return G;
-}
-
-export function crossings(net, zat, patch, std, cells, traffic) {
-  const it = [];
-  for (const [x, y] of net.crossings) { let b = null; for (const e of traffic.near(x, y)) { const q = traffic.proj(e, x, y); if (q[0] < 1.5 && e.c < 8 && (!b || e.c < b[1].c)) b = [q, e]; } if (b) { const w = HALF[b[1].c] * 2 * (b[1].one && b[1].lanes > 1 ? b[1].lanes / 2 : 1); it.push([x, y, b[0][2], w]); } }
-  const g = new T.PlaneGeometry(1, 1, 1, 4).rotateX(-Math.PI / 2), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), P = new T.Vector3(), S = new T.Vector3();
-  const m = patch(std({polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12, transparent: true}), {k: 'zb', vd: 'varying vec3 vQ;', v: 'vQ=vec3(position.x*length(instanceMatrix[0].xyz),position.z,0.);', fd: 'varying vec3 vQ;',
-    c: 'float w=fwidth(vQ.x)+.01,s=abs(fract(vQ.x+.25)-.5);float a=smoothstep(.25-w,.25+w,s)*(1.-snow*.8)*worn(vW.xz,w);diffuseColor=vec4(vec3(.74,.735,.72)*(.84+.22*ns(vW.xz*3.)),a);xE=diffuseColor.rgb*lampL(0.)*1.3;'});
-  return tiled(it, g, m, cells, 380, (M, [x, y, h, w]) => { P.set(x, zat(x, y) + .29, -y); M.compose(P, Q.setFromAxisAngle(UP, h - Math.PI / 2), S.set(w, 1, 3.6)); }, false);
 }
 
 // ---------- semafory
 export class Lights {
   constructor(traffic, zat, std, cells) {
     this.t = traffic; this.group = new T.Group(); const H = [];
-    for (const h of traffic.heads) { const e = h.e, q = traffic.pos(e, Math.min(e.stop + 1.5, e.L), e.lanes - 1), o = (e.one ? 1.9 : e.half + 1.3); H.push([q[0] + Math.sin(q[2]) * o, q[1] - Math.cos(q[2]) * o, q[2], h]); }
+    for (const h of traffic.heads) { const e = h.e, q = traffic.pos(e, Math.min(e.stop + 1.5, e.L), e.lanes - 1), o = e.hw - (e.one ? (e.lanes - 1) / 2 * 3.1 : (e.lanes - .5) * 3.1 + e.sh) + .55; H.push([q[0] + Math.sin(q[2]) * o, q[1] - Math.cos(q[2]) * o, q[2], h]); }
     this.H = H; const mat = std({vertexColors: true, metalness: .2, roughness: .6});
     this.group.add(tiled(H, mergeGeometries([cyl(.055, 3.4, 0, 1.7, 0, 0x8b9094), box(.3, .92, .22, 0, 3.05, 0, 0x101213), box(.62, 1.12, .03, 0, 3.05, -.12, 0x0c0d0e)]), mat, cells, 420, (M, [x, y, h]) => M.makeRotationY(h - Math.PI / 2).setPosition(x, zat(x, y), -y)));
     this.m = new T.InstancedMesh(new T.CircleGeometry(.105, 14), new T.MeshBasicMaterial({toneMapped: false}), H.length); this.m.frustumCulled = false; this.m.setColorAt(0, new T.Color()); this.group.add(this.m); this.zat = zat; this.st = [];

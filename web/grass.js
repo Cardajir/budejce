@@ -24,12 +24,13 @@ function tuft(n, seg, w, spread) {
 }
 
 export class Grass {
-  constructor({world, patch, std, HT, NX, NY, CELL, bounds, roads, water, buildings, tiles, TX, base, mobile}) {
+  constructor({world, patch, std, HT, decks, NX, NY, CELL, bounds, roads, water, buildings, tiles, TX, base, mobile}) {
     Object.assign(this, {roads, water, b: buildings, tiles, TX, base, bounds});
     const h = new T.DataTexture(HT, NX, NY, T.RedIntegerFormat, T.ShortType); h.internalFormat = 'R16I'; h.needsUpdate = true;
+    const M = decks.M + 1, it = (a, w, h) => { const t = new T.DataTexture(a, w, h, T.RedIntegerFormat, T.ShortType); t.internalFormat = 'R16I'; t.unpackAlignment = 1; t.needsUpdate = true; return t; }, fa = new Int16Array(decks.fine.length * M * M); decks.fine.forEach((f, i) => fa.set(f, i * M * M));   // jemný terén kolem mostů
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = S; this.g = this.cv.getContext('2d');
     this.map = new T.CanvasTexture(this.cv); this.map.flipY = false; this.map.colorSpace = T.SRGBColorSpace; this.map.generateMipmaps = false; this.map.minFilter = T.LinearFilter;
-    this.u = {gMap: {value: this.map}, gWin: {value: new T.Vector3(1e9, 1e9, W)}, hMap: {value: h}, hG: {value: new T.Vector4(bounds[0], bounds[2], CELL, NX)}};
+    this.u = {gMap: {value: this.map}, gWin: {value: new T.Vector3(1e9, 1e9, W)}, hMap: {value: h}, hG: {value: new T.Vector4(bounds[0], bounds[2], CELL, NX)}, fiMap: {value: it(decks.fi, NX, NY)}, fMap: {value: it(fa, M * M, decks.fine.length)}};
     this.group = new T.Group(); this.key = '';
     this.index();
     // blízký prstenec hustý, vzdálený řidší s širšími stébly
@@ -39,10 +40,11 @@ export class Grass {
       g.setAttribute('off', new T.InstancedBufferAttribute(o, 2)); g.instanceCount = n * n;
       const st = (2 * R / n).toFixed(5), m = new T.Mesh(g, patch(std({side: T.DoubleSide}), {
         k: 'gx' + R, u2: this.u,
-        vd: `attribute vec2 off;attribute vec3 bend;uniform sampler2D gMap;uniform vec3 gWin;uniform highp isampler2D hMap;uniform vec4 hG;uniform float time,gust,snow;varying vec3 vG;varying vec3 vC;
+        vd: `attribute vec2 off;attribute vec3 bend;uniform sampler2D gMap;uniform vec3 gWin;uniform highp isampler2D hMap,fiMap,fMap;uniform vec4 hG;uniform float time,gust,snow;varying vec3 vG;varying vec3 vC;
          float gh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
          float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
-         float hAt(ivec2 i){return float(texelFetch(hMap,i,0).r);}`,
+         float hAt(ivec2 i){return float(texelFetch(hMap,i,0).r);}
+         float fAt(ivec2 i,int k){return float(texelFetch(fMap,ivec2(i.y*${M}+i.x,k),0).r);}`,
         v: `vG=vec3(0.);vC=vec3(0.);{float st=${st};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=mod(off-c0,${n}.)-${n / 2}.+c0;
          float q=gh(mod(k,977.));vec2 p=(k+vec2(q,gh(mod(k,977.)+31.7)))*st;float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
          vec2 uv=(p-gWin.xy)/gWin.z;vec3 col=vec3(0.);float ok=0.;
@@ -51,7 +53,7 @@ export class Grass {
          if(hh<.012)transformed=vec3(0.,-9999.,0.);else{
           float a=q*6.283,ca=cos(a),sa=sin(a);mat2 r=mat2(ca,sa,-sa,ca);vec2 xz=r*position.xz,be=r*bend.xy;
           float gu=gn(p*.09-time*vec2(.9,.5)*(.5+gust));be+=(vec2(.55,.35)*gu*gust+vec2(sin(time*3.1+q*40.),cos(time*2.3+q*30.))*.06*(.3+gust))*position.y*position.y;
-          vec2 f=clamp((p-hG.xy)/hG.z,vec2(0.),vec2(hG.w-1.001,${NY}.-1.001));ivec2 i=ivec2(f);f-=vec2(i);float A=hAt(i),B=hAt(i+ivec2(1,0)),C=hAt(i+ivec2(0,1)),D=hAt(i+ivec2(1,1));
+          vec2 f=clamp((p-hG.xy)/hG.z,vec2(0.),vec2(hG.w-1.001,${NY}.-1.001));ivec2 i=ivec2(f);f-=vec2(i);float A=hAt(i),B=hAt(i+ivec2(1,0)),C=hAt(i+ivec2(0,1)),D=hAt(i+ivec2(1,1));int kf=texelFetch(fiMap,i,0).r;if(kf>=0){f*=${M - 1}.;i=min(ivec2(f),ivec2(${M - 2}));f-=vec2(i);A=fAt(i,kf);B=fAt(i+ivec2(1,0),kf);C=fAt(i+ivec2(0,1),kf);D=fAt(i+ivec2(1,1),kf);}
           float z=(f.x+f.y<=1.?A+(B-A)*f.x+(C-A)*f.y:D+(C-D)*(1.-f.x)+(B-D)*(1.-f.y))/100.;
           transformed=vec3(p.x+xz.x+be.x*hh,z-.012+position.y*hh*(1.-.25*dot(be,be)),-p.y+xz.y+be.y*hh);
           vNormal=normalize((viewMatrix*vec4(normalize(vec3(be.x*.35,1.,be.y*.35)),0.)).xyz);vG=vec3(position.y,bend.z,q);vC=col;}}`,

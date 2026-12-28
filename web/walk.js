@@ -37,7 +37,7 @@ export class Walk {
   // místo na zemi pod kurzorem; dům paprsek zastaví, cíl je pak těsně před ním
   spot(x, y) {
     const {origin: o, direction: d} = ray(this.cam, this.dom, x, y); let l = null;
-    for (let t = 1; t < 90; t += t < 25 ? .25 : .6) { const X = o.x + d.x * t, Y = -(o.z + d.z * t), h = o.y + d.y * t - this.zat(X, Y) - .2; if (h > 0 && h < 9 && this.solid(X, Y, .05)[2] && !this.sqr.pass(X, Y, .05)) return l && h < 3 ? l : null; if (h <= 0) return this.wet(X, Y) ? null : [X, Y]; l = [X, Y]; }
+    for (let t = 1; t < 90; t += t < 25 ? .25 : .6) { const X = o.x + d.x * t, Y = -(o.z + d.z * t), h = o.y + d.y * t - this.gz(X, Y) - .2; if (h > 0 && h < 9 && this.solid(X, Y, .05)[2] && !this.sqr.pass(X, Y, .05)) return l && h < 3 ? l : null; if (h <= 0) return this.wet(X, Y) ? null : [X, Y]; l = [X, Y]; }
     return null;
   }
   head(q) { this.goal = q; this.stuck = 0; this.gd = 1e9; }
@@ -47,14 +47,17 @@ export class Walk {
   cycle(on = !this.bike) { if (!this.on || this.ride || on == !!this.bike) return; this.goal = null; if (on) { this.bike = this.bk; this.bk.start(); this.pitch = -.05; if (!FINE) this.tip('Kolečkem vlevo šlapeš a zatáčíš, stažením dolů brzdíš.'); } else { this.bk.stop(); this.bike = null; this.pitch = .03; this.v = [0, 0]; } document.body.classList.toggle('ride', on); $('bike').textContent = on ? 'Slézt z kola' : 'Na kolo'; this.mode(on ? 'bike' : 'walk'); }
   tip(t) { const h = $('hint'); h.textContent = t; h.hidden = false; clearTimeout(this.tt); this.tt = setTimeout(() => { h.hidden = true; }, 7000); }
   // vozidla kolem: auta, oba články autobusů a zaparkovaná auta
-  *near(x, y) { for (const c of this.tr.cars) if (Math.abs(c.x - x) < 5 && Math.abs(c.y - y) < 5) yield [c.x, c.y, c.h, c.len / 2, .9]; for (const b of this.live()) for (const c of b.boxes || []) if (Math.abs(c.x - x) < 12 && Math.abs(c.y - y) < 12) yield [c.x, c.y, c.h, c.l / 2, 1.27]; for (const q of this.cars(x, y)) yield [q[0], q[1], q[2], q.box.l / 2 - .15, .88]; }
+  *near(x, y) { const lv = z => z == null || Math.abs(z - this.h) < 3; for (const c of this.tr.cars) if (lv(c.box.z) && Math.abs(c.x - x) < 5 && Math.abs(c.y - y) < 5) yield [c.x, c.y, c.h, c.len / 2, .9]; for (const b of this.live()) for (const c of b.boxes || []) if (lv(c.z) && Math.abs(c.x - x) < 12 && Math.abs(c.y - y) < 12) yield [c.x, c.y, c.h, c.l / 2, 1.27]; for (const q of this.cars(x, y)) yield [q[0], q[1], q[2], q.box.l / 2 - .15, .88]; }
   // krok na nové místo: odstrčí od domů a vozidel; false, když tam nejde
   move(x, y, r) {
     for (let n = 0; n < 2; n++) { [x, y] = this.solid(x, y, r); for (const [cx, cy, h, l, w] of this.near(x, y)) { const c = Math.cos(h), s = Math.sin(h), dx = x - cx, dy = y - cy, u = dx * c + dy * s, v = -dx * s + dy * c, a = l + r - Math.abs(u), b = w + r - Math.abs(v); if (a <= 0 || b <= 0) continue; if (b < a) { const t = Math.sign(v || 1) * b; x -= s * t; y += c * t; } else { const t = Math.sign(u || 1) * a; x += c * t; y += s * t; } } }
-    if (this.wet(x, y) || x < this.bounds[0] + 30 || x > this.bounds[1] - 30 || y < this.bounds[2] + 30 || y > this.bounds[3] - 30 || Math.hypot(x - this.x, y - this.y) > 3 && !this.solid(this.x, this.y, .05)[2]) return false; this.x = x; this.y = y; return true;
+    if (this.wet(x, y) || Math.abs(this.gz(x, y) - this.gz(this.x, this.y)) > 1.1 && Math.hypot(x - this.x, y - this.y) < 1.5 || x < this.bounds[0] + 30 || x > this.bounds[1] - 30 || y < this.bounds[2] + 30 || y > this.bounds[3] - 30 || Math.hypot(x - this.x, y - this.y) > 3 && !this.solid(this.x, this.y, .05)[2]) return false; this.x = x; this.y = y; return true;
   }
+  // výška pod nohama: na mostě mostovka, pod mostem terén
+  gz(x, y) { return this.zwalk(x, y, this.h); }
+  deck(x, y) { const D = this.over(x, y); return D && this.gz(x, y) > this.zat(x, y) + .05 ? D : null; }
   // výška vozovky nebo chodníku nad terénem
-  lift(x, y) { const w = this.gs.nearest(x, y, r => r[1] < 8 && !r[9]), e = w[1] ? w[0] - this.half(w[1].r[1]) : 9; return e < 0 ? .2 : e < 2.2 ? .27 : .12; }
+  lift(x, y) { const D = this.deck(x, y); if (D) return D.k == 'foot' ? .13 : D.k == 'rail' ? .1 : .23; const w = this.gs.nearest(x, y, r => r[1] < 8 && !r[9]), e = w[1] ? w[0] - w[1].w : 9; return e < 0 ? .2 : e < 2.2 ? .27 : .12; }
   turn(a, b) { this.looked = this.t; this.yaw += a; this.pitch = clamp(this.pitch + b, -1.35, 1.3); }
   // stěny domů: poloha se odsune na nejbližší volné místo
   solid(x, y, r = .38) {
@@ -74,7 +77,7 @@ export class Walk {
     }
     return [x, y, hit];
   }
-  wet(x, y) { if (!this.water(x, y)) return false; for (const e of this.tr.near(x, y)) if (this.tr.proj(e, x, y)[0] < 5) return false; return !this.paths(x, y); }
+  wet(x, y) { if (!this.water(x, y) || this.deck(x, y)) return false; if (this.over(x, y)) return this.gs.nearest(x, y, r => r[1] < 9 && !r[9])[0] > 5; for (const e of this.tr.near(x, y)) if (this.tr.proj(e, x, y)[0] < 5) return false; return !this.paths(x, y); }
   enter(x, y) {
     this.on = true; this.ride = null; document.body.classList.add('walk'); this.to(x, y); this.body.visible = true; this.goal = this.mouse = null; document.activeElement?.blur?.(); this.mode('walk'); this.ctl.enabled = false; this.cam.near = .12; this.resize(); this.card(null);
     if (!this.seen && !FINE) { this.seen = 1; const h = $('hint'); h.textContent = 'Kolečkem vlevo jdeš, tažením po obraze se rozhlížíš.'; h.hidden = false; setTimeout(() => { h.hidden = true; }, 9000); }
@@ -85,24 +88,24 @@ export class Walk {
     if (b[0] < 200) { const {A, B, L, w, r} = b[1], h = Math.atan2(B[1] - A[1], B[0] - A[0]); this.yaw = h; if (b[0] < 45) { const o = r[1] > 7 ? .6 : w + 1.1; x = A[0] + (B[0] - A[0]) * b[2] + Math.sin(h) * o; y = A[1] + (B[1] - A[1]) * b[2] - Math.cos(h) * o; } }
     // uprostřed náměstí je kašna: postaví se před ni s výhledem na Černou věž
     if (Math.hypot(x - FOUNT[0], y - FOUNT[1]) < 17) { x = FOUNT[0] - 17; y = FOUNT[1] - 17; this.yaw = .72; }
-    [this.x, this.y] = this.solid(x, y); this.pitch = .03; this.h = this.zat(this.x, this.y); this.v = [0, 0];
+    [this.x, this.y] = this.solid(x, y); this.pitch = .03; this.h = this.zat(this.x, this.y, this.yaw); this.v = [0, 0];
   }
   // postaví se k označníku čelem k tabuli s odjezdy
   toStop(q) { const c = Math.cos(q.h), s = Math.sin(q.h); [this.x, this.y] = this.solid(q.x - c * 3.4 + s * .5, q.y - s * 3.4 - c * .5); this.yaw = Math.atan2(q.y - this.y - s * .5, q.x - this.x - c * .5); this.h = this.zat(this.x, this.y); this.pitch = .02; }
   leave() { if (!this.on) return; this.cycle(false); this.on = false; this.ride = null; this.auto = null; document.exitPointerLock?.(); document.body.classList.remove('walk'); this.body.visible = this.ring.visible = false; this.mode('map'); for (const b of this.boards) { b.g.visible = false; b.k = -1; } this.ctl.enabled = true; this.cam.near = 1.5; this.resize(); this.card(null); $('board').hidden = $('hint').hidden = true; this.back([this.x, this.y, this.yaw]); }
-  exit() { const b = this.live().find(b => b.id == this.ride); this.ride = null; if (b) { this.x = b.x + Math.sin(b.h) * 2.4 + Math.cos(b.h) * 2; this.y = b.y - Math.cos(b.h) * 2.4 + Math.sin(b.h) * 2; [this.x, this.y] = this.solid(this.x, this.y); } this.h = this.zat(this.x, this.y); }
+  exit() { const b = this.live().find(b => b.id == this.ride); this.ride = null; if (b) { this.x = b.x + Math.sin(b.h) * 2.4 + Math.cos(b.h) * 2; this.y = b.y - Math.cos(b.h) * 2.4 + Math.sin(b.h) * 2; [this.x, this.y] = this.solid(this.x, this.y); this.h = this.zat(this.x, this.y, b.h); } }
   update(dt, p) {
     const k = this.keys, cam = this.cam, tgt = this.ctl.target; this.t = (this.t || 0) + dt; let eye = 1.68, roll = 0;
     if (this.ride) {
-      const b = this.live().find(b => b.id == this.ride); if (!b) this.exit(); else { const d = Math.atan2(Math.sin(b.h - (this.rh ?? b.h)), Math.cos(b.h - (this.rh ?? b.h))); this.yaw += d; this.rh = b.h; const f = this.busAt(b), o = -.62; this.x = f[0] + Math.sin(f[2]) * -o; this.y = f[1] - Math.cos(f[2]) * -o; this.h = this.zat(f[0], f[1]); eye = 2.35 + Math.sin(this.t * 9) * .004 * Math.min(1, b.v / 5); }
+      const b = this.live().find(b => b.id == this.ride); if (!b) this.exit(); else { const d = Math.atan2(Math.sin(b.h - (this.rh ?? b.h)), Math.cos(b.h - (this.rh ?? b.h))); this.yaw += d; this.rh = b.h; const f = this.busAt(b), o = -.62; this.x = f[0] + Math.sin(f[2]) * -o; this.y = f[1] - Math.cos(f[2]) * -o; this.h = this.zat(f[0], f[1], f[2]); eye = 2.35 + Math.sin(this.t * 9) * .004 * Math.min(1, b.v / 5); }
     } else {
       this.rh = null; if (this.bike) { if (this.joy[0] || this.joy[1]) this.goal = null; if (k.a || k.d || k.arrowleft || k.arrowright) this.goal = null; this.bk.update(dt, {go: clamp((k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown || k[' '] ? 1 : 0) - this.joy[1] * 1.2, -1, 1), side: clamp((k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0) + this.joy[0], -1, 1), fast: k.shift || this.joy[1] < -.95}); }
       const fw = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0) - this.joy[1], sd = (k.d ? 1 : 0) - (k.a ? 1 : 0) + this.joy[0], rot = (k.arrowleft || k.q ? 1 : 0) - (k.arrowright ? 1 : 0); if (!this.bike) this.yaw += rot * dt * 1.9; const l = Math.max(1, Math.hypot(fw, sd)), jl = Math.hypot(...this.joy), sp = k.shift ? 7.5 : jl > .93 ? 4.6 : 2.7, c = Math.cos(this.yaw), s = Math.sin(this.yaw); let wx = (c * fw + s * sd) / l * sp, wy = (s * fw - c * sd) / l * sp; if (jl) this.goal = null; if (this.goal && !this.bike) { const dx = this.goal[0] - this.x, dy = this.goal[1] - this.y, d = Math.hypot(dx, dy); if (d < this.gd - .02) { this.gd = d; this.stuck = 0; } else this.stuck += dt; if (d < .25 || this.stuck > .6) this.goal = null; else { const v = Math.min(k.shift ? 7.5 : d > 18 ? 5.5 : 3.2, d * 3 + .5); wx = dx / d * v; wy = dy / d * v; } } const a = 1 - Math.exp(-dt * 11); this.v[0] += (wx - this.v[0]) * a; this.v[1] += (wy - this.v[1]) * a;
       const n = this.bike ? 0 : Math.ceil(Math.hypot(...this.v) * dt / .25) || 1; if (!this.bike) for (let i = 0; i < n; i++) if (!this.move(this.x + this.v[0] * dt / n, this.y + this.v[1] * dt / n, .38)) this.v = [0, 0];
-      if (!this.bike) { const g = this.zat(this.x, this.y); this.h += (g - this.h) * Math.min(1, dt * 12); const v = Math.hypot(...this.v); { const o = this.bob; this.bob += v * dt * (v > 5 ? 2.1 : 2.5); if (Math.floor(o / Math.PI) != Math.floor(this.bob / Math.PI)) this.snd.step(Math.min(1.4, v / 3)); } if (!this.calm) eye += Math.sin(this.bob * 2) * .022 * Math.min(1, v / 2.5); }
+      if (!this.bike) { const g = this.gz(this.x, this.y); this.h += (g - this.h) * Math.min(1, dt * 12); const v = Math.hypot(...this.v); { const o = this.bob; this.bob += v * dt * (v > 5 ? 2.1 : 2.5); if (Math.floor(o / Math.PI) != Math.floor(this.bob / Math.PI)) this.snd.step(Math.min(1.4, v / 3)); } if (!this.calm) eye += Math.sin(this.bob * 2) * .022 * Math.min(1, v / 2.5); }
     }
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch); cam.position.set(this.x, this.h + .27 + eye, -this.y); tgt.set(this.x + cy * cp * 24, cam.position.y + Math.sin(this.pitch) * 24, -(this.y + sy * cp * 24)); cam.up.set(0, 1, 0); cam.lookAt(tgt); tgt.y = this.h + 1.5; if (this.bike) this.bk.view(cam, tgt, dt);
-    { const g = this.goal || (this.mouse && !this.ride && !this.drag && !document.pointerLockElement ? this.spot(...this.mouse) : null); this.ring.visible = !!g && !this.ride; if (g) { const w = this.gs.nearest(g[0], g[1], r => r[1] < 8), e = w[1] ? w[0] - this.half(w[1].r[1]) : 9; this.ring.position.set(g[0], this.zat(g[0], g[1]) + (e > 0 && e < 2.3 ? .3 : .24), -g[1]); this.ring.scale.setScalar(clamp(Math.hypot(g[0] - this.x, g[1] - this.y) / 9, 1, 3.5)); this.ring.material.opacity = this.goal ? 1 : .6; } this.dom.style.cursor = this.drag ? 'grabbing' : ''; }
+    { const g = this.goal || (this.mouse && !this.ride && !this.drag && !document.pointerLockElement ? this.spot(...this.mouse) : null); this.ring.visible = !!g && !this.ride; if (g) { const w = this.gs.nearest(g[0], g[1], r => r[1] < 8), e = w[1] ? w[0] - w[1].w : 9; this.ring.position.set(g[0], this.gz(g[0], g[1]) + (e > 0 && e < 2.3 ? .3 : .24), -g[1]); this.ring.scale.setScalar(clamp(Math.hypot(g[0] - this.x, g[1] - this.y) / 9, 1, 3.5)); this.ring.material.opacity = this.goal ? 1 : .6; } this.dom.style.cursor = this.drag ? 'grabbing' : ''; }
     this.body.visible = !this.ride && !this.bike; this.body.position.set(this.x, this.h + .27, -this.y); this.body.rotation.y = this.yaw - Math.PI / 2; const sw = Math.sin(this.bob) * Math.min(.55, Math.hypot(...this.v) * .2); this.legs[0].rotation.x = sw; this.legs[1].rotation.x = -sw;
     if ((this.n = (this.n || 0) + 1) % 12 == 1) this.hud(p);
   }

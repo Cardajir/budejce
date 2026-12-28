@@ -1,4 +1,5 @@
 // Městská doprava podle jízdního řádu (CIS JŘ): kdo právě jede, kde je a kdy odjede z nástupiště.
+import {LANE} from './lanes.js';
 import {busType, BUS} from './vehicles.js';
 import {overlap, shift} from './traffic.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
@@ -38,7 +39,7 @@ class Bus {
 }
 
 export class Mhd {
-  constructor(M) {
+  constructor(M, odd = () => false) {   // odd: ulice s lichým počtem pruhů, viz lanes.js
     this.M = M; this.t0 = Date.parse(M.start); this.day = new Map(); this.run = new Map();
     this.lines = M.lines.map(l => {
       // jízdní řád píše obec a zastávku bez mezery: „Homole,Nové Homole“
@@ -48,7 +49,7 @@ export class Mhd {
       // trasa vede osou ulice, vůz jede v pravém pruhu
       const p = c.map((q, i) => {
         let a = i, b = i; while (a > 0 && s[i] - s[a] < 3) a--; while (b < c.length - 1 && s[b] - s[i] < 3) b++;
-        const dx = c[b][0] - c[a][0], dy = c[b][1] - c[a][1], L = Math.hypot(dx, dy) || 1, w = parseInt(l.side[i], 36) * .2; return [q[0] + dy / L * w, q[1] - dx / L * w];
+        const dx = c[b][0] - c[a][0], dy = c[b][1] - c[a][1], L = Math.hypot(dx, dy) || 1, w = parseInt(l.side[i], 36) * .2 + (odd(q[0], q[1]) ? LANE / 2 : 0); return [q[0] + dy / L * w, q[1] - dx / L * w];
       });
       return {...l, p, s, len: s[s.length - 1]};
     });

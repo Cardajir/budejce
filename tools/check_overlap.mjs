@@ -1,16 +1,17 @@
 // Kontrola provozu bez prohlížeče: kolik vozidel se překrývá, jak se zpožďují autobusy a kde vznikají zácpy.
 // node tools/check_overlap.mjs hodina sekundy zrychlení x y okruh den   (EX=bus-bus vypíše příklady, JAM=1 kdo na koho čeká)
 // Potřebuje three: npm i --no-save three@0.186.0
-import fs from 'fs';import {Mhd} from '../web/mhd.js';import {Traffic} from '../web/traffic.js';
-const D=new URL('../web/data/',import.meta.url),NET=JSON.parse(fs.readFileSync(new URL('net.json',D))),M=JSON.parse(fs.readFileSync(new URL('mhd.json',D)));
+import fs from 'fs';import {Mhd} from '../web/mhd.js';import {Traffic} from '../web/traffic.js';import {oddLane} from '../web/lanes.js';
+const D=new URL('../web/data/',import.meta.url),NET=JSON.parse(fs.readFileSync(new URL('net.json',D))),M=JSON.parse(fs.readFileSync(new URL('mhd.json',D))),JN=JSON.parse(fs.readFileSync(new URL('junctions.json',D)));NET.lane=JN.lane;NET.bar=JN.bar;
 const [hh='7.5',secs='240',sp='1',cx='0',cy='0',reach='1800',day='21']=process.argv.slice(2);
 let sd=7;Math.random=()=>(sd=sd*16807%2147483647)/2147483647;
-const mhd=new Mhd(M),tr=new Traffic(NET,1100);mhd.tr=tr;const dir=(q,w)=>Math.atan2(q[1]-w[1],q[0]-w[0]);
+const mhd=new Mhd(M,oddLane(NET)),tr=new Traffic(NET,1100);mhd.tr=tr;const dir=(q,w)=>Math.atan2(q[1]-w[1],q[0]-w[0]);
 const pose=b=>b.parts.map((q,i)=>[...q,b.boxes[i].l,2.5]);
 const pen=(a,b)=>{let m=9;for(const h of[a[2],a[2]+Math.PI/2,b[2],b[2]+Math.PI/2]){const c=Math.cos(h),s=Math.sin(h),r=q=>Math.abs(Math.cos(q[2]-h))*q[3]/2+Math.abs(Math.sin(q[2]-h))*q[4]/2,p=r(a)+r(b)-Math.abs((b[0]-a[0])*c+(b[1]-a[1])*s);if(p<=0)return 0;m=Math.min(m,p)}return m};
 const N={},ep={},ex={},wh=new Map();let steps=0,nb=0,nc=0,late=0,maxlate=0,vs=0,st0=0;const dt=.1*(+sp);let s=+hh*3600;const t00=performance.now();
 for(let k=0;k<+secs/dt;k++){s+=dt;const p={y:2026,m:12,d:+day,s};const live=mhd.live(p,dt).slice(0,150);for(const b of live){b.pp=pose(b);b.x=b.pp[0][0];b.y=b.pp[0][1];b.h=b.pp[0][2]}
  tr.region(+cx,+cy,+reach,s/3600,false);const sd1=Math.min(dt,.5),n=Math.ceil(sd1/.12)||1;for(let i=0;i<n;i++)tr.step(sd1/n,live,+cx,+cy);
+ for(const b of live)b.pp=b.boxes.map(q=>[q.x,q.y,q.h,q.l,2.5]);   // až po kroku, jinak by autobus byl o krok pozadu za auty
  if(k*dt<20||k%5)continue;steps++;nb+=live.length;nc+=tr.cars.length;for(const b of live){late+=b.late||0;maxlate=Math.max(maxlate,b.late||0)}for(const c of tr.cars){vs+=c.v;if(c.v<.3)st0++}
  const V=[];for(const b of live)b.pp.forEach((q,i)=>V.push({q,id:'B'+b.id,b,i}));tr.cars.forEach(c=>V.push({q:[c.x,c.y,c.h,c.len,1.75],id:'C'+(c.id??=(globalThis.CI=(globalThis.CI||0)+1)),c}));
  const G=new Map();for(const v of V){const c=Math.floor(v.q[0]/14)*4096+Math.floor(v.q[1]/14);(G.get(c)||G.set(c,[]).get(c)).push(v)}

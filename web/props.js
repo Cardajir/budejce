@@ -32,14 +32,14 @@ function bike(crank = true) {
 export class Props {
   constructor() { this.group = new T.Group(); this.season = new T.Group(); }
   // staví se po částech až po spuštění, aby nezdržovala načtení; rest() pustí mezi nimi ke slovu kreslení
-  async build({D, net, zat, patch, std, cells, tr, gs, half, solid, places, parked, mobile, rest}) {
+  async build({D, net, zat, patch, std, cells, tr, gs, solid, places, parked, mobile, rest}) {
     const G = this.group, k = mobile ? .6 : 1, // výška povrchu nad terénem: chodník s obrubníkem (stejné pravidlo jako v ground.js), pěší cesta, jinak zem
-      walkway = r => r[1] > 1 && r[1] < 8 && (r[7] || (r[1] == 6 || r[1] < 5) && !r[9]), lift = (x, y) => { const [d, s] = gs.nearest(x, y, walkway); if (s) { const h = half(s.r[1]); if (d > h - .1 && d < h + 2.1 && Math.hypot(x, y) < 2300 && !(Math.abs(x - 16) < 70 && Math.abs(y + 22) < 70)) return .25; } return gs.nearest(x, y, r => r[1] == 9)[0] < 2.5 ? .1 : .05; },
+      walkway = r => r[1] > 1 && r[1] < 8 && (r[7] || (r[1] == 6 || r[1] < 5) && !r[9]), lift = (x, y) => { const [d, s] = gs.nearest(x, y, walkway); if (s) { const h = s.w; if (d > h - .1 && d < h + 2.1 && Math.hypot(x, y) < 2300 && !(Math.abs(x - 16) < 70 && Math.abs(y + 22) < 70)) return .25; } return gs.nearest(x, y, r => r[1] == 9)[0] < 2.5 ? .1 : .05; },
       up = (M, [x, y, a]) => M.makeRotationY(a).setPosition(x, zat(x, y) + lift(x, y), -y);
     const vm = patch(std({vertexColors: true}), {k: 'pr', c: 'xE=diffuseColor.rgb*lampL(.8)*1.2;xR=.6;'});
     // ---------- značky: o = natočení líce proti přijíždějícímu
-    const sg = [[], [], [], []], free = (x, y) => { for (const e of tr.near(x, y)) if (tr.proj(e, x, y)[0] < half(e.c) + .25) return false; return !solid(x, y, .2)[2]; };
-    const add = (n, e, s, flip) => { let p = null; const i = Math.max(1, e.s.findIndex(v => v >= s)), A = e.p[i - 1] || e.p[0], d = e.d[i - 1] || e.d[0], t = s - e.s[i - 1], X = A[0] + d[0] * t, Y = A[1] + d[1] * t; for (const o of [half(e.c) + .55, half(e.c) + 1.1]) { const x = X + d[1] * o * (flip ? -1 : 1), y = Y - d[0] * o * (flip ? -1 : 1); if (free(x, y)) { p = [x, y, d[2] + (flip ? Math.PI : 0)]; break; } } if (!p || sg[n].some(v => Math.abs(v[0] - p[0]) + Math.abs(v[1] - p[1]) < 5)) return; sg[n].push(p); };
+    const sg = [[], [], [], []], free = (x, y) => { for (const e of tr.near(x, y)) if (tr.proj(e, x, y)[0] < e.hw + .25) return false; return !solid(x, y, .2)[2]; };
+    const add = (n, e, s, flip) => { let p = null; const i = Math.max(1, e.s.findIndex(v => v >= s)), A = e.p[i - 1] || e.p[0], d = e.d[i - 1] || e.d[0], t = s - e.s[i - 1], X = A[0] + d[0] * t, Y = A[1] + d[1] * t; for (const o of [e.hw + .55, e.hw + 1.1]) { const x = X + d[1] * o * (flip ? -1 : 1), y = Y - d[0] * o * (flip ? -1 : 1); if (free(x, y)) { p = [x, y, d[2] + (flip ? Math.PI : 0)]; break; } } if (!p || sg[n].some(v => Math.abs(v[0] - p[0]) + Math.abs(v[1] - p[1]) < 5)) return; sg[n].push(p); };
     for (const [x, y] of net.giveway) for (const e of tr.near(x, y)) { const [d, s] = tr.proj(e, x, y); if (d < 1.2 && s > e.L * .5 && e.L - s < 30 && e.stop == null) add(0, e, s); }
     for (const [x, y] of net.crossings) for (const e of tr.near(x, y)) { if (e.c > 7) continue; const [d, s] = tr.proj(e, x, y); if (d < 1 && s > 1 && s < e.L - 1 && e.stop == null) add(1, e, s - 2.6); }
     for (const e of tr.E) if (e.one && e.c > 3 && e.c < 8 && e.L > 25) { const on = f => f.one && f.name == e.name; if (!tr.into[e.from].some(on)) add(2, e, 5); if (!tr.out[e.to].some(on)) add(3, e, e.L - 5, true); }
@@ -48,7 +48,7 @@ export class Props {
     this.signs = sg.map(l => l.length); const pole = cyl(.032, 2.85, 0, 1.42, 0, 0x8d9396, 7), all = sg.flat(); G.add(tiled(all, pole, vm, cells, 220 * k, up, true, 320)); sg.forEach((l, i) => l.length && G.add(tiled(l, face[i], fm, cells, 260 * k, up, false, 320)));
     await rest();
     // ---------- kanálové vpusti u krajů vozovky (rozmístění odhadem po asi 30 m)
-    const gr = []; for (const e of tr.E) if (e.c > 1 && e.c < 8 && e.L > 14 && Math.hypot(e.mx, e.my) < 2600) for (let s = 8 + rnd(e.mx, e.my) * 12; s < e.L - 5; s += 27 + rnd(s, e.mx) * 10) { let i = 1; while (i < e.s.length - 1 && e.s[i] < s) i++; const d = e.d[i - 1], a = e.p[i - 1], t = s - e.s[i - 1], o = half(e.c) - .3, x = a[0] + d[0] * t + d[1] * o, y = a[1] + d[1] * t - d[0] * o; let ok = true; for (const f of tr.near(x, y)) if (f != e && f != e.rev && tr.proj(f, x, y)[0] < half(f.c) + .4) ok = false; if (ok) gr.push([x, y, d[2]]); }
+    const gr = []; for (const e of tr.E) if (e.c > 1 && e.c < 8 && e.L > 14 && Math.hypot(e.mx, e.my) < 2600) for (let s = 8 + rnd(e.mx, e.my) * 12; s < e.L - 5; s += 27 + rnd(s, e.mx) * 10) { let i = 1; while (i < e.s.length - 1 && e.s[i] < s) i++; const d = e.d[i - 1], a = e.p[i - 1], t = s - e.s[i - 1], o = e.hw - .3, x = a[0] + d[0] * t + d[1] * o, y = a[1] + d[1] * t - d[0] * o; let ok = true; for (const f of tr.near(x, y)) if (f != e && f != e.rev && tr.proj(f, x, y)[0] < f.hw + .4) ok = false; if (ok) gr.push([x, y, d[2]]); }
     G.add(tiled(gr, new T.PlaneGeometry(.52, .4).rotateX(-Math.PI / 2), patch(std({polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12}), {k: 'vp', vd: 'varying vec2 vQ;', v: 'vQ=position.xz;', fd: 'varying vec2 vQ;', c: 'float e=max(abs(vQ.x)/.26,abs(vQ.y)/.2),f=step(.84,e),b=step(.5,fract(vQ.x*17.));diffuseColor.rgb=mix(vec3(.012),vec3(.11,.1,.095),max(f,b));xR=.55;xE=diffuseColor.rgb*lampL(0.);'}), cells, 70 * k, (M, [x, y, a]) => M.makeRotationY(a).setPosition(x, zat(x, y) + .26, -y), false, 160));
     await rest();
     // ---------- kola ve stojanech
@@ -57,7 +57,7 @@ export class Props {
     this.bikes = B.length; G.add(tiled(B, bike(), bm, cells, 85 * k, up, true, 160));
     await rest();
     // ---------- u podniků: stojan s nabídkou, zeleň a v sezóně zahrádka
-    const boards = [], pots = [], tab = [], sun = [], road = (x, y, r) => { for (const e of tr.near(x, y)) if (tr.proj(e, x, y)[0] < half(e.c) + r) return true; return false; }, ped = (x, y) => gs.nearest(x, y, r => r[1] == 9)[0];
+    const boards = [], pots = [], tab = [], sun = [], road = (x, y, r) => { for (const e of tr.near(x, y)) if (tr.proj(e, x, y)[0] < e.hw + r) return true; return false; }, ped = (x, y) => gs.nearest(x, y, r => r[1] == 9)[0];
     let count = 0; for (const s of places.list) {
       if (++count % 200 == 0) await rest(); const tx = -s.ny, ty = s.nx, h = Math.atan2(s.nx, -s.ny), at = (u, d) => [s.x + tx * u + s.nx * (d - .8), s.y + ty * u + s.ny * (d - .8)], r = rnd(s.x, s.y); if (solid(...at(0, 1.2), .3)[2]) continue;
       if (s.k < 3 && r < (s.k ? .62 : .2)) { const p = at(1.5, .62); if (!road(...p, .5) && !solid(...p, .3)[2]) boards.push([...p, h + (rnd(s.y, s.x) - .5) * .5]); }
