@@ -137,6 +137,7 @@ def main():
         w = t.get('barrier')
         if e['type'] == 'way' and w in ('fence', 'wall', 'hedge', 'retaining_wall') and 'geometry' in e:
             g = LineString([xy(p) for p in e['geometry']]).simplify(.15); ht = re.match(r'\d+(\.\d+)?', t.get('height', ''))
+            if w == 'fence' and t.get('fence_type') == 'railing': lines.append([4, round(min(float(ht[0]), 1.4), 1) if ht else 1.1, np.round(np.array(g.coords), 1).ravel().tolist()]); continue
             lines.append([('fence', 'wall', 'hedge', 'retaining_wall').index(w), round(min(float(ht[0]), 3.5), 1) if ht else [1.5, 1.7, 1.3, .7][('fence', 'wall', 'hedge', 'retaining_wall').index(w)], np.round(np.array(g.coords), 1).ravel().tolist()])
     print({k: len(v) for k, v in f.items()}, 'plotů', len(lines))
     # dlážděné plochy a náměstí do zeleného kanálu masky vody

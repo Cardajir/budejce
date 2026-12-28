@@ -127,7 +127,7 @@ export class Buildings {
       const g = new T.BufferGeometry(), m = pack(new T.Mesh(g, this.tiles[tk].mat), P, .01); g.setAttribute('normal', new T.BufferAttribute(NR, 4, true)); g.setAttribute('color', new T.BufferAttribute(CL, 4, true)); g.setAttribute('buv', new T.BufferAttribute(UV, 4)); g.setAttribute('inf', new T.BufferAttribute(A, 4)); g.setIndex(new T.BufferAttribute(IX, 1));
       freeGeo(g, ['inf']); m.castShadow = m.receiveShadow = true; this.world.add(m); for (const q of open) this.shopV.set(q[0] + '|' + q[1], [g.attributes.inf, q[2]]); if (++tn % 30 == 0) await progress(tn / grid.size);
     }
-    this.chimneys(); this.detailInit(); const po = []; for (const [i, q] of this.canopy) for (let k = 0; k < q.length; k += 2) po.push([q[k], q[k + 1], b.eave[i] / 100 - .2, b.z[i] / 100]);
+    this.chimneys(); this.detailInit(); const po = []; for (const [i, q] of this.canopy) if (!this.own.has(i)) for (let k = 0; k < q.length; k += 2) po.push([q[k], q[k + 1], b.eave[i] / 100 - .2, b.z[i] / 100]);
     this.world.add(tiled(po, new T.CylinderGeometry(.12, .12, 1, 8).translate(0, .5, 0), this.std({color: 0x6d7674, roughness: .6}), this.cells, 900, (m, [x, y, h, z]) => m.makeScale(1, h + .3, 1).setPosition(x, z - .3, -y)));
   }
   // výloha: 6 neznámá doba, 7 otevřeno, 8 zavřeno

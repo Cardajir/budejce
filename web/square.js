@@ -5,9 +5,9 @@ import {SHOP} from './shop.js';
 import {freeGeo} from './mem.js';
 
 // druh povrchu určuje shader podle čísla v alfě barvy
-export const M = {PLA: 0, STONE: 1, TILE: 2, COPPER: 3, GOLD: 4, WOOD: 5, IN: 6, LAMP: 7, SHEET: 8, ASH: 9, WET: 10};
+export const M = {PLA: 0, STONE: 1, TILE: 2, COPPER: 3, GOLD: 4, WOOD: 5, IN: 6, LAMP: 7, SHEET: 8, ASH: 9, WET: 10, BOSS: 11, SLATE: 12, SEAM: 13, BRICK: 14};
 // barvy z fotek mírně ztlumit, závěrečné ladění obrazu jim sytost zase přidá
-const hex = c => { const q = new T.Color(c), l = q.r * .3 + q.g * .55 + q.b * .15; return [q.r, q.g, q.b].map(v => (v + (l - v) * .2) * .93); };
+export const hex = c => { const q = new T.Color(c), l = q.r * .3 + q.g * .55 + q.b * .15; return [q.r, q.g, q.b].map(v => (v + (l - v) * .2) * .93); };
 export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 export class Kit {
@@ -66,32 +66,37 @@ export const rect = (u, h0, w, h) => [[u - w / 2, h0], [u + w / 2, h0], [u + w /
 export function materials(patch, std) {
   const wall = patch(std({vertexColors: true}), {
     k: 'sqw', b: 1, vd: 'varying vec3 vG;varying float vK;', v: 'vG=normal;vK=color.a*255.;', fd: 'varying vec3 vG;varying float vK;', a: '1.',
-    c: `vec3 c=diffuseColor.rgb;float k=floor(vK+.5),hz=abs(vG.y);vec2 q=hz>.7?vW.xz:vec2(dot(vW.xz,normalize(vec2(vG.z,-vG.x)+1e-5)),vW.y);if(k==10.)q=vec2(vW.x*.8+vW.z*.6,vW.y);float px=max(fwidth(q.x),fwidth(q.y)),nr=1.-smoothstep(.01,.1,px);
-    if(k==0.||k==6.){c*=.84;float t=dot(texture2D(tPla,q*.31).rgb,vec3(.333));c*=.9+.14*ns(vec2(q.x*.5,q.y*.25)+vG.xz*7.);c*=mix(1.,clamp(t/.62,.6,1.25),.6*nr);c*=1.-.13*smoothstep(.5,.95,ns(vec2(q.x*1.9,q.y*.16)));xB=t*.01*nr;c*=1.-.3*smoothstep(.55,1.,hz)*step(0.,vG.y);}
+    c: `vec3 c=diffuseColor.rgb;float k=floor(vK+.5),hz=abs(vG.y);vec2 q=hz>.7?vW.xz:vec2(dot(vW.xz,normalize(vec2(vG.z,-vG.x)+1e-5)),vW.y);if(k==10.)q=vec2(vW.x*.8+vW.z*.6,vW.y);if(k==12.||k==13.)q=vec2(dot(vW.xz,normalize(vec2(vG.z,-vG.x)+1e-5)),vW.y/max(.2,length(vG.xz)));float px=max(fwidth(q.x),fwidth(q.y)),nr=1.-smoothstep(.01,.1,px);
+    if(k==0.||k==6.||k==11.){c*=.84;float t=dot(texture2D(tPla,q*.31).rgb,vec3(.333));c*=.9+.14*ns(vec2(q.x*.5,q.y*.25)+vG.xz*7.);c*=mix(1.,clamp(t/.62,.6,1.25),.6*nr);c*=1.-.13*smoothstep(.5,.95,ns(vec2(q.x*1.9,q.y*.16)));xB=t*.01*nr;c*=1.-.3*smoothstep(.55,1.,hz)*step(0.,vG.y);
+     if(k==11.&&hz<.5){float g=.235-abs(fract(q.y/.47)-.5)*.47,j=smoothstep(.03+px,.008,g)*(1.-smoothstep(.02,.2,px));c*=1.-.34*j;xB-=j*.02;}}
     else if(k==1.){float t=dot(texture2D(tPla,q*.6).rgb,vec3(.333))/.62;c*=mix(1.,clamp(t,.5,1.35),.8*nr);c*=.72+.4*ns(q*1.3)+.18*ns(q*7.);c=mix(c,c*vec3(.45,.43,.4),smoothstep(.55,.9,ns(vec2(q.x*2.7,q.y*.4)))*.55);xB=t*.006*nr;xR=.85;}
     else if(k==2.){float r=h1(floor(vec2(q.x*4.6,vW.y*6.)));c*=.75+.4*r;c*=1.-.35*smoothstep(.35,.5,abs(fract(q.x*4.6)-.5))*nr;}
     else if(k==3.){float s=ns(vec2(q.x*2.4,q.y*.35))*.6+ns(q*3.)*.4;c=mix(c,vec3(.035,.05,.045),smoothstep(.45,.85,s)*.75);c=mix(c,vec3(.11,.19,.155),smoothstep(.6,.95,ns(q*1.7+4.))*.45);xR=.62;}
     else if(k==4.){xR=.28;}
+    else if(k==12.){vec2 b=vec2(q.x/.42+.5*mod(floor(q.y/.24),2.),q.y/.24),g=fract(b);float rr=h1(floor(b)),nq=1.-smoothstep(.05,.3,px);c*=mix(1.,.7+.6*rr,nq);c*=.82+.3*ns(q*.5);c*=1.-.5*nq*max(smoothstep(.12,.0,g.y),smoothstep(.06,.0,min(g.x,1.-g.x)));xR=.55;xB=(1.-g.y)*.02*nq;}
+    else if(k==13.){float g=abs(fract(q.x/.55)-.5)*.55,nq=1.-smoothstep(.08,.35,px),j=smoothstep(.235,.262,g);c*=.8+.35*ns(vec2(q.x*1.7,q.y*.3))+.1*ns(q*5.);c=mix(c,c*1.5,j*nq*.6);c*=1.-.35*nq*smoothstep(.2,.235,g)*(1.-j);xB=j*.04*nq;xR=.5;}
+    else if(k==14.){vec2 b=vec2(q.x/.26+.5*mod(floor(q.y/.075),2.),q.y/.075),g=abs(fract(b)-.5);float nq=1.-smoothstep(.02,.08,px);c*=mix(1.,.75+.5*h1(floor(b)),nq);c=mix(c,vec3(.45,.42,.38),nq*max(smoothstep(.44,.48,g.x),smoothstep(.36,.44,g.y))*.7);}
     else if(k==9.){vec2 b=vec2(q.x/.72+.5*mod(floor(q.y/.36),2.),q.y/.36),g=abs(fract(b)-.5);float rr=h1(floor(b)),nq=1.-smoothstep(.05,.3,px),j=max(smoothstep(.455,.49,g.x),smoothstep(.41,.47,g.y))*nq;c*=mix(1.,.62+.7*rr,.35+.65*nq);c*=.72+.45*ns(q*.45)+.16*ns(q*5.);c=mix(c,c*vec3(1.25,1.12,.92),step(.8,rr)*nq);c*=1.-.45*j;xB=(1.-j)*.03*nq;}
     else if(k==10.){float t=dot(texture2D(tPla,q*.6).rgb,vec3(.333))/.62;c*=mix(1.,clamp(t,.5,1.35),.8*nr);float s=ns(vec2(q.x*3.1,q.y*.35));c*=.7+.45*ns(q*1.2);c=mix(c,c*vec3(.3,.31,.3),smoothstep(.42,.8,s)*.8);xR=mix(.8,.4,smoothstep(.42,.8,s));xB=t*.008*nr;}else if(k==5.){c*=.8+.3*ns(vec2(q.x*24.,q.y*1.5));xR=.6;}else if(k==8.){c*=.9+.15*ns(q*2.);xR=.5;}
     if(k!=6.&&k!=7.)c=mix(c,vec3(.88,.91,.95),snow*smoothstep(.55,.9,vG.y)*.9);
     if(k!=6.&&k!=7.)c*=mix(1.,.82,wet*smoothstep(.3,.9,vG.y));
     xE=c*lampL(max(vW.y-5.,0.)*.8)*1.1;if(k==6.)xE=c*vec3(1.,.72,.42)*night*.55;if(k==7.)xE=vec3(1.,.8,.5)*(.05+night*3.2);
     // v noci svítí na radnici a kašnu reflektory
-    if(k!=6.&&k!=7.&&night>.01){vec2 w=vec2(vW.x,-vW.z);if(w.x>-67.&&w.x<-52.&&w.y>-71.&&w.y<-35.8&&w.x*.985-w.y*.168>-51.5)xE+=c*vec3(.8,.88,1.)*night*.75*(.35+.65*max(vG.x,0.))*smoothstep(-2.,10.,vW.y);if(length(w-vec2(16.2,-21.5))<3.)xE+=c*vec3(1.,.93,.66)*night*.7*smoothstep(1.,6.,vW.y)*(.4+.6*max(0.,.5-vG.y));}diffuseColor=vec4(c,1.);`});
+    if(k!=6.&&k!=7.&&night>.01){vec2 w=vec2(vW.x,-vW.z);if(w.x>-67.&&w.x<-52.&&w.y>-71.&&w.y<-35.8&&w.x*.985-w.y*.168>-51.5)xE+=c*vec3(.8,.88,1.)*night*.75*(.35+.65*max(vG.x,0.))*smoothstep(-2.,10.,vW.y);{vec2 a=w-vec2(998.2,4.1);float su=dot(a,vec2(.2836,-.9589)),sd=dot(a,vec2(-.9589,-.2836));if(su>-1.&&su<118.&&sd>-21.&&sd<5.)xE+=c*vec3(1.,.86,.62)*night*.6*(.25+.75*max(0.,dot(vG.xz,vec2(-.9589,.2836))))*(k==13.||k==12.?.35:1.)*smoothstep(26.,4.,vW.y);}if(length(w-vec2(16.2,-21.5))<3.)xE+=c*vec3(1.,.93,.66)*night*.7*smoothstep(1.,6.,vW.y)*(.4+.6*max(0.,.5-vG.y));}diffuseColor=vec4(c,1.);`});
   const glass = patch(std({}), {
     k: 'sqg', a: '1.', vd: 'attribute vec4 wu;attribute vec3 wi;varying vec4 vU;flat varying vec3 vI;varying vec3 vG;', v: 'vU=wu;vI=wi;vG=normal;', fd: `varying vec4 vU;flat varying vec3 vI;varying vec3 vG;vec3 xN;${SHOP}
      vec3 rm(vec2 q,vec2 pv,vec2 h,float dp,float r){vec2 e=vec2(sign(pv.x)*h.x,pv.y>0.?h.y:-h.y);vec2 k=(e-q)/(pv+1e-5);float d=min(dp,min(k.x,k.y));vec2 p=q+pv*d;vec3 w=mix(vec3(.62,.56,.47),vec3(.5,.56,.55),h1(vec2(r,7.)));if(d==k.y)w=pv.y>0.?vec3(.8):vec3(.3,.21,.14);else if(d==dp)w*=mix(1.,.5,step(p.y,-h.y+.9+h1(vec2(floor(p.x*1.1),r))));return w*(1.-.5*d/dp);}`,
     n: 'normal=normalize(normal+xN);',
-    c: `float sd=vI.x,ty=vI.y;vec2 p=vU.xy,h=vU.zw,e=h-abs(p);float px=fwidth(p.x)+fwidth(p.y)+1e-4,r1=h1(vec2(sd,1.3)),r2=h1(vec2(sd,7.7));
+    c: `float sd=vI.x,ty=vI.y,hl=step(3.5,ty)*step(abs(ty-5.),1.5)*step(.5,abs(ty-5.)),dw=step(4.5,ty);if(ty==5.)ty=0.;vec2 p=vU.xy,h=vU.zw,e=h-abs(p);float px=fwidth(p.x)+fwidth(p.y)+1e-4,r1=h1(vec2(sd,1.3)),r2=h1(vec2(sd,7.7));
     float fr=smoothstep(.07+px,.07-px,min(e.x,e.y));if(vI.z>.5)fr=max(fr,smoothstep(.045+px,.045-px,abs(p.x))*min(1.,.09/px));if(vI.z>1.5)fr=max(fr,smoothstep(.04+px,.04-px,abs(p.y-h.y*.35))*min(1.,.08/px));
     if(vI.z>2.5){vec2 g=abs(fract(p/vec2(.42,.42)+.5)-.5)*.42;fr=max(fr,smoothstep(.018+px,.018-px,min(g.x,g.y))*min(1.,.036/px));}
     vec3 V=normalize(vW-cameraPosition),Tn=vec3(vG.z,0.,-vG.x);vec2 pv=vec2(dot(V,Tn),V.y)/max(.09,-dot(V,vG));float day=1.-night;
     vec3 fc=ty==1.?vec3(.1):r2<.75?vec3(.8,.79,.75):vec3(.22,.13,.08);
-    float ev=hour<5.?.05:hour<8.?.4:hour<17.?.2:hour<22.?.5:.2;if(ty==1.)ev=hour>7.&&hour<21.?1.:.35;if(ty==3.)ev=0.;float lit=step(1.-ev,r1);vec3 wm=ty==1.?vec3(1.,.88,.7):mix(vec3(1.,.62,.28),vec3(1.,.86,.62),r2);
+    float ev=hour<5.?.05:hour<8.?.4:hour<17.?.2:hour<22.?.5:.2;if(ty==1.)ev=hour>7.&&hour<21.?1.:.35;if(dw>.5){fc=vec3(.085,.05,.035);if(hl<.5)ev*=.7;}if(hl>.5)ev=hour<4.?.0:1.;if(ty==3.)ev=0.;float lit=step(1.-ev,r1);vec3 wm=ty==1.?vec3(1.,.88,.7):mix(vec3(1.,.62,.28),vec3(1.,.86,.62),r2);
     vec3 a=rm(p,pv,h+vec2(.6,ty==1.?.4:.7),ty==1.?5.:3.6,sd),ins=a*mix(.02,.17,day)*(ty==1.?2.:1.),em=a*wm*lit*(ty==1.?.75:1.2);vec2 q=p+pv*.1;
     if(ty==0.){float f=.8+.2*sin(q.x*46.+ns(vec2(q.x*7.,sd))*5.),l=r2<.45?1.:0.;ins=mix(ins,vec3(.5,.5,.48)*f*mix(.1,.6,day),l*.75);em=mix(em,wm*lit*f*.6,l*.7);float cu=smoothstep(h.x*.6,h.x*.7,abs(q.x))*step(.4,h1(vec2(sd,3.)));vec3 cc=mix(vec3(.5,.4,.3),vec3(.4,.22,.18),r1);ins=mix(ins,cc*f*mix(.05,.4,day),cu);em=mix(em,cc*wm*lit*f*.5,cu);}
     if(ty==1.){vec3 si=shopI(vec2(p.x,p.y+h.y+.35),pv,-h.x-.5,h.x+.5,3.6,sd,px);ins=si*.05;em=si*wm*lit*.75;xE=(1.-fr)*si*mix(wm,vec3(1.),.45)*day*(lit*.7+.15);}
+    if(hl>.5){em=(.35+.65*smoothstep(-h.y,h.y,q.y))*vec3(1.,.78,.5)*lit*1.1;ins=a*.12*day+vec3(1.,.8,.55)*lit*.05*day;if(ty==4.){fc=vec3(.05,.06,.07);vec2 g=abs(fract(vec2(p.x+p.y*.85,p.x-p.y*.85)/1.5)-.5)*1.5;fr=max(fr,smoothstep(.035+px,.035-px,min(g.x,g.y))*min(1.,.07/px));ins+=vec3(.06,.08,.09)*day;}else em*=1.3;}
     if(ty==2.){fc=r2<.5?vec3(.2,.11,.06):vec3(.12,.16,.13);fr=max(fr,step(p.y,-h.y*.3));fc*=1.-.4*smoothstep(.03,.0,abs(abs(abs(p.x)-h.x*.5)-h.x*.32))*step(p.y,-h.y*.35);}
     diffuseColor.rgb=mix(ins,fc*(.9+.15*ns(p*9.)),fr);xR=mix(.04,.5,fr);xE+=(1.-fr)*em*night*.85;xN=(vec3(r1,r2,h1(vec2(sd,5.)))-.5)*.03*(1.-fr);`});
   return {wall, glass};
@@ -175,8 +180,8 @@ export function statue(K, u, d, h, s, c, i = 0) {
 // obrys pravé poloviny štítu: podíl poloviny šířky a výšky
 const GAB = {tri: [[1, 0], [1, .06], [0, 1]], vol: [[1, 0], [1, .07], [.93, .16], [.78, .2], [.68, .3], [.63, .46], [.56, .53], [.56, .6], [.45, .64], [.38, .74], [.26, .9], [.12, .98], [0, 1]], ped: [[1, 0], [1, .07], [.86, .1], [.72, .2], [.66, .36], [.64, .62], [.72, .62], [.72, .67], [0, 1]], seg: [[1, 0], [1, .1], [.9, .16], [.74, .5], [.52, .78], [.28, .95], [0, 1]], att: [[1, 0], [1, 1], [0, 1]], wav: [[1, 0], [1, .55], [.94, .9], [.88, 1], [.8, .8], [.72, .55], [.64, .8], [.56, 1], [.48, .8], [.4, .55], [.32, .8], [.24, 1], [.16, .8], [.08, .55], [0, .5]], step: [[1, 0], [1, .3], [.66, .3], [.66, .65], [.33, .65], [.33, 1], [0, 1]]};
 // písmena z rovných tahů, jednotková výška
-const SEG = {H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, .5, 1, .5]], O: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0, 1, 0], [0, 1, 1, 1]], T: [[.5, 0, .5, 1], [0, 1, 1, 1]], E: [[0, 0, 0, 1], [0, 0, 1, 0], [0, .5, .8, .5], [0, 1, 1, 1]], L: [[0, 0, 0, 1], [0, 0, 1, 0]], Z: [[0, 0, 1, 0], [0, 0, 1, 1], [0, 1, 1, 1]], V: [[0, 1, .5, 0], [.5, 0, 1, 1]], N: [[0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 1, 1]], G: [[0, 0, 0, 1], [0, 0, 1, 0], [0, 1, 1, 1], [1, 0, 1, .5], [.6, .5, 1, .5]], R: [[0, 0, 0, 1], [0, 1, 1, 1], [1, .5, 1, 1], [0, .5, 1, .5], [.4, .5, 1, 0]], A: [[0, 0, .5, 1], [.5, 1, 1, 0], [.25, .4, .75, .4]], D: [[0, 0, 0, 1], [0, 0, .7, 0], [0, 1, .7, 1], [.7, 0, 1, .5], [1, .5, .7, 1]]};
-function text(K, u, h, s, str, d, col, k) {
+const SEG = {M: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 1, .5, .4], [.5, .4, 1, 1]], C: [[0, 0, 0, 1], [0, 0, 1, 0], [0, 1, 1, 1]], I: [[.5, 0, .5, 1]], H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, .5, 1, .5]], O: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0, 1, 0], [0, 1, 1, 1]], T: [[.5, 0, .5, 1], [0, 1, 1, 1]], E: [[0, 0, 0, 1], [0, 0, 1, 0], [0, .5, .8, .5], [0, 1, 1, 1]], L: [[0, 0, 0, 1], [0, 0, 1, 0]], Z: [[0, 0, 1, 0], [0, 0, 1, 1], [0, 1, 1, 1]], V: [[0, 1, .5, 0], [.5, 0, 1, 1]], N: [[0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 1, 1]], G: [[0, 0, 0, 1], [0, 0, 1, 0], [0, 1, 1, 1], [1, 0, 1, .5], [.6, .5, 1, .5]], R: [[0, 0, 0, 1], [0, 1, 1, 1], [1, .5, 1, 1], [0, .5, 1, .5], [.4, .5, 1, 0]], A: [[0, 0, .5, 1], [.5, 1, 1, 0], [.25, .4, .75, .4]], D: [[0, 0, 0, 1], [0, 0, .7, 0], [0, 1, .7, 1], [.7, 0, 1, .5], [1, .5, .7, 1]]};
+export function text(K, u, h, s, str, d, col, k) {
   const w = s * .62, p = s * .92, e = s * .08; let x = u - (str.length * p - (p - w)) / 2; for (const ch of str) { for (const [a, b, c, f] of SEG[ch] ?? []) { const A = [x + a * w, h + b * s], B = [x + c * w, h + f * s], l = Math.hypot(B[0] - A[0], B[1] - A[1]), n = [-(B[1] - A[1]) / l * e, (B[0] - A[0]) / l * e]; K.prism([[A[0] + n[0], A[1] + n[1]], [B[0] + n[0], B[1] + n[1]], [B[0] - n[0], B[1] - n[1]], [A[0] - n[0], A[1] - n[1]]], [], d, d + .05, col, k); } x += p; }
 }
 const EXTRA = {
@@ -421,7 +426,7 @@ export class Square {
     return null;
   }
   build() {
-    const {wall, glass} = materials(this.patch, this.std), z = this.zat(-55, -51) - .05, K = new Kit(), b = this.bld.b; townHall(K, ...this.TH, z); this.clock = {p: K.w(K.clock.u, -.48, K.clock.h), a: Math.atan2(K.f.nx, -K.f.ny)}; blackTower(K, this.zat(116, 86) - .1); cathedral(K, this.zat(117, 60) - .1); const F = [16.2, -21.5], fz = this.zat(...F); fountain(K, ...F, fz); 
+    const {wall, glass} = this.mats = materials(this.patch, this.std), z = this.zat(-55, -51) - .05, K = new Kit(), b = this.bld.b; townHall(K, ...this.TH, z); this.clock = {p: K.w(K.clock.u, -.48, K.clock.h), a: Math.atan2(K.f.nx, -K.f.ny)}; blackTower(K, this.zat(116, 86) - .1); cathedral(K, this.zat(117, 60) - .1); const F = [16.2, -21.5], fz = this.zat(...F); fountain(K, ...F, fz); 
     for (const h of this.houses) {
       const k = K, z = b.z[h.i] / 100, w = mix(hex(h.s.c), [.9, .88, .83], .5); k.frame(...h.p, ...h.q, z); house(k, h.L, h.H, h.s, b.seed[h.i] & 255); if (h.s.r) roof(k, h.L, h.H, h.s.r, mix(hex(h.s.c), [.6, .58, .54], .7));
       // hranice domů: pas klenby, na nároží otevřený oblouk do boční ulice
