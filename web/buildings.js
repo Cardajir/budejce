@@ -15,7 +15,7 @@ const PAL = [
   [0xe6d5ab, 0xdfc08c, 0xeee3cc, 0xd9b08c, 0xcbd2b9, 0xe3cdb8, 0xc3cbd0, 0xe9dfc6, 0xcfae80, 0xd0a58a, 0xb9b3a4, 0xd8cfc0],
   [0xe9dfc8, 0xe6cfa0, 0xdfd9cc, 0xe5bf98, 0xd2dac8, 0xeeeae0, 0xd9ccb4], [0xe4e4e0, 0xd2d5d6, 0xc4c9cb, 0xf0f0ec], [0x8b979e, 0xa7b2b8, 0x6f7c84]];
 const RPAL = [0xb4532f, 0xa54a2c, 0xc0633a, 0x8f4a35, 0x9c5a40, 0xb0603f], RDK = [0x5c5a5a, 0x6b5148, 0x4c4e52];
-const HS = {}, calm = (c, m, lo = .24) => { c.getHSL(HS, T.SRGBColorSpace); const warm = HS.h < .11 || HS.h > .97; c.setHSL(HS.h, Math.min(HS.s, warm ? m : m * .6), clamp(HS.l, lo, .9), T.SRGBColorSpace); };
+const HS = {}, calm = (c, m, lo = .24) => { c.getHSL(HS, T.SRGBColorSpace); const warm = HS.h < .11 || HS.h > .97; c.setHSL(HS.h, Math.min(HS.s, warm ? m : m * .6), clamp(HS.l, lo, .86), T.SRGBColorSpace); };
 // výška přízemí a podlaží: stejný výpočet má i shader
 const ground = (st, fl, H) => (st == 1 || st == 8) && fl > 1 ? Math.min(4.3, H / fl * 1.2) : H / fl;
 const SP = [3.1, 2.5, 3, 6, 3.1, 2.6, 5.5, 3.1, 2.7, 3, 5, 1.6];
@@ -120,10 +120,10 @@ export class Buildings {
   vec3 V=normalize(vW-cameraPosition),Tn=vec3(vG.z,0.,-vG.x);vec2 pv=vec2(dot(V,Tn),V.y)/max(.09,-dot(V,vG));
   vec3 trim=mix(vec3(.93,.91,.86),c*1.18,step(.55,h1(vec2(sd,4.))));vec3 base=c;
   // omítka, zašlé soklové pásmo, stékání pod římsou
-  c*=.92+.11*ns(vec2(vB.x*.5+sd,v*.22));
-  if(st!=3.&&st!=10.&&st!=11.){c*=mix(1.,clamp(dot(texture2D(tPla,vec2(vB.x+sd*.37,v)*.31).rgb,vec3(.333))/.62,.6,1.25),.7*(1.-smoothstep(.01,.12,max(fw.x,fw.y))));xB=dot(texture2D(tPla,vec2(vB.x+sd*.37,v)*.31).rgb,vec3(.333))*.012*(1.-smoothstep(.006,.05,max(fw.x,fw.y)));}
+  c*=.8+.1*ns(vB.xy*.33+sd);
+  if(st!=3.&&st!=10.&&st!=11.){c*=mix(1.,clamp(dot(texture2D(tPla,vec2(vB.x+sd*.37,v)*.31).rgb,vec3(.333))/.62,.6,1.25),.9*(1.-smoothstep(.01,.12,max(fw.x,fw.y))));xB=dot(texture2D(tPla,vec2(vB.x+sd*.37,v)*.31).rgb,vec3(.333))*.012*(1.-smoothstep(.006,.05,max(fw.x,fw.y)));}
   // stáří: šmouhy od deště a oprýskaná omítka u části starších domů
-  float wn=h1(vec2(sd,31.)),dry=ns(vec2(vB.x*1.7+sd*3.,v*.13));c*=1.-(.03+.09*wn)*smoothstep(.55,.95,dry);
+  float wn=h1(vec2(sd,31.)),dry=ns(vec2(vB.x*2.9+sd*3.,v*.5))*smoothstep(.3,.8,ns(vB.xy*.21+sd*5.));c*=1.-.1*wn*smoothstep(.4,.9,dry);
   if(wn>.86&&(st==1.||st==8.)&&fw.x<.2&&length(vW.xz-vec2(16.,22.))>150.){float pe=smoothstep(.015,.0,.62+.12*v/max(H,1.)-ns(vec2(vB.x*.55+sd,v*.6))*.7-ns(vec2(vB.x*2.3,v*2.3+sd))*.3);vec3 br=vec3(.42,.27,.2)*(.75+.4*h1(floor(vec2(vB.x*3.6+.5*mod(floor(v*12.),2.),v*12.))));c=mix(c,mix(br,vec3(.5,.46,.4),.35),pe*.5*(1.-smoothstep(.08,.2,fw.x)));xB-=pe*.012;}
   if(!gab){c*=1.-.16*smoothstep(H-1.4,H,v)*ns(vec2(vB.x*3.+sd,v*.3));c*=mix(.78,1.,smoothstep(0.,1.1,v+ns(vW.xz)*.5));}
   // sokl
@@ -206,7 +206,7 @@ export class Buildings {
       if(kc>.84){float bl=step(ce.y+h.y-2.*h.y*(.3+.7*h1(vec2(rn,4.))),r2.y);vec3 bc=vec3(.66,.64,.6)*(.8+.2*step(.3,fract(r2.y*22.))*near);ins=mix(ins,bc*mix(.1,.6,day),bl);em*=1.-.85*bl;}
      }
      if(shop&&row<.5&&st!=10.){vec3 si=shopI(q,pv,-h.x*1.19,h.x*1.19,g0-.25,floor(ci/3.)*7.+sd,max(fw.x,fw.y)*1.2);ins=si*.05;xE+=win*(1.-fr)*si*mix(warm,vec3(1.),.45)*(opn?.95:shut?.14:.6)*day;em=si*warm*(shut?.12:.55);}
-     float gl=win*(1.-fr);c=mix(c,mix(ins,frm,fr),win);xR=mix(xR,mix(.05,.45,fr),win);
+     float gl=win*(1.-fr);c=mix(c,mix(ins,frm,fr),win);xR=mix(xR,mix(.05,.45,fr),win);xS=.2*gl;xB*=1.-win;
      xE+=gl*em*night*(shop&&row<.5?(shut?.35:1.1):.8)*(.6+.6*h1(vec2(rn,1.)));xN+=(vec3(h1(vec2(rn,21.)),h1(vec2(rn,22.)),h1(vec2(rn,23.)))-.5)*.035*gl;
      float sill=bx(p,ce-vec2(0.,h.y+.05),vec2(h.x+.09,.035),fw);if(st!=3.&&st<9.5&&!shop){c=mix(c,vec3(.72,.71,.69),sill*.9);c*=1.-.3*bx(p,ce-vec2(0.,h.y+.13),vec2(h.x+.07,.04),fw);float dr=smoothstep(h.x+.1,h.x-.2,abs(p.x-ce.x))*smoothstep(1.3,0.,ce.y-h.y-.2-p.y)*step(p.y,ce.y-h.y-.2);c*=1.-.16*dr*smoothstep(.35,.9,ns(vec2(vB.x*9.,sd)))*wn;}
     }

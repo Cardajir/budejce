@@ -85,7 +85,7 @@ export function crossings(net, zat, patch, std, cells, traffic) {
   for (const [x, y] of net.crossings) { let b = null; for (const e of traffic.near(x, y)) { const q = traffic.proj(e, x, y); if (q[0] < 1.5 && e.c < 8 && (!b || e.c < b[1].c)) b = [q, e]; } if (b) { const w = HALF[b[1].c] * 2 * (b[1].one && b[1].lanes > 1 ? b[1].lanes / 2 : 1); it.push([x, y, b[0][2], w]); } }
   const g = new T.PlaneGeometry(1, 1, 1, 4).rotateX(-Math.PI / 2), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), P = new T.Vector3(), S = new T.Vector3();
   const m = patch(std({polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12, transparent: true}), {k: 'zb', vd: 'varying vec3 vQ;', v: 'vQ=vec3(position.x*length(instanceMatrix[0].xyz),position.z,0.);', fd: 'varying vec3 vQ;',
-    c: 'float w=fwidth(vQ.x)+.01,s=abs(fract(vQ.x+.25)-.5);float a=smoothstep(.25-w,.25+w,s)*(1.-snow*.8);diffuseColor=vec4(vec3(.78)*(.8+.3*ns(vW.xz*3.)),a*.9);xE=diffuseColor.rgb*lampL(0.)*1.3;'});
+    c: 'float w=fwidth(vQ.x)+.01,s=abs(fract(vQ.x+.25)-.5);float a=smoothstep(.25-w,.25+w,s)*(1.-snow*.8)*worn(vW.xz,w);diffuseColor=vec4(vec3(.74,.735,.72)*(.84+.22*ns(vW.xz*3.)),a);xE=diffuseColor.rgb*lampL(0.)*1.3;'});
   return tiled(it, g, m, cells, 380, (M, [x, y, h, w]) => { P.set(x, zat(x, y) + .29, -y); M.compose(P, Q.setFromAxisAngle(UP, h - Math.PI / 2), S.set(w, 1, 3.6)); }, false);
 }
 

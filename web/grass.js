@@ -56,7 +56,7 @@ export class Grass {
           transformed=vec3(p.x+xz.x+be.x*hh,z-.012+position.y*hh*(1.-.25*dot(be,be)),-p.y+xz.y+be.y*hh);
           vNormal=normalize((viewMatrix*vec4(normalize(vec3(be.x*.35,1.,be.y*.35)),0.)).xyz);vG=vec3(position.y,bend.z,q);vC=col;}}`,
         fd: `varying vec3 vG;varying vec3 vC;`,
-        c: `vec3 c=pow(max(vC,vec3(0.)),vec3(1.12))*1.42;c=mix(c,c*vec3(1.3,1.04,.55),leaf);float l=dot(c,vec3(.3,.55,.15)),up=clamp(.1/max(l,.01),1.,2.4);c*=up;l*=up;
+        c: `float l0=dot(max(vC,vec3(0.)),vec3(.3,.55,.15));vec3 c=mix(vec3(.058,.086,.024),vec3(.13,.137,.052),clamp(smoothstep(.07,.34,l0)*.75+(vG.z-.5)*.5+.1,0.,1.));float l=dot(c,vec3(.3,.55,.15));
          // barva stejná jako u země, v zimě zašlá; suchá stébla mezi zelenými
          c=mix(c,mix(vec3(l)*vec3(1.32,1.1,.74),c,.3),smoothstep(0.,.035,c.g-max(c.r*1.02,c.b*1.05))*(1.-leaf)*.8);c=mix(c,vec3(l)*vec3(.95,1.12,.6),.35);
          c*=mix(.5,1.75,vG.x)*(.8+.4*vG.y);c=mix(c,vec3(l)*vec3(1.9,1.6,1.),step(.86,vG.y)*vG.x*.7);

@@ -37,7 +37,7 @@ class Fx extends Pass {
     this.mix = mat(`uniform sampler2D tD,tAO,tV;uniform float vK,mist;uniform vec3 sunD,sunC,hz;uniform mat4 P,cW;uniform float ssr,ao,time,wet,snow;${hash}${PUDDLE}
       vec2 prj(vec3 p){vec4 q=P*vec4(p,1.);return q.xy/q.w*.5+.5;}
       void main(){vec4 t=texture2D(tD,vUv);vec3 c=t.rgb;float d=dep(vUv);
-       if(ao>.5){float a=texture2D(tAO,vUv).r,l=dot(c,vec3(.3,.6,.1));c*=mix(vec3(a*a*.35+a*.65),vec3(1.),clamp(l*.35-.12,0.,.55));c+=t.rgb*(1.-a)*vec3(.05,.03,.01);}
+       if(ao>.5){float a=texture2D(tAO,vUv).r,l=dot(c,vec3(.3,.6,.1));c*=mix(vec3(a*a*.35+a*.65),vec3(1.),clamp(l*.35-.12,0.,.55));c+=t.rgb*(1.-a)*vec3(.025,.025,.025);}
        bool wa=t.a>2.5,ro=t.a>1.8&&!wa&&wet>.05&&snow<.4;
        if(ssr>.5&&(wa||ro)&&!sky(d)){vec3 p=pos(vUv,d);vec3 w=(cW*vec4(p,1.)).xyz;float k=wa?1.:pud(w.xz)*smoothstep(.0,.5,wet);
         if(k>.02){vec3 V=normalize(p),nw=vec3(0.,1.,0.);float D=-p.z;if(wa){vec2 q=w.xz*.55;float t2=time*.5,a=.05/(1.+D*.02);nw.x=(ns(q+t2)-ns(q+vec2(.1,0.)+t2))*a*8.;nw.z=(ns(q+t2)-ns(q+vec2(0.,.1)+t2))*a*8.;}if(wet>.05)nw.xz+=rip(w.xz,time)*.16*smoothstep(38.,6.,D);
@@ -52,7 +52,7 @@ class Fx extends Pass {
   // slunce se svou mapou stínů a mapa míst s ranní mlhou
   setAir(sun, map, mobile) { this.sun = sun; this.u.tM.value = map; if (mobile) { this.voM.defines.VN = 9; this.vq = 3; } }
   // mist: mlha nad vodou 0 až 1, haze: zákal vzduchu 0 až 1
-  air({mist, haze, day, hz, wind}) { const u = this.u; u.mist.value = mist; u.vK.value = day > .15 ? .42 + .8 * haze : 0; u.hz.value.copy(hz); this.wind = wind; }
+  air({mist, haze, day, hz, wind}) { const u = this.u; u.mist.value = mist; u.vK.value = day > .15 ? .3 + .8 * haze : 0; u.hz.value.copy(hz); this.wind = wind; }
   setSize(w, h) { this.w = w; this.h = h; for (const t of [this.va, this.vb]) t.setSize(Math.ceil(w / this.vq), Math.ceil(h / this.vq)); this.a.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); this.b.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
   render(ren, wr, rd) {
     const u = this.u, on = this.level > 0; u.tDepth.value = rd.depthTexture; u.P.value.copy(this.cam.projectionMatrix); u.iP.value.copy(this.cam.projectionMatrixInverse); u.cW.value.copy(this.cam.matrixWorld); u.rev.value = ren.state.buffers.depth.getReversed() ? 1 : 0; u.ao.value = u.ssr.value = on ? 1 : 0;
@@ -74,10 +74,10 @@ class Grade extends Pass {
       fragmentShader: `precision highp float;uniform sampler2D tDiffuse;uniform float night;
       #include <tonemapping_pars_fragment>
       #include <colorspace_pars_fragment>
-      varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;c*=1.+vec3(.85,.72,.48)*(1.-night)*exp(-dot(c,vec3(.3,.59,.11))*16.);c=ACESFilmicToneMapping(c);   // ve dne oko vidí i do stínů
+      varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;c*=1.+vec3(.92,.94,.96)*(1.-night)*exp(-dot(c,vec3(.3,.59,.11))*16.);c=ACESFilmicToneMapping(c);   // ve dne oko vidí i do stínů
       
        c=sRGBTransferOETF(vec4(c,1.)).rgb;float l=dot(c,vec3(.3,.59,.11));
-       c+=mix(vec3(-.006,.0,.012),vec3(.018,.006,-.016),smoothstep(.15,.75,l));c=mix(c,c*c*(3.-2.*c),.2);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.1);
+       c+=mix(vec3(-.004,.0,.006),vec3(.008,.003,-.007),smoothstep(.12,.7,l));c=mix(c,c*c*(3.-2.*c),.3);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.04);
        vec2 v=vUv-.5;c*=1.-dot(v,v)*mix(.28,.42,night);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/200.;gl_FragColor=vec4(c,1.);}`}); this.q = new FullScreenQuad(this.m);
   }
   render(ren, wr, rd) { this.m.uniforms.tDiffuse.value = rd.texture; this.m.uniforms.toneMappingExposure.value = ren.toneMappingExposure; ren.setRenderTarget(this.renderToScreen ? null : wr); this.q.render(ren); }

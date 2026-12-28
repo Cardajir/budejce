@@ -10,6 +10,8 @@ export class Sound {
   }
   tone(f, t, dur, vol, type = 'sine') { const c = this.c, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(this.out); o.start(t); o.stop(t + dur); return o; }
   step(v) { if (!this.on) return; const c = this.c, s = c.createBufferSource(), l = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.nb; l.type = 'bandpass'; l.frequency.value = 700 + Math.random() * 500; g.gain.setValueAtTime(.16 * v, t); g.gain.exponentialRampToValueAtTime(.001, t + .09); s.connect(l).connect(g).connect(this.out); s.start(t, Math.random() * 3, .1); }
+  // zvonek na kole
+  ring() { if (!this.on) return; const t = this.c.currentTime; for (const d of [0, .14]) for (const [f, a] of [[2350, .1], [3520, .05], [5900, .02]]) this.tone(f, t + d, .7, a); }
   // zvon Černé věže: spodní tón a jeho neharmonické složky
   bell(k, vol) { const t = this.c.currentTime + .1; for (let i = 0; i < k; i++) for (const [r, a, d] of [[.5, .5, 5], [1, 1, 4], [1.19, .6, 2.6], [1.5, .4, 2], [2, .7, 1.8], [2.67, .3, 1]]) this.tone(196 * r, t + i * 2.1, d, vol * a * .16); }
   // q: {traffic 0-1, car 0-1, bus: rychlost nejbližšího trolejbusu a blízkost, rain, wind, green 0-1, night, season, hour, tower 0-1}

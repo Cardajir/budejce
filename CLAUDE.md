@@ -5,11 +5,17 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 
 ## Pravidla
 - Nikdy nevydávat odhad nebo simulaci za živá data. V rozhraní je vždy napsáno, co je skutečné.
-- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely MHD, `cars` modely aut, `traffic` provoz aut, `street` vedení a nástupiště, `buildings`, `shop` výlohy, `square` náměstí podle fotografií, `ground`, `walk` první osoba, `people` pohyb chodců, `figures` jejich postavy, `trees` stromy, `grass` tráva, `air` mraky, kouř a ptáci, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `horizon` kopce za městem, `post` dokreslení obrazu, `props` značky, kola a zahrádky, `controls` ovládání myší a klávesnicí, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
+- Web je bez buildu: `web/main.js` spojuje moduly (`mhd` řád, `vehicles` modely MHD, `cars` modely aut, `traffic` provoz aut, `street` vedení a nástupiště, `buildings`, `shop` výlohy, `square` náměstí podle fotografií, `ground`, `walk` první osoba, `bike` jízda na kole, `cockpit` řídítka s tachometrem, `passages` průjezdy domů, `people` pohyb chodců, `figures` jejich postavy, `trees` stromy, `grass` tráva, `air` mraky, kouř a ptáci, `trains`, `trip` spojení, `places` otevírací doby, `sound`, `tour`, `horizon` kopce za městem, `post` dokreslení obrazu, `props` značky, kola a zahrádky, `controls` ovládání myší a klávesnicí, `ui` hledání). Data ve `web/data` generují `tools/build_*.py` v pořadí data, net, detail, rail; dlaždice snímku ve `web/orto` stahuje `tools/fetch_cuzk.py`. Kořenový `index.html` jen přesměruje do `web/`.
 - Souřadnice: metry od náměstí Přemysla Otakara II. (14.4741, 48.97475), v three.js je sever -z.
 - Vlastní úpravy barev patří v shaderu až za `color_fragment`, jinak je přenásobí barva vrcholu.
 
 ## Co víme
+- Zem zblízka kreslí `gnd()` v `main.js`: letecký snímek jen určí druh plochy (tráva, hlína, zpevněno) a jas, barvu dávají materiály; do 480 m přejde ve snímek. Barvy trávy v `grass.js` jsou stejné jako v `gnd`, měnit společně.
+- Barvy držet neutrální: teplé tónování (`U.wb`, `Grade`, `hemi`) dělalo zelenožlutý nádech a stíny byly černé. Po změně světla zkontrolovat 10 h, 16 h, 21 h, leden a pohled z výšky.
+- `xS` v `patch()` je odrazivost (skla oken .2). `worn()` ošlape barvu čar, `crk()` kreslí praskliny. Povrchy v `web/tex` dělá `tools/build_tex.py`.
+- `Passages` najde místa, kde cesta z mapy vede skrz dům, nakreslí otvor a `Walk.solid` tudy pustí. Zbylá blokovaná místa jsou vjezdy bez výjezdu a cesty na střechách garáží.
+- `node tools/check_ride.cjs díl dílů okruh` projede město robotem na kole a vypíše, kde se zasekne; víc dílů pouštět souběžně.
+- Start: věci, které nejsou hned vidět (`makeProps`, `makeGates`, jemné textury, plný snímek), se staví až po spuštění po dávkách. Nový modul přidat do `modulepreload` v `index.html`.
 - Výšky budov, stromů a terénu jsou z ČÚZK (DMP a DMR 5G). ArcGIS export roztáhne výřez, když poměr stran obrázku neodpovídá výřezu; snímek pak nesedí s domy.
 - Jízdní řády jsou z CIS JŘ (JDF). Pro každý den platí verze s nejnovější platností, při shodě výluková.
 - Živé polohy MHD: mpvnet.cz/jikord nemá veřejné API ani licenci k dalšímu použití. Neobcházet, je potřeba svolení provozovatele.
