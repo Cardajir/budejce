@@ -175,7 +175,54 @@ function museum(K, z) {
   F(0, 0, L, 0); { const h = 19.1, r = 23, a = 23.8, b = 44.1, d0 = -7, d1 = -22.2, m = (d0 + d1) / 2, e = 6; slope(K, [[a, d1, h], [b, d1, h], [b - e, m, r], [a + e, m, r]], sl, M.SLATE); slope(K, [[a, d0, h], [b, d0, h], [b - e, m, r], [a + e, m, r]], sl, M.SLATE); slope(K, [[a, d0, h], [a, d1, h], [a + e, m, r]], sl, M.SLATE); slope(K, [[b, d0, h], [b, d1, h], [b - e, m, r]], sl, M.SLATE); crest(K, a + e, b - e, m, r, fe, .9); slope(K, [[29, -22.2, 19.1], [C, -22.2, 22], [C, m, 22]], sl, M.SLATE); slope(K, [[39, -22.2, 19.1], [C, -22.2, 22], [C, m, 22]], sl, M.SLATE); for (const u of [26.5, 41.4]) { K.box(u - .5, u + .5, m - .7, m + .7, 19.5, 24, t); K.box(u - .65, u + .65, m - .85, m + .85, 24, 24.2, t); } }
 }
 
-const SITES = [[ST, station], [MU, museum]];
+// ---------- Rabenštejnská věž z opevnění města s přilehlým domem, průčelí na jihozápad do Panské
+const RA = {A: [-163.7, 319.1], u: [.6457, -.7636], box: [-11.6, 7, -8.6, 1], at: [-8, 0, 5], solid: [[6.8, 8.3, -5, 0]]};
+// strmá valbová střecha nad obdélníkem: přesah o, zlom u okapu, hřeben délky rl ve směru d
+function steep(K, u0, u1, d0, d1, h, top, rl, c, {o = .35, kick = .9} = {}) {
+  const m = (u0 + u1) / 2, n = (d0 + d1) / 2, w = (u1 - u0) / 2, v = (d1 - d0) / 2, q = kick / (top - h), P = [[w + o, v + o, h - .15], [w * (1 - q * .7), v + (rl / 2 - v) * q * .7, h + kick], [.02, rl / 2, top]];
+  for (let i = 0; i < 2; i++) { const [a, b, y] = P[i], [e, f, z] = P[i + 1]; for (const s of [-1, 1]) { slope(K, [[m + s * a, n - b, y], [m + s * a, n + b, y], [m + s * e, n + f, z], [m + s * e, n - f, z]], c, M.TILE); slope(K, [[m - a, n + s * b, y], [m + a, n + s * b, y], [m + e, n + s * f, z], [m - e, n + s * f, z]], c, M.TILE); for (const g of [-1, 1]) K.limb([m + s * a, n + g * b, y + .04], [m + s * e, n + g * f, z + .04], .1, .1, mix(c, [0, 0, 0], .12), M.TILE, 5); } }
+  K.box(u0 - o, u1 + o, d0 - o, d1 + o, h - .22, h - .12, hex(0x4a3626), M.WOOD);
+}
+// okénko ve zdi s kamenným ostěním
+const slit = (K, q, st) => { const f = .16; for (const e of [-1, 1]) K.box(q.u + e * (q.w / 2 + f / 2) - f / 2, q.u + e * (q.w / 2 + f / 2) + f / 2, -.3, .035, q.y - f, q.y + q.h + f, st, M.STONE); for (const y of [q.y - f, q.y + q.h]) K.box(q.u - q.w / 2, q.u + q.w / 2, -.3, .035, y, y + f, st, M.STONE); };
+function rabenstein(K, z) {
+  const F = site(K, RA, z), wh = hex(0xcbc7bd), st = hex(0x8f7f63), gr = hex(0x8d877c), ti = hex(0x8c5640), wd = hex(0x3d2a1e), W = {c: wh, k: 0, dp: -.45}, E = 16.4, w = 6.8, D = 8;
+  const sides = [[[0, 0, w, 0], w, [{u: 2.75, y: 0, w: 1.15, h: 2.75, r: .55, t: 2}, {u: 3.7, y: 6.2, w: .6, h: 1}, {u: 3.4, y: 9.6, w: .75, h: 1}, {u: 3.2, y: 13.2, w: .85, h: 1.05}]], [[w, 0, w, -D], D, [{u: 4, y: 9.5, w: .7, h: 1}, {u: 3, y: 13, w: .8, h: 1}]], [[w, -D, 0, -D], w, [{u: 3.4, y: 6, w: .7, h: 1}, {u: 3.4, y: 13, w: .8, h: 1}]], [[0, -D, 0, 0], D, [{u: 2.7, y: 13.3, w: .75, h: 1}, {u: 5.4, y: 13.6, w: .75, h: 1.05}, {u: 2.7, y: 9.2, w: .6, h: .95}, {u: 6.2, y: 9.4, w: .85, h: 1.05}]]];
+  for (const [f, l, q] of sides) {
+    F(...f); face(K, l, E, q, W); for (const a of q) a.t || slit(K, a, st);
+    // arkýř na krakorcích uprostřed každé strany
+    const m = l / 2 + .1, b = 1, p = .85, y = 16.2, t = 19.1; K.box(m - b, m + b, -2.6, p, y + .55, t, wh); for (const e of [-1, 1]) K.prism([[m + e * b, y + .55], [m + e * (b - .28), y + .55], [m + e * (b - .28), y + .1], [m + e * b, y - .1]], [], -.3, p, wh); K.prism([[m - b, y + .55], [m + b, y + .55], [m + b, y + .1], ...arch(m, y + .02, 1.44, 0, .5, 8).slice(2), [m - b, y + .1]], [], p - .3, p, wh);
+    for (const e of [-1, 1]) { const u = m + e * (b - .16); K.box(u - .17, u + .17, 0, p + .02, y - .3, y + .12, gr, M.STONE); K.box(u - .17, u + .17, 0, p * .62, y - .7, y - .3, gr, M.STONE); K.box(u - .17, u + .17, 0, p * .3, y - 1.1, y - .7, gr, M.STONE); }
+    K.box(m - .3, m + .3, p, p + .03, 17.9, 18.65, wd, M.WOOD); const g = K.f; for (const e of [-1, 1]) K.box(e < 0 ? m - b - .03 : m + b, e < 0 ? m - b : m + b + .03, .1, .6, 17.9, 18.65, wd, M.WOOD); steep(K, m - b, m + b, -1.3, p, t, t + 2.7, .02, ti, {o: .2, kick: .4}); K.lathe(m, (p - 1.3) / 2, t + 2.65, [[.08, 0], [.12, .15], [.03, .3], [0, .7]], 6, gr, M.SHEET); K.f = g;
+  }
+  F(0, 0, w, 0); steep(K, 0, w, -D, 0, E, 24.4, 3.6, ti); for (const e of [-1, 1]) K.lathe(w / 2, -D / 2 + e * 1.8, 24.35, [[.1, 0], [.18, .25], [.04, .45], [0, 1]], 6, gr, M.SHEET);
+  // nárožní kvádry a opěrák se stříškou
+  for (let i = 0; i < 16; i++) { const a = .45 + (i * 7 % 5) * .09, y = 7.6 + i * .53; K.box(w - a, w + .03, -.02, .03, y, y + .34, st, M.STONE); }
+  K.box(w, w + 1.55, -4, -.02, -1.5, 6.3, wh); slope(K, [[w, .15, 7], [w, -4.1, 7], [w + 1.8, -4.1, 6.3], [w + 1.8, .15, 6.3]], ti, M.TILE); K.prism([[w, 6.3], [w + 1.55, 6.3], [w, 6.95]], [], -.2, -.02, wh); K.box(4.7, 5.5, 0, .05, 2.5, 3.05, hex(0x25262a), 8); K.box(1.1, 1.95, 0, .05, 1, 2.6, hex(0xcfc3a8), 0);
+  // --- dům u věže: vrata, oblouková okna a slepé oválné rámy
+  const L = 11.2, V = 8.6, H = 5; F(-L, .1, 0, .1); { const q = [{u: 2.8, y: 1, w: 1.15, h: 1.75, r: .55, m: 3}, {u: 6.2, y: 1, w: 1.15, h: 1.75, r: .55, m: 3}, {u: 9.4, y: 0, w: 2.3, h: 2.75, r: .7, t: 2, m: 2}, {u: 9.4, y: 3.45, w: 1, h: 1.1}]; face(K, L, H, q, {...W, dp: -.35}); for (const a of q.slice(0, 3)) K.prism(arch(a.u, a.y, a.w + .5, a.h - a.r, a.r + .25, 10), [arch(a.u, a.y, a.w, a.h - a.r, a.r, 10)], 0, .05, gr, M.STONE); slit(K, q[3], gr); K.box(8.95, 9.85, -.2, -.1, 3.45, 4.55, wd, M.WOOD); for (const u of [2.8, 6.2]) { const o = (a, b) => Array.from({length: 16}, (_, i) => [u + Math.cos(i / 8 * Math.PI) * a, 3.9 + Math.sin(i / 8 * Math.PI) * b]); K.prism(o(.5, .6), [o(.32, .42)], 0, .05, gr, M.STONE); } K.box(0, .5, 0, .04, -1, H, gr, M.STONE); }
+  F(-L, -V, -L, .1); { const q = [{u: 4.4, y: 1, w: 1.15, h: 1.75, r: .55, m: 3}]; face(K, V + .1, H, q, {...W, dp: -.35}); for (const u of [1.8, 4.4, 7]) { K.prism(arch(u, u == 4.4 ? 1 : 0, 1.65, u == 4.4 ? 1.2 : 1.9, .8, 10), [arch(u, u == 4.4 ? 1 : 0, 1.15, u == 4.4 ? 1.2 : 1.9, .55, 10)], 0, .05, gr, M.STONE); const o = (a, b) => Array.from({length: 16}, (_, i) => [u + Math.cos(i / 8 * Math.PI) * a, 3.9 + Math.sin(i / 8 * Math.PI) * b]); K.prism(o(.45, .55), [o(.28, .38)], 0, .05, gr, M.STONE); } }
+  F(0, -V, -L, -V); face(K, L, H, [2.5, 5.6, 8.7].map(u => ({u, y: 1.2, w: 1, h: 1.4})), {...W, dp: -.35});
+  F(0, 0, w, 0); { const t2 = mix(ti, hex(0x5d4636), .5), r = 8.7, m = -V / 2, a = -L - .5, e = .5; slope(K, [[a, .1 + e, H - .1], [0, .1 + e, H - .1], [0, m, r], [a + 4.6, m, r]], t2, M.TILE); slope(K, [[a, -V - e, H - .1], [0, -V - e, H - .1], [0, m, r], [a + 4.6, m, r]], t2, M.TILE); slope(K, [[a, .1 + e, H - .1], [a, -V - e, H - .1], [a + 4.6, m, r]], t2, M.TILE); K.box(a, 0, -V - e, .1 + e, H - .2, H - .1, wd, M.WOOD);
+    for (const u of [-6.6, -3.4]) { K.box(u - .75, u + .75, -2.4, -1.35, H + .9, H + 1.75, wd, M.WOOD); K.glass(u, H + 1.05, .8, .6, -1.33, 5, .3, 2); slope(K, [[u - 1, -1, H + 1.7], [u + 1, -1, H + 1.7], [u + 1, -3.6, H + 3.1], [u - 1, -3.6, H + 3.1]], t2, M.TILE); } }
+}
+
+// ---------- Železná panna, hranolová věž z lomového kamene nad slepým ramenem Malše, čelo na jihozápad
+const ZP = {A: [-122.9, -205.1], u: [.8069, -.5907], box: [-.3, 8.7, -6.6, .4], at: [0, 4, 8], solid: []};
+function maiden(K, z) {
+  const F = site(K, ZP, z), w = 8.3, D = 6.2, E = 14.4, ro = hex(0x8d7d62), dk = hex(0x7c6b4e), pl = hex(0xb09a6c), st = hex(0xa39577), ti = hex(0xa55c3e), W = {c: ro, k: M.STONE, rev: st, dp: -.6};
+  const q = (u, y, a = .75, h = 1.05) => ({u, y, w: a, h});
+  for (const [f, l, o] of [[[0, 0, w, 0], w, [q(2.6, 11.9, .6, .9), q(5.7, 11.9, .6, .9), q(4.2, 8.6), q(4.2, 3.9, .7, 1.2)]], [[w, 0, w, -D], D, [q(3.1, 12, .55, .8), q(2.4, 8.4, .8, 1.1), q(3.4, 4.2, .6, .9)]], [[w, -D, 0, -D], w, [q(3, 12, .6, .9), q(4.2, 8.5)]], [[0, -D, 0, 0], D, [q(3.1, 12, .6, .9), q(3.1, 8.5)]]]) {
+    F(...f); face(K, l, E, o, W); for (const a of o) slit(K, a, st); K.box(-.06, l + .06, -.2, .1, 7.45, 7.62, st, M.STONE); K.box(-.05, l + .05, -.2, .08, -1.5, .7, dk, M.STONE);
+    for (let i = 0; i < 17; i++) for (const e of [0, 1]) { const a = .42 + ((i + e) % 2) * .3, y = .8 + i * .8; K.box(e ? l - a : -.03, e ? l + .03 : a, -.02, .035, y, y + .55, st, M.STONE); }
+    // nízká nástavba s řadou okének nad prvním okapem
+    const n = 1.05, k = l - 2 * n; F(f[0], f[1], f[2], f[3]); const g = K.f; K.f = {...g, ax: g.ax + g.ux * n - g.nx * n, ay: g.ay + g.uy * n - g.ny * n}; face(K, k, 17, [.22, .5, .78].map(t => ({u: k * t, y: 16.2, w: .5, h: .42, m: 0})), {c: pl, k: 0, h0: 15, dp: -.3}); K.box(-.1, k + .1, -.2, .14, 16.85, 17, st); K.f = g;
+  }
+  F(0, 0, w, 0); const o = .5, n = 1.05; for (const [a, b, c, d] of [[[-o, o], [w + o, o], [w - n, -n], [n, -n]], [[w + o, -D - o], [-o, -D - o], [n, -D + n], [w - n, -D + n]], [[w + o, o], [w + o, -D - o], [w - n, -D + n], [w - n, -n]], [[-o, -D - o], [-o, o], [n, -n], [n, -D + n]]]) slope(K, [[...a, E - .1], [...b, E - .1], [...c, 15.7], [...d, 15.7]], ti, M.TILE);
+  K.box(-o, w + o, -D - o, o, E - .2, E - .1, hex(0x4a3626), M.WOOD); { const F0 = K.f; K.f = {...F0, ax: F0.ax, ay: F0.ay}; const u0 = n, u1 = w - n, d0 = -D + n, d1 = -n, rl = u1 - u0 - (d1 - d0) + .6, m = -D / 2, c = w / 2, T = 21.6, P = [[(u1 - u0) / 2 + .4, (d1 - d0) / 2 + .4, 16.95], [(u1 - u0) / 2 - .45, (d1 - d0) / 2 - .45, 18], [rl / 2, .02, T]]; for (let i = 0; i < 2; i++) { const [a, b, y] = P[i], [e, f, x] = P[i + 1]; for (const s of [-1, 1]) { slope(K, [[c - a, m + s * b, y], [c + a, m + s * b, y], [c + e, m + s * f, x], [c - e, m + s * f, x]], ti, M.TILE); slope(K, [[c + s * a, m - b, y], [c + s * a, m + b, y], [c + s * e, m + f, x], [c + s * e, m - f, x]], ti, M.TILE); for (const g of [-1, 1]) K.limb([c + s * a, m + g * b, y + .03], [c + s * e, m + g * f, x + .03], .1, .1, ti, M.TILE, 5); } } K.box(u0 - .4, u1 + .4, d0 - .4, d1 + .4, 16.86, 16.95, hex(0x4a3626), M.WOOD); }
+}
+
+const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden]];
 export class Landmarks {
   constructor(o) {
     Object.assign(this, o); const b = this.bld.b; this.solids = [];

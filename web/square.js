@@ -66,11 +66,11 @@ export const rect = (u, h0, w, h) => [[u - w / 2, h0], [u + w / 2, h0], [u + w /
 export function materials(patch, std) {
   const wall = patch(std({vertexColors: true}), {
     k: 'sqw', b: 1, vd: 'varying vec3 vG;varying float vK;', v: 'vG=normal;vK=color.a*255.;', fd: 'varying vec3 vG;varying float vK;', a: '1.',
-    c: `vec3 c=diffuseColor.rgb;float k=floor(vK+.5),hz=abs(vG.y);vec2 q=hz>.7?vW.xz:vec2(dot(vW.xz,normalize(vec2(vG.z,-vG.x)+1e-5)),vW.y);if(k==10.)q=vec2(vW.x*.8+vW.z*.6,vW.y);if(k==12.||k==13.)q=vec2(dot(vW.xz,normalize(vec2(vG.z,-vG.x)+1e-5)),vW.y/max(.2,length(vG.xz)));float px=max(fwidth(q.x),fwidth(q.y)),nr=1.-smoothstep(.01,.1,px);
+    c: `vec3 c=diffuseColor.rgb;float k=floor(vK+.5),hz=abs(vG.y);vec2 q=hz>.7?vW.xz:vec2(dot(vW.xz,normalize(vec2(vG.z,-vG.x)+1e-5)),vW.y);if(k==10.)q=vec2(vW.x*.8+vW.z*.6,vW.y);if(k==2.||k==12.||k==13.)q=vec2(dot(vW.xz,normalize(vec2(vG.z,-vG.x)+1e-5)),vW.y/max(.2,length(vG.xz)));float px=max(fwidth(q.x),fwidth(q.y)),nr=1.-smoothstep(.01,.1,px);
     if(k==0.||k==6.||k==11.){c*=.84;float t=dot(texture2D(tPla,q*.31).rgb,vec3(.333));c*=.9+.14*ns(vec2(q.x*.5,q.y*.25)+vG.xz*7.);c*=mix(1.,clamp(t/.62,.6,1.25),.6*nr);c*=1.-.13*smoothstep(.5,.95,ns(vec2(q.x*1.9,q.y*.16)));xB=t*.01*nr;c*=1.-.3*smoothstep(.55,1.,hz)*step(0.,vG.y);
      if(k==11.&&hz<.5){float g=.235-abs(fract(q.y/.47)-.5)*.47,j=smoothstep(.03+px,.008,g)*(1.-smoothstep(.02,.2,px));c*=1.-.34*j;xB-=j*.02;}}
     else if(k==1.){float t=dot(texture2D(tPla,q*.6).rgb,vec3(.333))/.62;c*=mix(1.,clamp(t,.5,1.35),.8*nr);c*=.72+.4*ns(q*1.3)+.18*ns(q*7.);c=mix(c,c*vec3(.45,.43,.4),smoothstep(.55,.9,ns(vec2(q.x*2.7,q.y*.4)))*.55);xB=t*.006*nr;xR=.85;}
-    else if(k==2.){float r=h1(floor(vec2(q.x*4.6,vW.y*6.)));c*=.75+.4*r;c*=1.-.35*smoothstep(.35,.5,abs(fract(q.x*4.6)-.5))*nr;}
+    else if(k==2.){vec2 b=vec2(q.x/.21,q.y/.3),g=fract(b);float r=h1(floor(b)),nq=1.-smoothstep(.04,.2,px);c*=mix(.95,.72+.45*r,nq);c*=.8+.35*ns(q*.45);float w=cos((g.x-.5)*6.283);c*=1.+nq*(.16*w-.34*smoothstep(.16,.0,g.y));c=mix(c,c*vec3(.55,.56,.5),smoothstep(.6,.95,ns(q*1.1+7.))*.5);xB=(.012*w+(1.-g.y)*.015)*nq;}
     else if(k==3.){float s=ns(vec2(q.x*2.4,q.y*.35))*.6+ns(q*3.)*.4;c=mix(c,vec3(.035,.05,.045),smoothstep(.45,.85,s)*.75);c=mix(c,vec3(.11,.19,.155),smoothstep(.6,.95,ns(q*1.7+4.))*.45);xR=.62;}
     else if(k==4.){xR=.28;}
     else if(k==12.){vec2 b=vec2(q.x/.42+.5*mod(floor(q.y/.24),2.),q.y/.24),g=fract(b);float rr=h1(floor(b)),nq=1.-smoothstep(.05,.3,px);c*=mix(1.,.7+.6*rr,nq);c*=.82+.3*ns(q*.5);c*=1.-.5*nq*max(smoothstep(.12,.0,g.y),smoothstep(.06,.0,min(g.x,1.-g.x)));xR=.55;xB=(1.-g.y)*.02*nq;}
