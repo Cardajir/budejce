@@ -4,7 +4,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, NB = 23, HEAD = 6, NECK = 5, CHEST = 4, HAND = [10, 18], ARM = [[7, 8, 9, 10], [15, 16, 17, 18]];
-export const POSE = {walk: 0, walkCall: 1, walkHold: 2, idle: 3, text: 4, call: 5, talk: 6, listen: 7, hold: 8, ride: 9};
+export const POSE = {walk: 0, walkCall: 1, walkHold: 2, idle: 3, text: 4, call: 5, talk: 6, listen: 7, hold: 8, ride: 9, sit: 10};
 // část: 0 tělo, 1 hlava, 2 vlasy s průhledností, 3 deštník, 4 telefon, 5 čepice, 6 šála
 const GLSL = `uniform float cold;uniform highp sampler2D tBone;uniform vec3 hR,hC,hH;attribute vec4 bj,bw,an;attribute float em;varying float vE,vHand;flat varying float vS;varying float vY;
 mat4 bone(float b,float f){int x=int(b+.5)*3,y=int(f);vec4 a=texelFetch(tBone,ivec2(x,y),0),c=texelFetch(tBone,ivec2(x+1,y),0),d=texelFetch(tBone,ivec2(x+2,y),0);return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.);}
@@ -39,7 +39,7 @@ export class Figures {
     const {q, p, at} = this.clips(w.g), par = this.idx.par, rest = w.rest, R = new T.Matrix4(), rootM = new T.Matrix4().fromArray(w.root), W = Array.from({length: NB}, () => new T.Matrix4()), inv = [], P = new T.Vector3(), Q = new T.Quaternion(), S = new T.Vector3(), A = new T.Matrix4();
     const rw = []; rest.forEach((r, b) => { rw[b] = new T.Matrix4().compose(P.fromArray(r), Q.fromArray(r, 3), S.fromArray(r, 7)).premultiply(par[b] < 0 ? rootM : rw[par[b]]); inv[b] = rw[b].clone().invert(); });
     const k = rw[1].elements[13] / (w.g == 'female' ? .9194 : .8952), travel = w.g == 'female' ? 1.4565 : 1.214;
-    const def = [['walk'], ['walk', 'phone_talk', 1], ['walk', 'phone_text', 2], ['idle_look_around'], ['phone_text'], ['phone_talk'], ['talk'], ['listen'], ['idle_look_around', 'phone_text', 2]], RN = 16, H = def.reduce((s, d) => s + at[d[0]][1], RN), D = new Float32Array(NB * 3 * H * 4), out = []; let row = 0;
+    const def = [['walk'], ['walk', 'phone_talk', 1], ['walk', 'phone_text', 2], ['idle_look_around'], ['phone_text'], ['phone_talk'], ['talk'], ['listen'], ['idle_look_around', 'phone_text', 2]], RN = 16, SN = 24, H = def.reduce((s, d) => s + at[d[0]][1], RN + SN), D = new Float32Array(NB * 3 * H * 4), out = []; let row = 0;
     const local = (f, b) => { const i = (f * NB + b) * 4; return Q.set(q[i], q[i + 1], q[i + 2], q[i + 3]).normalize(); };
     const run = (f, f2, arm, walk, n, i) => { for (let b = 0; b < NB; b++) { const r = rest[b], up = arm != null && ARM[arm].includes(b); if (b < 2) { P.fromArray(p, f * 6 + b * 3).multiplyScalar(k); if (walk && b == 1) P.z -= travel * k * i / n; if (b == 0) P.fromArray(r); } else P.fromArray(r); W[b].compose(P, local(up ? f2 : f, b), S.fromArray(r, 7)).premultiply(par[b] < 0 ? rootM : W[par[b]]); } };
     // ruka, která drží telefon: ta výš
@@ -56,6 +56,12 @@ export class Figures {
       for (const [a, s] of [[7, 1], [15, -1]]) { reach(a + 1, a + 2, a + 3, V3(s * .255, 1.085, .19), V3(s * .75, -.7, -.25)); }
       for (const [a, s, f] of [[11, 1, Math.PI], [19, -1, 0]]) { const cy = .3 + .17 * Math.cos(th + f), cz = -.06 + .17 * Math.sin(th + f); reach(a, a + 1, a + 2, V3(s * .125, cy + .115, cz - .1), V3(s * .08, .25, 1)); aim(a + 2, a + 3, pos(a + 2).add(V3(s * .03, -.075, .13))); }
       for (let c = 0; c < NB; c++) { const e = A.multiplyMatrices(W[c], inv[c]).elements, z = (row * NB * 3 + c * 3) * 4; for (let r = 0; r < 3; r++) for (let l = 0; l < 4; l++) D[z + r * 4 + l] = e[l * 4 + r]; } }
+    // sezení na lavičce: kyčle na sedáku, kolena vpřed, ruce na stehnech; hlava a trup se hýbou podle postoje
+    { const [o, n, d] = at.idle_look_around; out.push([row, SN, d, false]);
+      for (let i = 0; i < SN; i++, row++) { run(o + Math.floor(i * (n - 1) / (SN - 1)), 0, null); const hip = pos(1), mv = new T.Matrix4().makeTranslation(-hip.x, .59 - hip.y, -hip.z); for (const m of W) m.premultiply(mv); rot(2, xq(-.1));
+        for (const [a, s] of [[11, 1], [19, -1]]) { reach(a, a + 1, a + 2, V3(s * .13, .1, .47), V3(s * .1, .8, .6)); aim(a + 2, a + 3, pos(a + 2).add(V3(s * .03, -.06, .14))); }
+        for (const [a, s] of [[7, 1], [15, -1]]) reach(a + 1, a + 2, a + 3, V3(s * .1, .7, .3), V3(s * .8, -.3, -.5));
+        for (let c = 0; c < NB; c++) { const e = A.multiplyMatrices(W[c], inv[c]).elements, z = (row * NB * 3 + c * 3) * 4; for (let r = 0; r < 3; r++) for (let l = 0; l < 4; l++) D[z + r * 4 + l] = e[l * 4 + r]; } } }
     const t = new T.DataTexture(D, NB * 3, H, T.RGBAFormat, T.FloatType); t.needsUpdate = true; w.pose = out; w.speed = travel * k / 1.2; w.at = b => new T.Vector3().setFromMatrixPosition(rw[b]); return t;
   }
   async one(id) {
@@ -80,6 +86,7 @@ export class Figures {
     w.mesh = mesh; this.all.push(w);
   }
   begin() { for (const w of this.all) for (const m of w.mesh) m.n = 0; }
+  kid(n) { const l = this.ids.filter(k => k.includes('Child')); return this.all.find(w => w.id == l[n % l.length]); }
   get(n) { const id = this.ids[n % this.ids.length]; return this.all.find(w => w.id == id); }
   // vrátí false, když pro danou postavu není místo; pose viz POSE, t čas nebo fáze chůze
   put(w, M, pose, t, seed, umb, wear, near) {

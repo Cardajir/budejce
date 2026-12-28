@@ -18,8 +18,8 @@ function signs() {
   const t = freeTex(new T.CanvasTexture(cv)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-const tube = (a, b, r, c, s = 5) => { const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A), l = d.length(), g = cyl(r, l, 0, 0, 0, c, s); return g.applyMatrix4(new T.Matrix4().compose(A.add(B).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()), new T.Vector3(1, 1, 1))); };
-const paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, k = new T.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+export const tube = (a, b, r, c, s = 5) => { const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A), l = d.length(), g = cyl(r, l, 0, 0, 0, c, s); return g.applyMatrix4(new T.Matrix4().compose(A.add(B).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()), new T.Vector3(1, 1, 1))); };
+export const paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, k = new T.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
 // kolo podél osy z; bílá barva = lak, přebarví ho shader
 export const bikeCrank = () => { const G = 0x9a9ea1, K = 0x18191b, c = [paint(new T.CylinderGeometry(.09, .09, .008, 14).rotateZ(Math.PI / 2).translate(-.03, 0, 0), G)]; for (const s of [1, -1]) c.push(tube([-.05 * s, 0, 0], [-.09 * s, .17 * s, 0], .009, G), box(.09, .02, .06, -.13 * s, .17 * s, 0, K)); return mergeGeometries(c); };
 export const bikeFrame = () => bike(false);

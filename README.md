@@ -20,6 +20,7 @@ a otevřít http://localhost:8000. Hotová data jsou ve `web/data` a `web/orto`.
     python tools/build_data.py       # terén, budovy, stromy, voda
     python tools/build_net.py        # silniční síť, zastávky po směrech, trasy linek
     python tools/build_detail.py     # typy domů, obchody, ploty (po build_data)
+    python tools/build_yard.py       # hřiště, kontejnery, zahrady (po build_cover)
     python tools/build_rail.py       # vlaky z ročního řádu (po fetch_osm)
 
 Řády MHD v modelu platí do 31. 12. 2027, výluky se mění častěji. Aktualizuje je `fetch_jdf.py` a `build_net.py`.

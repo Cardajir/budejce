@@ -105,6 +105,6 @@ export function furniture(D, zat, patch, std, cells, mobile) {
     bicycle_parking: [[-.8, 0, .8].map(x => mergeGeometries([cyl(.025, .8, x, .4, -.3, 0x8d9295), cyl(.025, .8, x, .4, .3, 0x8d9295), box(.05, .05, .65, x, .8, 0, 0x8d9295)])), 220].map((q, i) => q), street_cabinet: [[box(.9, 1.15, .35, 0, .58, 0, 0x8f9590), box(.96, .06, .4, 0, 1.17, 0, 0x6e736f)], 240],
     flagpole: [[cyl(.05, 8, 0, 4, 0, 0xd4d7d8)], 500], planter: [[cyl(.62, .56, 0, .28, 0, 0x9b978d, 12), cyl(.52, .16, 0, .6, 0, 0x3c5a2c, 9), cyl(.3, .14, .08, .7, .05, 0x5f6f3a, 7)], 260]
   };
-  for (const [k, [g, d]] of Object.entries(F)) { const l = (D.furn[k] || []).filter(([x, y]) => Math.hypot(x - 16.2, y + 21.5) > 9.4); if (!l.length) continue; G.add(tiled(l, mergeGeometries(g), vm, cells, d * far, (M, [x, y, dir]) => { const a = dir >= 0 ? Math.PI - dir * Math.PI / 180 : hd(x, y); M.makeRotationY(a).setPosition(x, zat(x, y) + .03, -y); }, k != 'waste_basket', 320)); }
+  for (const [k, [g, d]] of Object.entries(F)) { const l = (D.furn[k] || []).filter(([x, y]) => Math.hypot(x - 16.2, y + 21.5) > 9.4); if (!l.length) continue; const an = ([x, y, dir]) => dir >= 0 ? Math.PI - dir * Math.PI / 180 : hd(x, y); if (k == 'bench') G.userData.bench = l.map(q => [q[0], q[1], an(q)]); G.add(tiled(l, mergeGeometries(g), vm, cells, d * far, (M, q) => { const [x, y] = q; M.makeRotationY(an(q)).setPosition(x, zat(x, y) + .03, -y); }, k != 'waste_basket', 320)); }
   return G;
 }
