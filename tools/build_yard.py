@@ -60,6 +60,10 @@ def main():
     jn = [Polygon(np.cumsum(A(r).reshape(-1, 2), 0) / 10).buffer(0) for r in [p[0] for p in jn['patch']] + jn['isl'] if len(r) > 7]
     hardt = S.STRtree(np.r_[S.buffer(roads, rw), np.array(park, object), np.array(jn, object)])
     lt = S.STRtree(bars)
+    o, t, n = c['bins']['trees']['p']   # kmeny stromů a mobiliář z mapy
+    tr = np.frombuffer(open(D + 'trees.bin', 'rb').read(), '<' + t, n, o).reshape(-1, 2) / 100
+    fu = [q[:2] for v in json.load(open(D + 'detail.json'))['furn'].values() for q in v]
+    pt = S.STRtree(S.points(np.r_[tr, A(fu)]))
     mask = np.asarray(Image.open(D + 'water.png').convert('RGB'))
     x0, x1, y0, y1 = c['bounds']
 
@@ -77,6 +81,7 @@ def main():
         for t, use in ((bt, True), (hardt, not paved), (lt, fence)):
             if use:
                 ok[np.unique(t.query(q, predicate='dwithin', distance=r)[0])] = False
+        ok[np.unique(pt.query(q, predicate='dwithin', distance=r + .45)[0])] = False
         return ok
 
     def green(p):
