@@ -6,7 +6,7 @@ export const portal = s8 => s8 % 4 == 3 ? null : FRONTS[(s8 >> 2) % 8];
 // shops: [místo na stěně, číslo podniku, druh]; vrací pole {s číslo podniku nebo -1, k druh, pc poloha v podniku} a rozsahy podniků v metrech
 const WIDE = [2, 2, 2, 2, 2, 1, 3, 2, 1, 2, 2, 3, 1];
 export function bays(L, shops, whole) {
-  const n = whole ? 1 : Math.max(1, Math.floor(L / 3.4)), w = L / n, own = new Array(n).fill(-1), S = [...shops].sort((a, b) => a[0] - b[0]), m = S.length, home = [], span = new Map();
+  const n = whole ? +whole : Math.max(1, Math.floor(L / 3.4)), w = L / n, own = new Array(n).fill(-1), S = [...shops].sort((a, b) => a[0] - b[0]), m = S.length, home = [], span = new Map();
   S.forEach(([t], j) => { home.push(m > n ? Math.min(n - 1, Math.floor(j * n / m)) : Math.min(n - m + j, Math.max(Math.floor(t / w), j ? home[j - 1] + 1 : 0))); if (own[home[j]] < 0) own[home[j]] = j; });
   for (let r = 0; r < 2; r++) S.forEach((q, j) => { let a = own.indexOf(j), b = own.lastIndexOf(j); if (a < 0 || b - a + 1 >= WIDE[q[2]]) return; const R = b + 1 < n && own[b + 1] < 0, l = a > 0 && own[a - 1] < 0; if (R && (!l || q[0] / w - a > .5)) own[b + 1] = j; else if (l) own[a - 1] = j; });
   const q = own.map((j, i) => { if (j < 0) return {s: -1, k: 0, pc: 0}; const a = own.indexOf(j), c = own.lastIndexOf(j) - a, l = i - a; return {s: S[j][1], k: S[j][2], pc: c == 0 ? 0 : c == 1 ? 1 + l : 3 + l}; });

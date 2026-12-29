@@ -12,6 +12,9 @@ const WORK = [.03, .015, .01, .01, .03, .12, .38, .75, .7, .6, .66, .78, .92, .8
 // blízkost centra: osa náměstí, Lannova, nádraží
 const center = (x, y) => { const t = lim((x * 1000 - y * 60) / 1003600, 0, 1), d = Math.hypot(x - t * 1000, y + t * 60); return Math.exp(-((d / 430) ** 2)); };
 
+// velká sídliště [střed, poloměr]: po cestách mezi domy chodí víc lidí než na okraji města (odhad)
+const HOME = [[-2650, 1100, 650], [-2150, 700, 450], [-1600, 2250, 480], [-1500, 1600, 330], [-700, 1650, 400]], home = (x, y) => { let m = 0; for (const [a, b, r] of HOME) m = Math.max(m, Math.exp(-(((x - a) ** 2 + (y - b) ** 2) / r / r))); return m; };
+
 export class People {
   constructor(net, zat, patch, std, cap, stops) {
     this.zat = zat; this.cap = cap; this.list = []; this.R = net.roads; this.grid = new Map(); this.zeb = new Set((net.crossings || []).map(q => this.key(q[0], q[1]))); this.R.forEach((r, i) => this.reg(r[0], i));
@@ -31,7 +34,7 @@ export class People {
   pick(x, y, R) {
     const seen = new Set(), S = [], W = []; let sum = 0; const n = Math.ceil(R / 100);
     for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) for (const i of this.grid.get(Math.floor(x / 100 + a) * 1000 + Math.floor(y / 100 + b)) || []) {
-      if (seen.has(i)) continue; seen.add(i); const r = this.R[i], c = r[1]; if (c < 2 || c == 8 || r[9]) continue; const p = r[0], f = center(p[0], p[1]), w = c == 9 ? .02 + .27 * f : c < 5 ? .009 + .027 * f : c < 8 ? .0065 + .012 * f : .006 + .005 * f;
+      if (seen.has(i)) continue; seen.add(i); const r = this.R[i], c = r[1]; if (c < 2 || c == 8 || r[9]) continue; const p = r[0], f = center(p[0], p[1]), w = c == 9 ? .02 + .27 * f : c < 5 ? .009 + .027 * f : c < 8 ? .0065 + .012 * f : .006 + .005 * f + .007 * home(p[0], p[1]);
       for (let k = 0; k < p.length - 2; k += 2) { const l = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]); if (Math.hypot((p[k] + p[k + 2]) / 2 - x, (p[k + 1] + p[k + 3]) / 2 - y) > R + l / 2) continue; S.push(i, k); W.push(sum += l * w); }
     }
     this.S = S; this.W = W; this.sum = sum; this.near = [...seen];

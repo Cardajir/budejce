@@ -1,6 +1,7 @@
 // Mosty a lávky. Obrys, druh a stáří je z OSM, výška mostovky a břehů z laserového měření ČÚZK (tools/build_bridges.py).
 // Pilíře, nosníky a zábradlí jsou odhad podle délky a druhu mostu, u známých mostů podle fotografií (SPECIAL).
 import * as T from 'three';
+import {freeGeo} from './mem.js';
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // druhy povrchu ve shaderu
 const CON = 0, ASP = 1, PAV = 2, SET = 3, MET = 4, WOO = 5, BAL = 6, STO = 7, RUST = 8;
@@ -148,5 +149,5 @@ class Kit {
   cyl(x, y0, y1, z, r, k, col) { const n = 8; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, p = [x + Math.cos(a) * r, z + Math.sin(a) * r], q = [x + Math.cos(b) * r, z + Math.sin(b) * r]; this.quad([q[0], y0, q[1]], [p[0], y0, p[1]], [p[0], y1, p[1]], [q[0], y1, q[1]], k, col); } }
   // trám z a do b, w a h jsou poloviční rozměry
   beam(a, b, w, h, k, col) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d); if (L < .01) return; d[0] /= L; d[1] /= L; d[2] /= L; let s = Math.hypot(d[0], d[2]) < .05 ? [1, 0, 0] : [-d[2], 0, d[0]]; const l = Math.hypot(...s); s = s.map(v => v / l); const u = [s[1] * d[2] - s[2] * d[1], s[2] * d[0] - s[0] * d[2], s[0] * d[1] - s[1] * d[0]], q = (p, i, j) => [p[0] + s[0] * w * i + u[0] * h * j, p[1] + s[1] * w * i + u[1] * h * j, p[2] + s[2] * w * i + u[2] * h * j], C = [[-1, -1], [1, -1], [1, 1], [-1, 1]], A = C.map(c => q(a, ...c)), B = C.map(c => q(b, ...c)), o = (u[0] * (s[1] * d[2] - s[2] * d[1]) + u[1] * (s[2] * d[0] - s[0] * d[2]) + u[2] * (s[0] * d[1] - s[1] * d[0])) > 0; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; o ? this.quad(A[i], A[j], B[j], B[i], k, col) : this.quad(A[j], A[i], B[i], B[j], k, col); } }
-  geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new T.BufferAttribute(Int8Array.from(this.N), 3, true)); g.setAttribute('col', new T.BufferAttribute(Uint8Array.from(this.C), 4)); g.setAttribute('guv', new T.Float32BufferAttribute(this.G, 2)); g.computeBoundingSphere(); return g; }
+  geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new T.BufferAttribute(Int8Array.from(this.N), 3, true)); g.setAttribute('col', new T.BufferAttribute(Uint8Array.from(this.C), 4)); g.setAttribute('guv', new T.Float32BufferAttribute(this.G, 2)); return freeGeo(g); }
 }

@@ -1,6 +1,7 @@
 // Realistické postavy Microsoft Rocketbox (licence MIT, web/people/LICENSE-ROCKETBOX.md).
 // Pohyb je předpočítaný do textury kostí, každá postava je jedna instancovaná síť ve dvou podrobnostech.
 import * as T from 'three';
+import {freeTex} from './mem.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, NB = 23, HEAD = 6, NECK = 5, CHEST = 4, HAND = [10, 18], ARM = [[7, 8, 9, 10], [15, 16, 17, 18]];
@@ -68,7 +69,7 @@ export class Figures {
     { const [o, n, d] = at.walk; out.push([row, n, d, true]); let m = 1e9; for (let i = 0; i < n; i++, row++) { run(o + i, 0, null, true, n, i); const z = Math.abs(pos(13).z - pos(21).z); if (z < m) { m = z; w.mid = i / n; } rot(3, xq(.07));
         for (const [a, s] of [[7, 1], [15, -1]]) { reach(a + 1, a + 2, a + 3, V3(s * .19, 1.02, .4), V3(s * .7, -.8, -.4)); aim(a + 2, a + 3, pos(a + 2).add(V3(0, -.01, .1))); }
         for (let c = 0; c < NB; c++) { const e = A.multiplyMatrices(W[c], inv[c]).elements, z = (row * NB * 3 + c * 3) * 4; for (let r = 0; r < 3; r++) for (let l = 0; l < 4; l++) D[z + r * 4 + l] = e[l * 4 + r]; } } }
-    const t = new T.DataTexture(D, NB * 3, H, T.RGBAFormat, T.FloatType); t.needsUpdate = true; w.pose = out; w.speed = travel * k / 1.2; w.at = b => new T.Vector3().setFromMatrixPosition(rw[b]); return t;
+    const t = new T.DataTexture(D, NB * 3, H, T.RGBAFormat, T.FloatType); t.needsUpdate = true; freeTex(t); w.pose = out; w.speed = travel * k / 1.2; w.at = b => new T.Vector3().setFromMatrixPosition(rw[b]); return t;
   }
   async one(id) {
     const w = {...this.idx.who[id], id}, [bin, bmp] = await Promise.all([fetch(`${this.base}${id}.bin`).then(r => r.arrayBuffer()), fetch(`${this.base}${id}.webp`).then(r => r.blob()).then(b => createImageBitmap(b, {premultiplyAlpha: 'none'}))]); const bones = this.bake(w);

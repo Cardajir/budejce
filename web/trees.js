@@ -4,7 +4,8 @@
 // 3 bříza, 4 topol, 5 vrba, 6 smrk, 7 borovice. Druh veze poloha x (setiny metru), aby nepotřeboval další pole.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {nor4, freeGeo} from './mem.js';
+import {nor4, freeGeo, freeTex} from './mem.js';
+import {streetHalf} from './lanes.js';
 
 const S = 512;
 let seed = 7;
@@ -102,7 +103,7 @@ function atlas() {
   const t = new T.DataTexture(out, S * 3, S * 2);
   t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 4;
   t.needsUpdate = true;
-  return t;
+  return freeTex(t);
 }
 
 // Obdélník s výřezem atlasu; normály míří od středu koruny, aby se světlo lilo přes celý strom.
@@ -189,7 +190,7 @@ function twigs() {
   put(1, b, l);
   const t = new T.DataTexture(out, S * 2, S);
   t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
-  return t;
+  return freeTex(t);
 }
 
 // sběrač trojúhelníků: větve jako zužující se trubky, větvičky jako karty
@@ -283,20 +284,30 @@ export class NearTrees {
 const kindAt = x => { const q = x * 10; return Math.min(7, Math.floor((q - Math.floor(q)) * 10)); };
 
 // Rozmístění po čtvercích 420 m; Na telefonu jen blízké z přidaných stromů.
-export function plantTrees({world, cells, patch, std, U, zat, decks, t, extra, X0, X1, Y0, mobile}) {
+export function plantTrees({world, cells, patch, std, U, zat, decks, t, extra, X0, X1, Y0, mobile, net}) {
   const {dec, con} = treeGeometries(), [mat, dep] = treeMaterials(patch, std, U), TS = 420, W = Math.ceil((X1 - X0) / TS), m = new Map(), tc = [], [n, k] = new Uint32Array(extra, 0, 2), at = 8 + k * 8, P = new Int32Array(extra, 8, k * 2), D = new Uint8Array(extra, at);
-  const put = (px, py, s, sp, h, r) => { const x = px / 10, y = py / 10; if (sp > 7 || decks.on(x, y, 1)) return; const q = ((x - X0) / TS | 0) + W * ((y - Y0) / TS | 0); (m.get(q) || m.set(q, [[], []]).get(q))[sp > 5 ? 1 : 0].push([x + (sp + .5) / 100, y, s, h, r]); };
+  // výškopis zná vrchol koruny, ne kmen: strom, který by stál ve vozovce, se posune za obrubník; když tam je další ulice, vynechá se
+  const G = new Map(), gk = (x, y) => Math.floor(x / 24) * 4096 + Math.floor(y / 24); for (const e of net.roads) { if (e[1] == 9) continue; const p = e[0], h = streetHalf(e); for (let i = 2; i < p.length; i += 2) { const s = [p[i - 2], p[i - 1], p[i], p[i + 1], h]; for (let a = Math.floor((Math.min(s[0], s[2]) - h) / 24); a <= (Math.max(s[0], s[2]) + h) / 24; a++) for (let b = Math.floor((Math.min(s[1], s[3]) - h) / 24); b <= (Math.max(s[1], s[3]) + h) / 24; b++) { const k = a * 4096 + b; (G.get(k) || G.set(k, []).get(k)).push(s); } } }
+  const inRoad = (x, y) => { let m = 0, o = null; for (const [a, b, c, d, h] of G.get(gk(x, y)) || []) { const u = c - a, v = d - b, L = Math.hypot(u, v) || 1, t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (L * L))), X = x - a - u * t, Y = y - b - v * t, D = Math.hypot(X, Y), e = h + .15 - D; if (e > m) { m = e; const w = (h + .8) / (D || 1); o = D > .05 ? [x - X + X * w, y - Y + Y * w] : [x - v / L * (h + .8), y + u / L * (h + .8)]; } } return o; };
+  const put = (px, py, s, sp, h, r) => { let x = px / 10, y = py / 10; if (sp > 7 || decks.on(x, y, 1)) return; { const o = inRoad(x, y); if (o) { if (inRoad(...o)) return; [x, y] = o.map(v => Math.round(v * 10) / 10); } } const q = ((x - X0) / TS | 0) + W * ((y - Y0) / TS | 0); (m.get(q) || m.set(q, [[], []]).get(q))[sp > 5 ? 1 : 0].push([x + (sp + .5) / 100, y, s, h, r]); };
   for (let i = 0; i < n; i++) put(t.p[i * 2], t.p[i * 2 + 1], t.s[i], D[i], t.h[i] / 6, D[n + i] / 10);
   for (let i = 0; i < k; i++) if (!mobile || Math.hypot(P[i * 2], P[i * 2 + 1]) < 15000) put(P[i * 2], P[i * 2 + 1], (P[i * 2] * 7 + P[i * 2 + 1] * 13) & 255, D[n * 2 + k + i], D[n * 2 + i] / 6, D[n * 2 + k * 2 + i] / 10);
-  const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
+  const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), side = verge(t.net);
   for (const sets of m.values()) sets.forEach((s, c) => {
     if (!s.length) return; const g = c ? con : dec, hi = new T.InstancedMesh(g[0], mat, s.length), lo = new T.InstancedMesh(g[1], mat, 0); let cx = 0, cy = 0, b = [1e9, 1e9, -1e9, -1e9];
-    s.forEach(([x, y, r, h, w], i) => { cx += x; cy += y; b = [Math.min(b[0], x), Math.min(b[1], -y), Math.max(b[2], x), Math.max(b[3], -y)]; h = Math.max(h, 3); w = Math.max(w * 2, h * .22); const e = 1 + (r % 8 - 3.5) * .03; hi.setMatrixAt(i, M.compose(new T.Vector3(x, zat(x, y) - .1, -y), q.setFromAxisAngle(up, r * 2.7), new T.Vector3(w * e, h, w / e))); });
+    s.forEach(([x, y, r, h, w], i) => { cx += x; cy += y; b = [Math.min(b[0], x), Math.min(b[1], -y), Math.max(b[2], x), Math.max(b[3], -y)]; h = Math.max(h, 3); w = Math.max(w * 2, h * .22); if (c) w = Math.min(w, Math.max(h * .14, side(x, y) * 2 + .6)); const e = 1 + (r % 8 - 3.5) * .03; hi.setMatrixAt(i, M.compose(new T.Vector3(x, zat(x, y) - .1, -y), q.setFromAxisAngle(up, r * 2.7), new T.Vector3(w * e, h, w / e))); });
     // obě podrobnosti mají stejné místo v paměti
     lo.instanceMatrix = hi.instanceMatrix; lo.count = s.length; hi.castShadow = true; hi.customDepthMaterial = dep; hi.receiveShadow = lo.receiveShadow = true; hi.computeBoundingSphere(); lo.boundingSphere = hi.boundingSphere; hi.visible = false; world.add(hi, lo);
     const o = {hi, lo, x: cx / s.length, z: -cy / s.length, d: 620, con: c, box: b}; cells.push(o); tc.push(o);
   });
   return new NearTrees(world, tc, treeMaterials(patch, std, U, true), mobile);
+}
+
+// volné místo mezi kmenem a krajem vozovky (do 6 m): jehličnan má větve až u země, do jízdního pruhu nesmějí
+import {streetHalf as roadHalf} from './lanes.js';
+function verge(net) {
+  const G = new Map(), S = 24, k = (x, y) => Math.floor(x / S) * 4096 + Math.floor(y / S); for (const e of net?.roads || []) { if (e[1] == 9) continue; const p = e[0], h = roadHalf(e), R = h + 6; for (let i = 2; i < p.length; i += 2) { const [a, b, c, d] = p.slice(i - 2, i + 2), s = [a, b, c, d, h]; for (let u = Math.floor((Math.min(a, c) - R) / S); u <= (Math.max(a, c) + R) / S; u++) for (let v = Math.floor((Math.min(b, d) - R) / S); v <= (Math.max(b, d) + R) / S; v++) { const q = u * 4096 + v; (G.get(q) || G.set(q, []).get(q)).push(s); } } }
+  return (x, y) => { let m = 6; for (const [a, b, c, d, h] of G.get(k(x, y)) || []) { const u = c - a, v = d - b, t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); m = Math.min(m, Math.hypot(x - a - u * t, y - b - v * t) - h); } return m; };
 }
 
 // z dálky: bříza a topol mají v atlasu štíhlou kresbu, borovice vlastní a jehličí jen nahoře

@@ -3,7 +3,7 @@
 import * as T from 'three';
 
 // obrázek nebo plátno textury po nahrání uvolnit; keep: plátno se bude ještě překreslovat
-export const freeTex = t => { t.onUpdate = () => { const i = t.image; t.onUpdate = null; if (!i) return; if (i.close) i.close(); else if (i.getContext) i.width = i.height = 1; }; return t; };
+export const freeTex = t => { t.onUpdate = () => { const i = t.image; t.onUpdate = null; if (!i) return; if (i.data) t.image = {data: null, width: i.width, height: i.height}; else if (i.close) i.close(); else if (i.getContext) i.width = i.height = 1; }; return t; };
 // pole sítě po nahrání uvolnit; skip: názvy atributů, které se ještě mění
 export function freeGeo(g, skip = []) {
   g.boundingSphere || g.computeBoundingSphere();
@@ -20,6 +20,13 @@ export function pack(m, P, u) {
 export function nor4(N, k = 127) { const n = N.length / 3, A = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) A[i * 4 + j] = Math.max(-127, Math.min(127, N[i * 3 + j] * k)); return new T.BufferAttribute(A, 4, true); }
 // z proměnlivého pole poslat na kartu jen použitý začátek
 export function part(a, n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+
+// Řádky čísel v jednom poli; pole polí stejných čísel zabírá desetkrát víc. w: délky částí řádku, 0 = jedno číslo; při čtení se řádek zase složí.
+export class Rows {
+  constructor(w, A = Float32Array) { this.w = w; this.s = w.reduce((a, k) => a + (k || 1), 0); this.a = new A(this.s * 4); this.length = 0; }
+  push(v) { let i = this.length * this.s; if (i + this.s > this.a.length) { const a = new this.a.constructor(this.a.length + this.s * Math.max(8, this.length >> 2)); a.set(this.a); this.a = a; } this.w.forEach((k, j) => { if (k) for (let e = 0; e < k; e++) this.a[i++] = v[j][e]; else this.a[i++] = v[j]; }); return ++this.length; }
+  *[Symbol.iterator]() { for (let n = 0, i = 0; n < this.length; n++) yield this.w.map(k => { if (!k) return this.a[i++]; i += k; return Array.from(this.a.subarray(i - k, i)); }); }
+}
 
 // Hlídač pádů: když se stránka zavřela bez rozloučení, příště se spustí úsporný režim.
 export function guard(on) {

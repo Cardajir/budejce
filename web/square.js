@@ -48,14 +48,15 @@ export class Kit {
     const ring = []; for (const [s, c, r, z] of [[a, -1, r0, 0], [a, -.7, r0, .72], [a, 0, r0, 1], [b, 0, r1, 1], [b, .7, r1, .72], [b, 1, r1, 0]]) ring.push(Array.from({length: seg}, (_, n) => { const q = n / seg * Math.PI * 2, d = i.map((x, m) => x * Math.cos(q) + j[m] * Math.sin(q)); return [s.map((x, m) => x + t[m] * c * r + d[m] * r * z), this.n(...d.map((x, m) => x * Math.max(z, .01) + t[m] * c))]; }));
     for (let m = 1; m < 6; m++) for (let n = 0; n < seg; n++) { const A = ring[m - 1][n], B = ring[m - 1][(n + 1) % seg], C = ring[m][(n + 1) % seg], D = ring[m][n]; if (m > 1) this.tri(this.w(...A[0]), this.w(...B[0]), this.w(...C[0]), [A[1], B[1], C[1]], col, k); if (m < 5) this.tri(this.w(...A[0]), this.w(...C[0]), this.w(...D[0]), [A[1], C[1], D[1]], col, k); }
   }
+  // kd = druh podniku + 1 (viz SHOP), 0 neznámý
   // sklo s rámem: typ 0 okno, 1 výloha, 2 dveře, 3 kostelní nebo tmavé bez světla
-  glass(u, h0, w, h, d, type = 0, seed = Math.random(), mull = 1) {
+  glass(u, h0, w, h, d, type = 0, seed = Math.random(), mull = 1, kd = 0) {
     const c = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], n = this.n(0, 1, 0);
-    for (const i of [0, 1, 2, 0, 2, 3]) { this.gP.push(...this.w(u + c[i][0], d, h0 + h / 2 + c[i][1])); this.gN.push(...n); this.gU.push(c[i][0], c[i][1], w / 2, h / 2); this.gI.push(seed * 255 | 0, type, mull); }
+    for (const i of [0, 1, 2, 0, 2, 3]) { this.gP.push(...this.w(u + c[i][0], d, h0 + h / 2 + c[i][1])); this.gN.push(...n); this.gU.push(c[i][0], c[i][1], w / 2, h / 2); this.gI.push(seed * 255 | 0, type, mull, kd); }
   }
   meshes(mat, gmat) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new T.BufferAttribute(Int8Array.from(this.N, v => Math.max(-127, Math.min(127, v * 127))), 3, true)); g.setAttribute('color', new T.BufferAttribute(Uint8Array.from(this.C, v => Math.max(0, Math.min(255, v * 255 + .5))), 4, true));
-    const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(this.gP, 3)); q.setAttribute('normal', new T.BufferAttribute(Int8Array.from(this.gN, v => v * 127), 3, true)); q.setAttribute('wu', new T.Float32BufferAttribute(this.gU, 4)); q.setAttribute('wi', new T.BufferAttribute(Uint8Array.from(this.gI), 3));
+    const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(this.gP, 3)); q.setAttribute('normal', new T.BufferAttribute(Int8Array.from(this.gN, v => v * 127), 3, true)); q.setAttribute('wu', new T.Float32BufferAttribute(this.gU, 4)); q.setAttribute('wi', new T.BufferAttribute(Uint8Array.from(this.gI), 4));
     const a = new T.Mesh(freeGeo(g), mat); a.castShadow = a.receiveShadow = true; const o = [a]; if (this.gP.length) { const b = new T.Mesh(freeGeo(q), gmat); b.receiveShadow = true; o.push(b); } return o;
   }
 }
@@ -85,7 +86,7 @@ export function materials(patch, std) {
     // v noci svítí na radnici a kašnu reflektory
     if(k!=6.&&k!=7.&&night>.01){xE+=c*floodL();vec2 w=vec2(vW.x,-vW.z);if(w.x>-67.&&w.x<-52.&&w.y>-71.&&w.y<-35.8&&w.x*.985-w.y*.168>-51.5)xE+=c*vec3(.8,.88,1.)*night*.75*(.35+.65*max(vG.x,0.))*smoothstep(-2.,10.,vW.y);{vec2 a=w-vec2(998.2,4.1);float su=dot(a,vec2(.2836,-.9589)),sd=dot(a,vec2(-.9589,-.2836));if(su>-1.&&su<118.&&sd>-21.&&sd<5.)xE+=c*vec3(1.,.86,.62)*night*.6*(.25+.75*max(0.,dot(vG.xz,vec2(-.9589,.2836))))*(k==13.||k==12.?.35:1.)*smoothstep(26.,4.,vW.y);}if(length(w-vec2(16.2,-21.5))<3.)xE+=c*vec3(1.,.93,.66)*night*.7*smoothstep(1.,6.,vW.y)*(.4+.6*max(0.,.5-vG.y));}diffuseColor=vec4(c,1.);`});
   const glass = patch(std({}), {
-    k: 'sqg', a: '1.', vd: 'attribute vec4 wu;attribute vec3 wi;varying vec4 vU;flat varying vec3 vI;varying vec3 vG;', v: 'vU=wu;vI=wi;vG=normal;', fd: `varying vec4 vU;flat varying vec3 vI;varying vec3 vG;vec3 xN;${SHOP}${WINDOWS}
+    k: 'sqg', a: '1.', vd: 'attribute vec4 wu;attribute vec4 wi;varying vec4 vU;flat varying vec4 vI;varying vec3 vG;', v: 'vU=wu;vI=wi;vG=normal;', fd: `varying vec4 vU;flat varying vec4 vI;varying vec3 vG;vec3 xN;${SHOP}${WINDOWS}
      vec3 rm(vec2 q,vec2 pv,vec2 h,float dp,float r){vec2 e=vec2(sign(pv.x)*h.x,pv.y>0.?h.y:-h.y);vec2 k=(e-q)/(pv+1e-5);float d=min(dp,min(k.x,k.y));vec2 p=q+pv*d;vec3 w=mix(vec3(.62,.56,.47),vec3(.5,.56,.55),h1(vec2(r,7.)));if(d==k.y)w=pv.y>0.?vec3(.8):vec3(.3,.21,.14);else if(d==dp)w*=mix(1.,.5,step(p.y,-h.y+.9+h1(vec2(floor(p.x*1.1),r))));return w*(1.-.5*d/dp);}`,
     n: 'normal=normalize(normal+xN);',
     c: `float sd=vI.x,ty=vI.y,hl=step(3.5,ty)*step(abs(ty-5.),1.5)*step(.5,abs(ty-5.)),dw=step(4.5,ty);if(ty==5.)ty=0.;vec2 p=vU.xy,h=vU.zw,e=h-abs(p);float px=fwidth(p.x)+fwidth(p.y)+1e-4,r1=h1(vec2(sd,1.3)),r2=h1(vec2(sd,7.7));
@@ -96,7 +97,7 @@ export function materials(patch, std) {
     float ev=evn(hour);if(ty==1.)ev=hour>7.&&hour<21.?1.:.35;if(dw>.5){fc=vec3(.085,.05,.035);if(hl<.5)ev*=.7;}if(hl>.5)ev=hour<4.?.0:1.;if(ty==3.)ev=0.;float lit=step(1.-ev,r1);vec3 wm=ty==1.?vec3(1.,.88,.7):mix(vec3(1.,.62,.28),vec3(1.,.86,.62),r2);
     vec3 a=rm(p,pv,h+vec2(.6,ty==1.?.4:.7),ty==1.?5.:3.6,sd),ins=a*mix(.02,.17,day)*(ty==1.?2.:1.),em=a*wm*lit*(ty==1.?.75:1.2);vec2 q=p+pv*.1;
     if(ty==0.){float f=.8+.2*sin(q.x*46.+ns(vec2(q.x*7.,sd))*5.),l=r2<.45?1.:0.;ins=mix(ins,vec3(.5,.5,.48)*f*mix(.1,.6,day),l*.75);em=mix(em,wm*lit*f*.6,l*.7);float cu=smoothstep(h.x*.6,h.x*.7,abs(q.x))*step(.4,h1(vec2(sd,3.)));vec3 cc=mix(vec3(.5,.4,.3),vec3(.4,.22,.18),r1);ins=mix(ins,cc*f*mix(.05,.4,day),cu);em=mix(em,cc*wm*lit*f*.5,cu);}
-    if(ty==1.){vec3 si=shopI(vec2(p.x,p.y+h.y+.35),pv,-h.x-.5,h.x+.5,3.6,sd,px);ins=si*.05;em=si*wm*lit*.75;xE=(1.-fr)*si*mix(wm,vec3(1.),.45)*day*(lit*.7+.15);}
+    if(ty==1.){vec2 sq=vec2(p.x,p.y+h.y+.35);vec3 si=vI.w>.5?shopI(sq,pv,-h.x-.5,h.x+.5,3.6,sd,px,int(vI.w-.5),vec2(1e3,0.)):shopI(sq,pv,-h.x-.5,h.x+.5,3.6,sd,px);ins=si*.05;em=si*wm*lit*.75;xE=(1.-fr)*si*mix(wm,vec3(1.),.45)*day*(lit*.7+.15);}
     if(hl>.5){em=(.35+.65*smoothstep(-h.y,h.y,q.y))*vec3(1.,.78,.5)*lit*1.1;ins=a*.12*day+vec3(1.,.8,.55)*lit*.05*day;if(ty==4.){fc=vec3(.05,.06,.07);vec2 g=abs(fract(vec2(p.x+p.y*.85,p.x-p.y*.85)/1.5)-.5)*1.5;fr=max(fr,smoothstep(.035+px,.035-px,min(g.x,g.y))*min(1.,.07/px));ins+=vec3(.06,.08,.09)*day;}else em*=1.3;}
     if(ty==2.){fc=r2<.5?vec3(.2,.11,.06):vec3(.12,.16,.13);fr=max(fr,step(p.y,-h.y*.3));fc*=1.-.4*smoothstep(.03,.0,abs(abs(abs(p.x)-h.x*.5)-h.x*.32))*step(p.y,-h.y*.35);}
     diffuseColor.rgb=mix(ins,fc*(.9+.15*ns(p*9.)),fr);xR=mix(.04,.5,fr);xE+=(1.-fr)*em*night*.85;xN=(vec3(r1,r2,h1(vec2(sd,5.)))-.5)*.03*(1.-fr);`});
@@ -169,7 +170,8 @@ export function townHall(K, A, B, z) {
 export function arcade(K, u0, u1, dep, hc, bays, [wall, floor], back) {
   const L = u1 - u0, d0 = -.4, w = L / bays; K.quad(K.w(u0, -dep, 0), K.w(u1, -dep, 0), K.w(u1, -dep, hc), K.w(u0, -dep, hc), K.n(0, 1, 0), mix(wall, [0, 0, 0], .12), 6); K.quad(K.w(u0, .02, .2), K.w(u1, .02, .2), K.w(u1, -dep, .2), K.w(u0, -dep, .2), K.n(0, 0, 1), mix(floor, [0, 0, 0], .35), 1);
   // valená klenba ve směru chodby s pasy mezi domy
-  const N = 6, y = t => hc - .9 + Math.sin(Math.acos(1 - 2 * t)) * .9; for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, A = d0 - a * (dep + d0), B = d0 - b * (dep + d0), m = (a + b) / 2, q = 1 - 2 * m; K.quad(K.w(u0, A, y(a)), K.w(u1, A, y(a)), K.w(u1, B, y(b)), K.w(u0, B, y(b)), K.n(0, -q, -Math.sqrt(1 - q * q) - .2), mix(wall, [0, 0, 0], .2), 6); }
+  const N = 6, y = t => { const r = t > .5 ? .25 : .9; return hc - r + Math.sin(Math.acos(1 - 2 * t)) * r; };   // u zadní stěny je plochá, aby nezakryla štíty podniků
+   for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, A = d0 - a * (dep + d0), B = d0 - b * (dep + d0), m = (a + b) / 2, q = 1 - 2 * m; K.quad(K.w(u0, A, y(a)), K.w(u1, A, y(a)), K.w(u1, B, y(b)), K.w(u0, B, y(b)), K.n(0, -q, -Math.sqrt(1 - q * q) - .2), mix(wall, [0, 0, 0], .2), 6); }
   for (let i = 0; i < bays; i++) { const u = u0 + (i + .5) * w; back?.(u, i, w); if (i % 2 == 0) { K.box(u - .012, u + .012, -dep / 2 - .012, -dep / 2 + .012, hc - .6, hc - .05, [.05, .05, .05], 8); K.lathe(u, -dep / 2, hc - 1, [[.1, 0], [.17, .3], [.05, .42], [0, .45]], 6, [1, .85, .6], 7); } }
 }
 export function statue(K, u, d, h, s, c, i = 0) {
@@ -216,7 +218,17 @@ const EXTRA = {
     for (const v of [.03, .85]) K.lathe(v * L + .15, -.2, H, [[.3, 0], [.3, .5], [.15, .7], [.28, 1.1], [.1, 1.5], [0, 2]], 8, br, M.STONE);
   }
 };
-export function house(K, L, H, q, sd) {
+// horní hrana výloh v podloubí; štít podniku sedí nad ní a musí se vejít pod klenbu
+const hcOf = (q, H) => { const g = q.g0 ?? Math.min(5.1, H * .34); return Math.min(g - .35, Math.min(g - .75, 4) + .35); };
+export const shopTop = (q, H) => Math.min(2.8, hcOf(q, H) - .8);
+// rozdělí podniky z mapy do polí podloubí; volné sousední pole připadne podniku, který je u něj
+function stalls(L, ar, S) {
+  const w = L / ar, own = Array.from({length: ar}, () => 0); S.sort((a, b) => a.t - b.t);
+  S.forEach((s, j) => { let i = Math.max(0, Math.min(ar - 1, Math.floor(s.t / w))); if (own[i]) { const f = [i - 1, i + 1].filter(k => k >= 0 && k < ar && !own[k] && !S.some(o => o != s && Math.floor(o.t / w) == k)); if (f.length) i = f.sort((a, b) => Math.abs((a + .5) * w - s.t) - Math.abs((b + .5) * w - s.t))[0]; } own[i]++; s.b = [i]; });
+  for (const s of S) for (const k of [s.b[0] + 1, s.b[0] - 1]) if (s.b.length < 2 && ar > 2 && own[s.b[0]] == 1 && k >= 0 && k < ar && !own[k]) { own[k] = 1; s.b.push(k); }
+  for (const s of S) { const T = S.filter(o => o.b[0] == s.b[0]), n = T.length, j = T.indexOf(s); s.u = (s.b[0] + (j + .5) / n) * w; s.w = w / n; s.p = n > 1 && j ? s.b[0] + 1 : s.b[0]; }
+}
+export function house(K, L, H, q, sd, shops) {
   const c = hex(q.c), t = hex(q.t ?? 0xeae5d8), so = hex(q.s ?? 0xa8a092), n = q.n, ar = q.ar, F = q.F, g = q.g0 ?? Math.min(5.1, H * .34), top = H - .75, fh = (top - g - .25) / F, cw = (L - (q.m ?? .5) * 2) / n, ux = i => q.us ? q.us[i] * L : (q.m ?? .5) + (i + .5) * cw, ho = [], R = k => { const x = Math.sin(sd * 12.9 + k * 78.2) * 43758.5; return x - Math.floor(x); };
   // oblouky podloubí
   const aw = L / ar, ow = Math.min(aw - 1.15, 4.4), oh = Math.min(g - .75, 4), rise = Math.min(ow / 2, oh * .5) * (q.low ? .6 : 1); for (let i = 0; i < ar; i++) ho.push(arch((i + .5) * aw, 0, ow, oh - rise, rise, 14));
@@ -258,10 +270,15 @@ export function house(K, L, H, q, sd) {
   }
   if (q.bal) { const h = q.bal; K.box(0, L, -.4, 0, H, H + .16, t); for (const [a, b] of q.gh > 5 ? [[-.04, L / 2 * (1 - q.gw)], [L / 2 * (1 + q.gw), L + .04]] : [[-.04, L + .04]]) K.box(a, b, -.44, .05, H + h - .14, H + h, t); const m = Math.max(2, Math.round(L / 2.6)); for (let i = 0; i <= m; i++) { const u = Math.max(.25, Math.min(L - .25, i * L / m)); if (q.gh > 5 && Math.abs(u - L / 2) < L / 2 * q.gw) continue; K.box(u - .25, u + .25, -.4, .04, H + .1, H + h - .1, t); } for (let u = .7; u < L - .6; u += .3) if (!(q.gh > 5 && Math.abs(u - L / 2) < L / 2 * q.gw) && Math.abs(u / (L / m) - Math.round(u / (L / m))) * L / m > .34) K.lathe(u, -.2, H + .16, [[.07, 0], [.11, .22 * h], [.05, .5 * h], [.08, h - .3]], 5, t, 0); }
   // podloubí
-  arcade(K, 0, L, 3.6, Math.min(g - .35, oh + .35), ar, [mix(c, [.9, .88, .83], .65), so], (u, i, w) => { const e = R(i + 40); if (e < .7) { K.glass(u - w * .16, .35, Math.min(2.6, w * .52), 2.45, -3.54, 1, R(i + 50), 0); K.glass(u + w * .31, .06, 1.05, 2.5, -3.54, 2, R(i + 60), 0); } else K.glass(u, .06, 1.7, 2.75, -3.54, 2, R(i + 60), 1); });
+  arcade(K, 0, L, 3.6, Math.min(g - .35, oh + .35), ar, [mix(c, [.9, .88, .83], .65), so], (u, i, w) => {
+    // pole patří podniku z mapy (výloha podle druhu), prázdné pole má dveře nebo okno
+    const S = shops?.filter(s => s.b.includes(i)) ?? [], y = shopTop(q, H), D = Math.min(2.5, y - .04);
+    if (!S.length) { if (shops && R(i + 40) < .45) K.glass(u, .95, Math.min(1.5, w * .4), y - 1.1, -3.54, 0, R(i + 50), 1); else K.glass(u, .06, 1.7, Math.min(2.75, y + .25), -3.54, 2, R(i + 60), 1); return; }
+    const v = w / S.length; S.forEach((s, j) => { const c = u - w / 2 + (j + .5) * v, l = i != s.b[0]; if (l) K.glass(c, .35, Math.min(3, w * .78), y - .35, -3.54, 1, s.r, 1, s.k + 1); else { K.glass(c - v * .16, .35, Math.min(2.6, v * .52), y - .35, -3.54, 1, s.r, 0, s.k + 1); K.glass(c + v * .31, .06, Math.min(1.05, v * .3), D, -3.54, 2, R(i + 60), 0); } });
+  });
 }
 // příčný pas podloubí na hranici domů; hrana A→B je boční stěna směrem od náměstí
-export function cross(K, hc, wall, open) { const o = arch(1.95, 0, 2.7, 2.1, 1.15, 10); K.prism([[0, 0], [3.7, 0], [3.7, hc], [0, hc]], [o], -.28, open ? .03 : .28, wall, 6, null, true); }
+export function cross(K, hc, wall, open) { const o = arch(1.95, 0, 2.7, Math.min(2.1, hc - 1.35), 1.15, 10); K.prism([[0, 0], [3.7, 0], [3.7, hc], [0, hc]], [o], -.28, open ? .03 : .28, wall, 6, null, true); }
 // střecha za průčelím; k: par = hřeben podél náměstí, hip = hřeben do hloubky s valbou, perp = hřeben do hloubky za štítem
 function roof(K, L, H, r, side) {
   const c = hex(r.c ?? 0x8a4433), h = r.h, D = r.d ?? (r.k == 'par' ? h * 2.3 : 15), y = H + .02, w = (u, d, z) => K.w(u, d, z), wc = side;
@@ -325,6 +342,8 @@ function cathedral(K, z) {
   K.prism(pts, ho, -1, .12, c, 0, g, true); K.box(m - 1.2, m + 1.2, -.9, -.6, 17, 21.2, hex(0x9fa3a8)); statue(K, m, -.35, 17.2, 2.6, hex(0xb0a48c), 1); K.glass(m, 0, 2.6, 4.2, -.4, 2, .2, 0); for (const e of [-1, 1]) K.glass(m + e * 8.6, 5.95, 1.7, 3.6, -.3, 3, .4, 3);
   for (const u of [-7, -4.2, 4.2, 7]) { K.box(m + u - .55, m + u + .55, .12, .4, 1.2, 23.2, g); K.box(m + u - .7, m + u + .7, .12, .5, 23.2, 24.2, y); } for (const u of [.7, L - .7]) K.box(u - .5, u + .5, .12, .36, 1.2, 11.9, g);
   K.box(-.1, L + .1, .12, .5, 11.9, 12.6, g); K.box(m - a - .3, m + a + .3, .12, .75, 24.3, 25.6, c); K.box(-.05, L + .05, .12, .3, 0, 1.2, hex(0x9b9384), 1); K.prism([[m - a - .6, 25.6], [m + a + .6, 25.6], [m, 31]], [[[m - a + 1.4, 26.3], [m + a - 1.4, 26.3], [m, 30]]], -1.2, .85, g, 0, null, true); K.box(m - a, m + a, -1, .2, 25.6, 30.2 - 4, y); K.prism([[m - a + 1, 26], [m + a - 1, 26], [m, 30.2]], [], -1, .3, y);
+  // sanktusník: sloupky lucerny mezi díly báně, které jsou v mapě zvlášť
+  { const F = K.f, sl = hex(0x565c60); K.frame(163.96, 53.6, 164.96, 53.6, z + .43); K.lathe(0, 0, 0, [[2.1, 30.6], [1.75, 31.3], [1.6, 32.1]], 8, sl, 8); K.lathe(0, 0, 0, [[.8, 32], [.8, 35.1]], 8, hex(0x23262a), 8); for (let i = 0; i < 8; i++) { const a = (i + .5) * Math.PI / 4; K.box(Math.cos(a) * 1.4 - .16, Math.cos(a) * 1.4 + .16, Math.sin(a) * 1.4 - .16, Math.sin(a) * 1.4 + .16, 31.9, 35.1, sl, 8); } K.f = F; }
   K.box(m - .5, m + .5, -.8, .2, 30.6, 32, c); K.box(m - .06, m + .06, -.36, -.24, 32, 34, hex(0xd0a040), 4); K.box(m - .5, m + .5, -.36, -.24, 33.1, 33.25, hex(0xd0a040), 4);
 }
 // ---------- dlažba: hnědošedé kostky v poli s pruhy ze světlé žuly, kolem šedé kostky a chodník z desek. Rozměry z leteckého snímku
@@ -407,11 +426,18 @@ export class Square {
       if (best) { best.party = [b.we[o + (best.e - 1 + n) % n] & 1, b.we[o + (best.e + 1) % n] & 1]; this.houses.push(best); }
     }
     { let m = 9, k = -1; for (let i = 0; i < b.st.length; i++) { const d = Math.hypot(b.c[i * 2] / 100 - 137.1, b.c[i * 2 + 1] / 100 - 57.4); if (d < m && (b.st[i] & 15) == 6) { m = d; k = i; } } if (k >= 0) b.rc[k] = 0x145352b; }   // tmavá střecha katedrály
+    // kněžiště katedrály: hřeben navazuje na loď, v mapě vede napříč
+    for (let i = 0; i < b.st.length; i++) if ((b.st[i] & 15) == 6 && b.nv[i] == 6 && Math.hypot(b.c[i * 2] / 100 - 160.7, b.c[i * 2 + 1] / 100 - 54.1) < 1.5) { const o = B0.VI[i] * 3, q = Array.from(b.rv.subarray(o, o + 12)); for (let k = 0; k < 12; k++) b.rv[o + k] = q[(k + 3) % 12]; for (const [v, a, c] of [[4, 0, 3], [5, 1, 2]]) for (const k of [0, 1]) b.rv[o + v * 3 + k] = (b.rv[o + a * 3 + k] + b.rv[o + c * 3 + k]) / 2; }
+    for (let i = 0; i < b.st.length; i++) { const x = b.c[i * 2] / 100, y = b.c[i * 2 + 1] / 100, t = b.st[i] & 15; if (t == 6 && Math.hypot(x - 161, y - 54) < 14) { b.rc[i] = 0x145352b; B0.roofs.fill(0, i * 4, i * 4 + 4); } else if (t == 7 && Math.hypot(x - 164, y - 53.6) < .6) b.fc[i] = b.rc[i] = 0x1565c60; }
+    // velké domy v historickém jádru, které mají v mapě druh haly, garáže nebo věže: [místo, podlaží]
+    for (const [x, y, f] of [[-94, 79, 3], [-210, 221, 3], [51, 235, 2], [49, 286, 2], [-89, 301, 3], [96, 277, 2], [-68, 110, 2], [95, 195, 4], [113, 204, 4], [111, 194, 4], [109, 214, 4]]) for (const i of B0.near.get(B0.key(x, y)) || []) if (Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y) < 1.2 && b.nv[i] != 0) { b.st[i] = 1 | b.st[i] & 16; b.fl[i] = f; }
     this.cover = [];
     for (const h of this.houses) {
       const {i} = h; let s = null, m = 3.5; for (const q of HOUSES) { const d = Math.hypot(q.at[0] - h.mx, q.at[1] - h.my); if (d < m) { m = d; s = q; } } const sd = b.seed[i] & 255, H = h.H = s?.H ?? (b.eave[i] - b.base[i]) / 100;
       s ??= {c: [0xe9d8a8, 0xe3c3a0, 0xd5dcc4, 0xeee6d4, 0xdcb9a4][sd % 5], o: sd % 3, p: sd % 3, band: sd % 2}; h.s = s = {n: Math.max(2, Math.round(h.L / 2.9)), ar: Math.max(1, Math.round(h.L / 4.6)), F: Math.max(1, Math.round((H - 5.4) / 3.7)), ...s}; const g = s.g0 ??= Math.min(5.1, H * .34); h.hc = Math.min(g - .35, Math.min(g - .75, 4) + .35);
-      B0.arc.set(i, {e: h.e, hc: h.hc}); b.eave[i] = H * 100 + b.base[i]; b.fc[i] = s.c; b.st[i] = 1 | b.st[i] & 16; if (s.r) { B0.bare.add(i); this.cover.push([h.ring, H, i]); }
+      // podniky v průčelí: pole podloubí, místo štítu na zadní stěně a pilíř pro vývěsku
+      h.shops = (B0.shops.get(i) || []).filter(q => q[1] == h.e).map(q => ({j: q.j, t: q[2], k: B0.kd[q.j], r: q[3] * .618 % 1})); if (h.shops.length) stalls(h.L, s.ar, h.shops);
+      B0.arc.set(i, {e: h.e, hc: h.hc, y: shopTop(s, H) + .08, aw: h.L / s.ar, at: new Map(h.shops.map(q => [q.j, q]))}); b.eave[i] = H * 100 + b.base[i]; b.fc[i] = s.c; b.st[i] = 1 | b.st[i] & 16; if (s.r) { B0.bare.add(i); this.cover.push([h.ring, H, i]); }
     }
     // domy těsně za úzkým průčelím nesmějí čnít skrz jeho střechu
     for (const h of this.houses) if (h.s.r) for (const q of near) { if (this.houses.some(a => a.i == q.i)) continue; const x = q.cx - h.p[0], y = q.cy - h.p[1], d = x * h.nx + y * h.ny, u = (x * h.ny - y * h.nx) * -1; if (d < -3 && d > -12 && u > .5 && u < h.L - .5) { b.eave[q.i] = Math.min(b.eave[q.i], h.H * 100 + b.base[q.i]); B0.bare.add(q.i); this.cover.push([q.ring, b.eave[q.i] / 100, q.i]); } }
@@ -429,7 +455,7 @@ export class Square {
   build() {
     const {wall, glass} = this.mats = materials(this.patch, this.std), z = this.zat(-55, -51) - .05, K = new Kit(), b = this.bld.b; townHall(K, ...this.TH, z); this.clock = {p: K.w(K.clock.u, -.48, K.clock.h), a: Math.atan2(K.f.nx, -K.f.ny)}; blackTower(K, this.zat(116, 86) - .1); cathedral(K, this.zat(117, 60) - .1); const F = [16.2, -21.5], fz = this.zat(...F); fountain(K, ...F, fz); 
     for (const h of this.houses) {
-      const k = K, z = b.z[h.i] / 100, w = mix(hex(h.s.c), [.9, .88, .83], .5); k.frame(...h.p, ...h.q, z); house(k, h.L, h.H, h.s, b.seed[h.i] & 255); if (h.s.r) roof(k, h.L, h.H, h.s.r, mix(hex(h.s.c), [.6, .58, .54], .7));
+      const k = K, z = b.z[h.i] / 100, w = mix(hex(h.s.c), [.9, .88, .83], .5); k.frame(...h.p, ...h.q, z); house(k, h.L, h.H, h.s, b.seed[h.i] & 255, h.shops); if (h.s.r) roof(k, h.L, h.H, h.s.r, mix(hex(h.s.c), [.6, .58, .54], .7));
       // hranice domů: pas klenby, na nároží otevřený oblouk do boční ulice
       const [nx, ny] = [k.f.nx, k.f.ny]; k.frame(h.q[0], h.q[1], h.q[0] - nx, h.q[1] - ny, z); cross(k, h.hc + .02, w, !h.party[1]); k.frame(h.p[0] - nx * 3.7, h.p[1] - ny * 3.7, ...h.p, z); if (!h.party[0]) cross(k, h.hc + .02, w, true);
     }

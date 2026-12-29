@@ -2,7 +2,7 @@
 // Odhad: podoba všeho, vybavení hřišť bez podrobností v mapě a všechno, co má v yard.json klíč e_ (keře, sušáky, popelnice, věci na zahradách).
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {tiled, box, cyl} from './street.js';
+import {tiled, box, cyl, thin} from './street.js';
 import {tube, paint} from './props.js';
 
 const TS = 160, G = 0x8d9396, K = 0x1d1f21, W = 0x6e4a2a, CAN = [0x34393b, 0x16386b, 0xa8830f, 0x1d5230, 0x94470f, 0x9a9d9c];
@@ -93,7 +93,7 @@ export class Yard {
     // ---------- vedení na sloupech: stožár, konzola a tři dráty
     const pole = [], wire = []; for (const L of D.line || []) { const p = []; for (let i = 0; i < L.length; i += 2) { const x = L[i] / 10, y = L[i + 1] / 10, q = i + 3 < L.length ? i : i - 2; p.push([x, y, Math.atan2(L[q + 3] - L[q + 1], L[q + 2] - L[q])]); } p.forEach((q, i) => { if (!road(q[0], q[1], .3)) pole.push(q); if (!i) return; const o = p[i - 1], l = Math.hypot(q[0] - o[0], q[1] - o[1]); if (l > 260) return; const n = 6, h0 = zat(o[0], o[1]) + 9.3, h1 = zat(q[0], q[1]) + 9.3; for (const s of [-.9, 0, .9]) { let u = null; for (let j = 0; j <= n; j++) { const t = j / n, v = [o[0] + (q[0] - o[0]) * t - Math.sin(o[2]) * s, h0 + (h1 - h0) * t + (s ? 0 : .5) - 4 * t * (1 - t) * l * .012, -(o[1] + (q[1] - o[1]) * t + Math.cos(o[2]) * s)]; if (u) wire.push(...u, ...v); u = v; } } }); }
     put(pole, mergeGeometries([paint(new T.CylinderGeometry(.11, .17, 9.8, 9).translate(0, 4.9, 0), 0x8d8a83), box(.12, .1, 2, 0, 9.1, 0, 0x55585a), ...[-.9, .9].map(z => cyl(.05, .22, 0, 9.24, z, 0x5a3a2c)), cyl(.05, .22, 0, 9.86, 0, 0x5a3a2c)]), 700);
-    if (wire.length) { const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(wire, 3)); g.add(new T.LineSegments(w, new T.LineBasicMaterial({color: 0x2c2e30, transparent: true, opacity: .55}))); }
+    if (wire.length) { const w = new T.BufferGeometry(); w.setAttribute('position', new T.Float32BufferAttribute(wire, 3)); g.add(new T.LineSegments(w, thin(new T.LineBasicMaterial({color: 0x2c2e30, transparent: true, opacity: .55}), 160))); }
     await rest();
     // ---------- keře: v zimě holé větve, listí má barvu podle ročního období
     const bs = [], b = D.e_bush || []; let X = 0, YY = 0, Z = 0; for (let i = 0; i < b.length; i += 3) { X += b[i]; YY += b[i + 1]; Z += b[i + 2]; if (mobile && i % 2) continue; bs.push([X / 10, YY / 10, Z / 10]); } this.n.bush = bs.length;

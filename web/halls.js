@@ -17,6 +17,7 @@ const brand = n => { const k = n.toLowerCase(), b = Object.entries(BRAND).find(e
 const lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
 // firemní barvy jsou venku vybledlé, čistý odstín by z obrazu svítil
 const HS = {}, soft = h => { const c = new T.Color(h); c.getHSL(HS, T.SRGBColorSpace); if (HS.s > .5) c.setHSL(HS.h, HS.s * .84, HS.l * .97, T.SRGBColorSpace); return [c.r, c.g, c.b]; };
+const dull = h => { const c = new T.Color(h); c.getHSL(HS, T.SRGBColorSpace); if (HS.s > .5) c.setHSL(HS.h, .2 + HS.s * .2, .2 + HS.l * .42, T.SRGBColorSpace); return [c.r, c.g, c.b]; };   // „blue“ z mapy je nátěr plechu, ne čistá modrá
 const rnd = s => { s = (s * 7919 + 13) % 2147483647; return () => (s = s * 16807 % 2147483647) / 2147483647; };
 
 export class Halls {
@@ -24,14 +25,27 @@ export class Halls {
   constructor({D, bld, zat, patch, std, world, cells, mobile}) {
     Object.assign(this, {D, bld, zat, patch, std, world, cells, mobile}); this.list = []; this.solid = []; const b = bld.b, H = D.b, S = bld.hall = new Set;
     for (let k = 0; k < H.length; k += 6) {
-      const [i, kd, n, f, g, fl] = H.slice(k, k + 6); if (bld.own.has(i) || bld.arc.has(i) || bld.canopy.has(i)) continue; const s = b.seed[i], near = kd == K.FUEL && D.fuel.find(q => q[7] >= 0 && Math.hypot(q[0] - b.c[i * 2] / 100, q[1] - b.c[i * 2 + 1] / 100) < 45), br = near ? brand(D.names[near[7]]) : n >= 0 && (kd == K.SHOP || kd == K.CARS || kd == K.FUEL || kd == K.STORE) && brand(D.names[n]), flat = b.st[i] & 16, p = PAL[kd];
+      const [i, kd, n, f, g, fl] = H.slice(k, k + 6); if (bld.own.has(i) || bld.arc.has(i) || bld.canopy.has(i)) continue;
+      // vysoký dům s taškovou střechou v centru není hala ani kanceláře, ale činžovní dům
+      if ((kd == K.HALL || kd == K.OFFICE) && b.eave[i] - b.base[i] > 900 && Math.hypot(b.c[i * 2], b.c[i * 2 + 1]) < 13e4) { const r = bld.roofs.subarray(i * 4, i * 4 + 4); if (r[3] < 2 && r[0] - r[2] > 60) { b.st[i] = b.st[i] & 16 | 8; b.fl[i] = Math.round((b.eave[i] - b.base[i]) / 370); continue; } }
+      const s = b.seed[i], near = kd == K.FUEL && D.fuel.find(q => q[7] >= 0 && Math.hypot(q[0] - b.c[i * 2] / 100, q[1] - b.c[i * 2 + 1] / 100) < 45), br = near ? brand(D.names[near[7]]) : n >= 0 && (kd == K.SHOP || kd == K.CARS || kd == K.FUEL || kd == K.STORE) && brand(D.names[n]), flat = b.st[i] & 16, p = PAL[kd];
       const wc = b.fc[i] ? b.fc[i] & 0xffffff : p[s % p.length], a = ACC[kd]; let ac = a[(s >> 4) % a.length]; if (br) ac = br[0] > 0xf00000 && (br[0] & 0xff) > 0xe0 ? br[1] : br[0]; if (!flat && !b.fc[i]) b.fc[i] = wc | 1 << 24;
-      b.st[i] = flat | (kd == K.SHOP || kd == K.MALL ? 10 : 3); S.add(i); bld.nW[i] = 0; this.list.push({i, kd, n, f, g, fl, s, flat, wc: lin(wc), ac: soft(ac), br});
+      b.st[i] = flat | (kd == K.SHOP || kd == K.MALL ? 10 : 3); S.add(i); bld.nW[i] = 0; this.list.push({i, kd, n, f, g, fl, s, flat, wc: b.fc[i] ? dull(wc) : lin(wc), ac: soft(ac), br});
     }
+    // kde středem stříšky vede průjezd, stojí jediný ostrůvek podél něj u kraje: otočí se osa stanice (poloha odhadem)
+    for (const q of D.fuel) { const u = {502.1: -6.4, 318: -7.2, 504.4: -2.8}[q[0]]; if (u && !q[8].length) { q[2] += Math.PI / 2; [q[3], q[4]] = [q[4], q[3]]; q[8] = [u]; q.side = true; } }
     // stojany a stožáry jsou překážkou pro chodce: [x, y, směr, poloviční délka a šířka]
     bld.halls = this; for (const [x, y, a, , W, , , , isl] of D.fuel) for (const u of isl) this.solid.push([x + Math.cos(a) * u, y + Math.sin(a) * u, a + Math.PI / 2, Math.min(W * .3, 3.4), .5]); for (const q of D.mast) this.solid.push([q[0], q[1], q[2] + Math.PI / 2, 1.6, .4]);
     // stříšky stanic, které mapa vede jen jako dům: v buildings.js z nich zbude střecha
-    for (const q of D.fuel) { const j = q[6]; if (j < 0) continue; if (bld.canopy.has(j)) { if (q[8].length) bld.canopy.set(j, []); } else if (!bld.own.has(j)) { bld.canopy.set(j, []); b.base[j] = b.eave[j] - 40; } }
+    for (const q of D.fuel) { const j = q[6]; if (j < 0) continue; if (bld.canopy.has(j)) { if (q[8].length && !q.side) bld.canopy.set(j, []); } else if (!bld.own.has(j)) { bld.canopy.set(j, []); b.base[j] = b.eave[j] - 40; } }
+  }
+  // stání u stojanů: [x, y, směr]; co by zasáhlo do domu, se vynechá
+  bays() {
+    const {bld, D} = this, b = bld.b, O = []; for (const [x, y, a, , W, , cj, , isl] of D.fuel) {
+      const N = []; for (let i = 0; i < bld.RI.length && i * 2 < b.c.length; i++) if (i != cj && !bld.canopy.has(i) && Math.abs(b.c[i * 2] / 100 - x) < 60 && Math.abs(b.c[i * 2 + 1] / 100 - y) < 60) { const o = bld.RP[i], n = b.rl[bld.RI[i]], P = []; for (let k = 0; k < n; k++) P.push([(b.c[i * 2] + b.rp[(o + k) * 2]) / 100, (b.c[i * 2 + 1] + b.rp[(o + k) * 2 + 1]) / 100]); N.push(P); }
+      const hit = (X, Y) => N.some(P => { let v = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > Y != P[j][1] > Y && X < (P[j][0] - P[i][0]) * (Y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) v = !v; return v; });
+      const c = Math.cos(a), s = Math.sin(a), l = Math.min(W * .3, 3.4); for (const u of isl) for (const e of [-1, 1]) for (const v of l > 2.4 ? [-l * .62, l * .62] : [0]) { const q = (o, w) => [x + c * (u + e * 1.7 + o) - s * (v + w), y + s * (u + e * 1.7 + o) + c * (v + w)]; if (![-1.1, 1.1].some(o => [-2.8, 0, 2.8].some(w => hit(...q(o, w))))) O.push([...q(0, 0), a + e * Math.PI / 2]); }
+    } return O;
   }
   // rovné úseky obvodu [první hrana, délka, ax, ay, ux, uy, [hrany a jejich začátky]]
   runs(i) {
@@ -82,7 +96,7 @@ vec3 inr(vec2 q,vec2 pv,float top,float D,float r,float t){float d=min(D,pv.y>0.
  // povrch: 0 trapézový plech, 1 vodorovné panely, 2 kazety, 3 omítka, 4 betonové panely
  float t=K<.5?(h0<.35?0.:1.):K<1.5?2.:K<2.5?(flat_?(h0<.34?0.:h0<.6?1.:h0<.86?4.:3.):h0<.45?0.:3.):K<3.5?(h0<.3?0.:1.):K<5.5?3.:K<7.5?2.:K<8.5?3.:4.;
  c*=.9+.12*ns(vec2(u*.21+sd,v*.4))+.05*ns(vec2(u*1.7+sd,v*.8));
- if(t<.5){float x=abs(fract(u/.25)-.5),n=smoothstep(.12,.03,fw.x),r=smoothstep(.17,.27,x);c*=mix(.93,.8+.2*r,n);xB=r*.035*n;xR=.5;float j=ed(fract(v/5.8+.02)-.02,.004,fw.y/5.8);c*=1.-.25*j;}
+ if(t<.5){float x=abs(fract(u/.25)-.5),n=smoothstep(.12,.03,fw.x),r=smoothstep(.17,.27,x);c*=mix(.93,.8+.2*r,n);xB=r*.035*smoothstep(.03,.008,fw.x);xR=.5;float j=ed(fract(v/5.8+.02)-.02,.004,fw.y/5.8);c*=1.-.25*j;}
  else if(t<1.5){float y=fract(v/1.1),j=max(ed(min(y,1.-y)*1.1,.012,fw.y),ed((fract(u/6.)-.5)*6.,.012,fw.x)),m=smoothstep(.05,.012,fw.y);c*=1.-.42*j;c*=1.+.05*(step(.5,fract(v/.11))-.5)*m;c*=.985+.03*h1(vec2(floor(u/6.+.5),floor(v/1.1))+sd);xB=-j*.012;xR=.45;}
  else if(t<2.5){vec2 g=vec2(u/2.9,(H-v)/1.15),q=abs(fract(g)-.5)*vec2(2.9,1.15);float j=max(ed(q.x-1.45,.014,fw.x),ed(q.y-.575,.014,fw.y));c*=1.-.5*j;c*=.96+.07*h1(floor(g)+sd);xB=-j*.015;xR=.4;}
  else if(t<3.5){float n=1.-smoothstep(.01,.12,fm),p=dot(texture2D(tPla,vec2(u+sd*.37,v)*.31).rgb,vec3(.333));c*=mix(1.,clamp(p/.62,.6,1.25),.8*n)*.94;xB=p*.01*(1.-smoothstep(.006,.05,fm));c*=1.-.14*smoothstep(H-1.6,H,v)*ns(vec2(u*2.6+sd,v*.3));}
@@ -160,7 +174,7 @@ vec3 inr(vec2 q,vec2 pv,float top,float D,float r,float t){float d=min(D,pv.y>0.
   roof() {
     const {bld} = this, b = bld.b, U = [], F = [], S = [];
     for (const h of this.list) {
-      if (!h.flat || h.kd == K.PARK || h.kd == K.FUEL) continue; const i = h.i, n = b.rl[bld.RI[i]], o = bld.RP[i] * 2, cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, q = []; for (let k = 0; k < n; k++) q.push([b.rp[o + k * 2] / 100, b.rp[o + k * 2 + 1] / 100]); let oo = bld.RP[i] + n; const rings = [q]; for (let k = 1; k < b.nr[i]; k++) { const m = b.rl[bld.RI[i] + k], l = []; for (let e = 0; e < m; e++) l.push([b.rp[(oo + e) * 2] / 100, b.rp[(oo + e) * 2 + 1] / 100]); rings.push(l); oo += m; }
+      if (!h.flat || h.kd == K.PARK || h.kd == K.FUEL || bld.deck?.has(h.i)) continue; const i = h.i, n = b.rl[bld.RI[i]], o = bld.RP[i] * 2, cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, q = []; for (let k = 0; k < n; k++) q.push([b.rp[o + k * 2] / 100, b.rp[o + k * 2 + 1] / 100]); let oo = bld.RP[i] + n; const rings = [q]; for (let k = 1; k < b.nr[i]; k++) { const m = b.rl[bld.RI[i] + k], l = []; for (let e = 0; e < m; e++) l.push([b.rp[(oo + e) * 2] / 100, b.rp[(oo + e) * 2 + 1] / 100]); rings.push(l); oo += m; }
       let A = 0; q.forEach((p, k) => { const s = q[(k + 1) % n]; A += p[0] * s[1] - s[0] * p[1]; }); A = Math.abs(A) / 2; if (A < 350) continue;
       const ok = (x, y, r) => { let ins = false, m = 1e9; for (const g of rings) for (let k = 0, j = g.length - 1; k < g.length; j = k++) { const [ax, ay] = g[j], [bx, by] = g[k]; if (ay > y != by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) ins = !ins; const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1e-6), 0, 1); m = Math.min(m, Math.hypot(x - ax - dx * t, y - ay - dy * t)); } return ins && m > r; };
       const M = h.R.reduce((a, r) => r.L > a.L ? r : a), c = M.ux, s = M.uy, a = Math.atan2(s, c), R = rnd(h.s + i), z = h.top - .04, big = h.kd == K.HALL || h.kd == K.STORE, put = []; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [x, y] of q) { const u = x * c + y * s, v = y * c - x * s; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }

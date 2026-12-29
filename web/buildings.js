@@ -48,18 +48,44 @@ const SP = [3.1, 2.5, 3, 6, 3.1, 2.6, 5.5, 3.1, 2.7, 3, 5, 1.6];
 export class Buildings {
   // own: domy, které celé staví square.js; arc: domy s podloubím, jejichž průčelí (hrana e) staví square.js a boční stěny jsou u chodby seříznuté do výšky hc; bare: domy se střechou ze square.js
   constructor({B, D, C, kd, roofs, cells, bounds, zat, patch, std, tiles, world, U, arcade, mobile}) {
-    Object.assign(this, {roofs, zat, patch, std, world, U, cells, mobile}); const b = this.b = {...B}, N = this.N = b.st.length; this.own = new Set(); this.arc = new Map(); this.bare = new Set(); b.we = D.we; b.st = D.st; b.fl = D.lv; b.fc = D.fc; this.canopy = new Map(C.canopies); for (const i of this.canopy.keys()) b.base[i] = b.eave[i] - 40;
+    Object.assign(this, {roofs, zat, patch, std, world, U, cells, mobile}); const b = this.b = {...B}, N = this.N = b.st.length;
+    this.own = new Set(); this.arc = new Map(); this.bare = new Set(); b.we = D.we; b.st = D.st; b.fl = D.lv; b.fc = D.fc; for (let i = 0; i < N; i++) { const c = b.fc[i], q = [c >> 16 & 255, c >> 8 & 255, c & 255]; if (Math.max(...q) - Math.min(...q) > 150) b.fc[i] = q.reduce((s, v, k) => s | Math.round(v * .42 + 58) << 16 - 8 * k, c & 0xff000000); }
+    // barva v mapě bývá jen slovo („blue“), skutečný nátěr tak nesvítí
+    this.canopy = new Map(C.canopies); this.shelters(b); for (const i of this.canopy.keys()) b.base[i] = b.eave[i] - 40;
     [this.X0, this.X1, this.Y0, this.Y1] = bounds; this.shops = new Map(); this.names = C.names; this.kd = kd; this.all = C.shops; this.open = new Uint8Array(2048); C.shops.forEach((s, j) => { s.j = j; (this.shops.get(s[0]) || this.shops.set(s[0], []).get(s[0])).push(s); });
     this.tiles = tiles; this.RP = new Uint32Array(N); this.RI = new Uint32Array(N); this.VI = new Uint32Array(N); this.FI = new Uint32Array(N); this.nW = new Uint32Array(N); this.near = new Map(); let ri = 0, rp = 0, vi = 0, fi = 0;
     for (let i = 0; i < N; i++) {
       this.RI[i] = ri; this.RP[i] = rp; this.VI[i] = vi; this.FI[i] = fi; let e = 0; for (let k = 0; k < b.nr[i]; k++) e += b.rl[ri++]; rp += e; this.nW[i] = e;
       // vysoké paneláky mají rovnou střechu, i když měření výšek ukázalo hrboly (strojovny výtahů)
       if ((b.st[i] & 15) == 2 && b.fl[i] > 4) { b.st[i] |= 16; for (let k = 0; k < b.nv[i]; k++) b.rv[(vi + k) * 3 + 2] = 0; }
+      // kůlna vysoká přes patro nebo s podnikem je ve skutečnosti dům: bez prken, s okny; počet podlaží podle výšky
+      { const st = b.st[i] & 15, H = (b.eave[i] - b.base[i]) / 100, dc = Math.hypot(b.c[i * 2], b.c[i * 2 + 1]) / 100; if (st == 4 && !this.canopy.has(i)) { const A = this.areaOf(i, rp - e); if (H > 5.5 && (A > 60 || dc < 700) || H > 2.8 && A > 45 && this.shops.has(i)) { b.st[i] += dc < 700 ? -3 : -4; b.fl[i] = Math.max(1, Math.round(H / 3.4)); } } else if (st == 3 && b.fl[i] < 2 && H > 6.5 && this.areaOf(i, rp - e) < 800) b.fl[i] = Math.round(H / 3.5); }
       vi += b.nv[i]; fi += b.nf[i] + b.ng[i];
       const k = this.key(b.c[i * 2] / 100, b.c[i * 2 + 1] / 100); (this.near.get(k) || this.near.set(k, []).get(k)).push(i);
     }
     this.join(); this.colW = new Uint8Array(N * 3); this.colR = new Uint8Array(N * 3); this.chim = []; this.shopV = new Map();
   }
+  // místo uvnitř domu vrátí před nejbližší zeď (m metrů od ní), jinak null; dvory domů jsou venku
+  outside(x, y, m) {
+    const b = this.b; let hit = false; for (let k = 0; k < 4; k++) {
+      let to = null; for (let p = -1; p < 2 && !to; p++) for (let q = -1; q < 2 && !to; q++) for (const i of this.near.get(this.key(x + p * 100, y + q * 100)) || []) {
+        if (b.base[i] > 0) continue; const X = x - b.c[i * 2] / 100, Y = y - b.c[i * 2 + 1] / 100; let o = this.RP[i], c = false, d = 1e9, at = null;
+        for (let r = 0; r < b.nr[i]; r++) { const n = b.rl[this.RI[i] + r]; for (let e = 0; e < n; e++) { const s = (o + e) * 2, t = (o + (e + 1) % n) * 2, ax = b.rp[s] / 100, ay = b.rp[s + 1] / 100, bx = b.rp[t] / 100, by = b.rp[t + 1] / 100; if (ay > Y != by > Y && X < (bx - ax) * (Y - ay) / (by - ay) + ax) c = !c; const L = Math.hypot(bx - ax, by - ay); if (L < .5 || b.we[o + e] & 1) continue; const u = clamp(((X - ax) * (bx - ax) + (Y - ay) * (by - ay)) / L / L, 0, 1), px = ax + (bx - ax) * u, py = ay + (by - ay) * u, w = Math.hypot(X - px, Y - py); if (w < d) { d = w; at = [x - X + px + (by - ay) / L * m, y - Y + py - (bx - ax) / L * m]; } } o += n; }
+        if (c) { to = at; if (!to) return null; break; }
+      }
+      if (!to) return hit ? [x, y] : null; hit = true; [x, y] = to;
+    }
+    return null;
+  }
+  // čekárny zastávek před nádražím jsou v mapě jako domy, ve skutečnosti otevřené přístřešky na sloupcích
+  shelters(b) {
+    let r = 0, o = 0; for (let i = 0; i < b.st.length; i++) {
+      const x = b.c[i * 2] / 100, y = b.c[i * 2 + 1] / 100, n = b.rl[r];
+      if ((Math.abs(x - 970) < 6 && Math.abs(y - 8) < 22 || Math.hypot(x - 977, y + 63) < 4) && (b.st[i] & 15) == 4 && !this.canopy.has(i)) { const ps = []; for (let e = 0; e < n; e++) { const p = j => [b.rp[(o + (j + n) % n) * 2] / 100 * .86, b.rp[(o + (j + n) % n) * 2 + 1] / 100 * .94], [ax, ay] = p(e), [bx, by] = p(e + 1), m = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 5)); if (m > 1) for (let k = 0; k <= m; k++) ps.push(+(x + ax + (bx - ax) * k / m).toFixed(1), +(y + ay + (by - ay) * k / m).toFixed(1)); } b.eave[i] = Math.max(b.eave[i], b.base[i] + 290); this.canopy.set(i, ps); this.roofs.set([150, 154, 156, 2], i * 4); }
+      for (let k = 0; k < b.nr[i]; k++) o += b.rl[r++];
+    }
+  }
+  areaOf(i, o) { const p = this.b.rp, n = this.b.rl[this.RI[i]]; let a = 0; for (let e = 0; e < n; e++) { const s = (o + e) * 2, t = (o + (e + 1) % n) * 2; a += p[s] * p[t + 1] - p[t] * p[s + 1]; } return Math.abs(a) / 2e4; }
   key(x, y) { return Math.floor((x + 6000) / 100) * 256 + Math.floor((y + 6000) / 100); }
   // sekce jednoho paneláku nebo řadového bytového domu mají společné semínko: stejné barvy, okna i lodžie
   join() {
@@ -75,10 +101,17 @@ export class Buildings {
   // štítová stěna paneláku bez oken
   blind(i, e) { const b = this.b, o = this.RP[i], n = b.rl[this.RI[i]]; if ((b.st[i] & 15) != 2 || b.fl[i] < 5 || e >= n || b.we[o + e] & 3) return false; const s = o + e, t = o + (e + 1) % n, x = (b.rp[t * 2] - b.rp[s * 2]) / 100, y = (b.rp[t * 2 + 1] - b.rp[s * 2 + 1]) / 100, L = Math.hypot(x, y), a = this.axis(i); return L > 5 && L < 15.5 && Math.abs(x * Math.cos(a) + y * Math.sin(a)) < L * .3; }
   style(i) { return this.b.st[i] & 15; }
+  // úsek boční stěny, kterým prochází podloubí náměstí: [od, do] v metrech, nebo null
+  zone(i, e, L) { const a = this.arc.get(i), n = this.b.rl[this.RI[i]]; return !a || L <= 4 || e >= n ? null : e == (a.e + 1) % n ? [0, 3.7] : e == (a.e - 1 + n) % n ? [L - 3.7, L] : null; }
   // rozdělení výloh na stěně e domu i mezi podniky (bays v shop.js)
   bays(i, e) {
     const c = this.byc ??= new Map(), k = i * 4096 + e; if (c.has(k)) return c.get(k); const b = this.b, st = b.st[i] & 15, sh = this.shops.get(i).filter(q => q[1] == e); let o = this.RP[i], r = this.RI[i], a = e; while (a >= b.rl[r]) { a -= b.rl[r]; o += b.rl[r++]; }
-    const s = o + a, t = o + (a + 1) % b.rl[r], v = bays(Math.hypot(b.rp[t * 2] - b.rp[s * 2], b.rp[t * 2 + 1] - b.rp[s * 2 + 1]) / 100, sh.map(q => [q[2], q.j, this.kd[q.j]]), st == 10); c.set(k, v); return v;
+    const s = o + a, t = o + (a + 1) % b.rl[r], L = Math.hypot(b.rp[t * 2] - b.rp[s * 2], b.rp[t * 2 + 1] - b.rp[s * 2 + 1]) / 100, S = sh.map(q => [q[2], q.j, this.kd[q.j]]), Z = this.zone(i, e, L); let v;
+    if (!Z) v = bays(L, S, st == 10); else {   // v podloubí výlohy nejsou, podniky se vejdou do zbytku stěny
+      const n = Math.max(1, Math.floor(L / 3.4)), w = L / n, off = Array.from({length: n}, (_, j) => Math.min(Z[1], (j + 1) * w) - Math.max(Z[0], j * w) > .3), m = off.filter(q => !q).length, o0 = Math.max(0, off.indexOf(false)) * w, r = m ? bays(m * w, S.map(q => [clamp(q[0] - o0, 0, m * w - .01), q[1], q[2]]), m) : {q: [], span: new Map()}; let j = 0;
+      v = {n, w, q: off.map(q => q ? {s: -1, k: 0, pc: 0} : r.q[j++]), span: new Map([...r.span].map(([k, [a, b]]) => [k, [a + o0, b + o0]]))};
+    }
+    c.set(k, v); return v;
   }
   // předstupující část uličního průčelí starších domů: arkýř v patrech, nebo mělký rizalit přes celou výšku
   // [hrana, první osa, za poslední osou, předsazení, dolní a horní hrana od paty zdi]; okna na ní kreslí tentýž shader
@@ -101,6 +134,8 @@ export class Buildings {
       let nv = 0, ni = 0; for (const i of ids) { const r = (b.nf[i] + b.ng[i]) * 3; if (this.arc.has(i)) { nv += 8; ni += 12; } nv += this.nW[i] * 4 + r; ni += this.nW[i] * 6 + r; if (this.canopy.has(i)) { nv += r; ni += r; } if (this.bump(i)) { nv += 20; ni += 30; } for (const e of new Set((this.shops.get(i) || []).map(q => q[1]))) { const k = this.bays(i, e).n - 1; nv += k * 4; ni += k * 6; } }
       const P = new Float32Array(nv * 3), NR = new Int8Array(nv * 4), CL = new Uint8Array(nv * 4), UV = new Int16Array(nv * 4), A = new Uint8Array(nv * 4), IX = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
       const open = [], put = (x, y, z, nx, ny, nz, u, w, l, h, c, a, f) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; NR[v * 4] = nx * 127; NR[v * 4 + 1] = ny * 127; NR[v * 4 + 2] = nz * 127; CL.set(c, v * 4); UV[v * 4] = Math.round(u * 64); UV[v * 4 + 1] = Math.round(w * 64); UV[v * 4 + 2] = Math.round(l * 64); UV[v * 4 + 3] = Math.round(h * 64); A.set(a, v * 4); A[v * 4 + 3] = f; v++; };
+      // stejný vrchol sousedního trojúhelníku střechy se neukládá podruhé
+      const same = v0 => { const e = v - 1; for (let j = e - 1, m = Math.max(v0, e - 40); j >= m; j--) if (P[j * 3] == P[e * 3] && P[j * 3 + 2] == P[e * 3 + 2] && P[j * 3 + 1] == P[e * 3 + 1] && NR[j * 4] == NR[e * 4] && NR[j * 4 + 2] == NR[e * 4 + 2] && UV[j * 4] == UV[e * 4] && UV[j * 4 + 1] == UV[e * 4 + 1] && UV[j * 4 + 2] == UV[e * 4 + 2] && A[j * 4 + 3] == A[e * 4 + 3]) { v = e; return j; } return e; };
       for (const i of ids) {
         const cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, z = b.z[i] / 100, base = z + b.base[i] / 100, top = z + b.eave[i] / 100, st = b.st[i] & 15, flat = b.st[i] & 16, sd = b.seed[i], H = top - base;
         const th = Math.hypot(cx + 62, cy + 44) < 27 && st == 1, mon = Math.hypot(cx - 117, cy - 86) < 14;   // radnice, Černá věž
@@ -115,8 +150,8 @@ export class Buildings {
             const mx = (ax + bx) / 2 - 16, my = (ay + by) / 2 + 22, dd = Math.hypot(mx, my), we = b.we[s];
             const f = st == 1 && dd < 98 && (mx * nx - my * nz) / dd < -.6 && H > 6 ? 2 : this.canopy.has(i) || we & 1 ? 5 : sh && sh.some(q => q[1] == s - e0) ? 6 : we & 2 ? 3 : !k && this.blind(i, e) ? 243 : 0;
             if (arc && !k && e == arc.e) continue; const wall = (u0, u1, h0) => { const s = v, x = u => ax + (bx - ax) * u / L, y = u => -(ay + (by - ay) * u / L); for (const [u, h] of [[u0, h0], [u1, h0], [u1, H], [u0, H]]) put(x(u), base + h, y(u), nx, 0, nz, u, h, L, H, wc, a, f); IX.set([s, s + 1, s + 2, s, s + 2, s + 3], q); q += 6; };
-            if (arc && !k && L > 4) { const D = 3.7; if (e == (arc.e + 1) % n) { wall(0, D, arc.hc); wall(D, L, 0); continue; } if (e == (arc.e - 1 + n) % n) { wall(0, L - D, 0); wall(L - D, L, arc.hc); continue; } }
-            const s0 = v; if (f == 6) { const B = this.bays(i, s - e0), w = L / B.n; B.q.forEach((c, j) => { const v0 = v, x = u => ax + (bx - ax) * u / L, y = u => -(ay + (by - ay) * u / L), g = c.s < 0 ? c.gate ? 251 : 250 : code(c.k, c.pc, 0); if (c.s >= 0) open.push([c.s, v, c]); for (const [u, h] of [[j * w, 0], [j * w + w, 0], [j * w + w, H], [j * w, H]]) put(x(u), base + h, y(u), nx, 0, nz, u, h, L, H, wc, a, g); IX.set([v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3], q); q += 6; }); continue; }
+            if (arc && !k && L > 4 && f != 6) { const D = 3.7; if (e == (arc.e + 1) % n) { wall(0, D, arc.hc); wall(D, L, 0); continue; } if (e == (arc.e - 1 + n) % n) { wall(0, L - D, 0); wall(L - D, L, arc.hc); continue; } }
+            const s0 = v; if (f == 6) { const B = this.bays(i, s - e0), w = L / B.n, Z = k ? null : this.zone(i, e, L); B.q.forEach((c, j) => { let a0 = j * w, a1 = a0 + w; if (Z) { const p = Math.max(a0, Z[0]), r = Math.min(a1, Z[1]); if (r - p > .01) { const s = v; for (const [u, h] of [[p, arc.hc], [r, arc.hc], [r, H], [p, H]]) put(ax + (bx - ax) * u / L, base + h, -(ay + (by - ay) * u / L), nx, 0, nz, u, h, L, H, wc, a, 250); IX.set([s, s + 1, s + 2, s, s + 2, s + 3], q); q += 6; if (Z[0] > 0) a1 = p; else a0 = r; if (a1 - a0 < .01) return; } } const v0 = v, x = u => ax + (bx - ax) * u / L, y = u => -(ay + (by - ay) * u / L), g = c.s < 0 ? c.gate ? 251 : 250 : code(c.k, c.pc, 0); if (c.s >= 0) open.push([c.s, v, c]); for (const [u, h] of [[a0, 0], [a1, 0], [a1, H], [a0, H]]) put(x(u), base + h, y(u), nx, 0, nz, u, h, L, H, wc, a, g); IX.set([v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3], q); q += 6; }); continue; }
             put(ax, base, -ay, nx, 0, nz, 0, 0, L, H, wc, a, f); put(bx, base, -by, nx, 0, nz, L, 0, L, H, wc, a, f); put(bx, top, -by, nx, 0, nz, L, H, L, H, wc, a, f); put(ax, top, -ay, nx, 0, nz, 0, H, L, H, wc, a, f); IX.set([s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3], q); q += 6;
           }
           o += n;
@@ -139,17 +174,17 @@ export class Buildings {
             }
           }
         }
-        for (let f = 0; f < nf + b.ng[i]; f++) {
+        const v0 = v; for (let f = 0; f < nf + b.ng[i]; f++) {
           const g = []; for (let k = 0; k < 3; k++) { const w = (V + b.ri[(F + f) * 3 + k]) * 3; g.push([cx + b.rv[w] / 100, top + b.rv[w + 2] / 100, -(cy + b.rv[w + 1] / 100)]); }
           const [p, r, s] = g, ux = r[0] - p[0], uy = r[1] - p[1], uz = r[2] - p[2], wx = s[0] - p[0], wy = s[1] - p[1], wz = s[2] - p[2]; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
           const roof = f < nf, h = Math.hypot(nx, nz); let tx = 1, tz = 0; if (h > .02) { tx = nz / h; tz = -nx / h; } const by = h, bx = -nx * ny / (h || 1), bz = -nz * ny / (h || 1);
           const q3 = !roof && b.nv[i] == 6 && g.reduce((m, w) => w[1] > m[1] ? w : m), gx = q3 ? q3[0] : cx, gz = q3 ? q3[2] : -cy, gh = q3 ? top - q3[1] : 0;
-          for (const w of g) { const u = (w[0] - cx) * tx + (w[2] + cy) * tz, vv = h > .02 ? (w[0] - cx) * bx + (w[1] - top) * by + (w[2] + cy) * bz : w[2] + cy; if (roof) put(...w, nx, ny, nz, h > .02 ? u : w[0] - cx, vv, flat ? 1 : 0, w[1] - z, rcc, a, 1); else put(...w, nx, ny, nz, (w[0] - gx) * tx + (w[2] - gz) * tz, w[1] - top, gh, H, wc, a, 4); IX[q++] = v - 1; }
+          for (const w of g) { const u = (w[0] - cx) * tx + (w[2] + cy) * tz, vv = h > .02 ? (w[0] - cx) * bx + (w[1] - top) * by + (w[2] + cy) * bz : w[2] + cy; if (roof) put(...w, nx, ny, nz, h > .02 ? u : w[0] - cx, vv, flat ? 1 : 0, w[1] - z, rcc, a, 1); else put(...w, nx, ny, nz, (w[0] - gx) * tx + (w[2] - gz) * tz, w[1] - top, gh, H, wc, a, 4); IX[q++] = same(v0); }
           if (this.canopy.has(i)) for (const w of [g[0], g[2], g[1]]) { put(w[0], w[1] - .38, w[2], -nx, -ny, -nz, 0, 0, 0, H, wc, a, 5); IX[q++] = v - 1; }
         }
       }
-      const g = new T.BufferGeometry(), m = pack(new T.Mesh(g, this.tiles[tk].mat), P.subarray(0, v * 3), .01); g.setAttribute('normal', new T.BufferAttribute(NR.subarray(0, v * 4), 4, true)); g.setAttribute('color', new T.BufferAttribute(CL.subarray(0, v * 4), 4, true)); g.setAttribute('buv', new T.BufferAttribute(UV.subarray(0, v * 4), 4)); g.setAttribute('inf', new T.BufferAttribute(A.subarray(0, v * 4), 4)); g.setIndex(new T.BufferAttribute(IX.subarray(0, q), 1));
-      freeGeo(g, ['inf']); m.castShadow = m.receiveShadow = true; this.world.add(m); for (const [j, v, c] of open) (this.shopV.get(j) || this.shopV.set(j, []).get(j)).push([g.attributes.inf, v, c]); if (++tn % 30 == 0) await progress(tn / grid.size);
+      const g = new T.BufferGeometry(), m = pack(new T.Mesh(g, this.tiles[tk].mat), P.subarray(0, v * 3), .01); g.setAttribute('normal', new T.BufferAttribute(NR.slice(0, v * 4), 4, true)); g.setAttribute('color', new T.BufferAttribute(CL.slice(0, v * 4), 4, true)); g.setAttribute('buv', new T.BufferAttribute(UV.slice(0, v * 4), 4)); g.setAttribute('inf', new T.BufferAttribute(A.slice(0, v * 4), 4)); g.setIndex(new T.BufferAttribute(IX.slice(0, q), 1));
+      freeGeo(g, open.length ? ['inf'] : []); m.castShadow = m.receiveShadow = true; this.world.add(m); for (const [j, v, c] of open) (this.shopV.get(j) || this.shopV.set(j, []).get(j)).push([g.attributes.inf, v, c]); if (++tn % 30 == 0) await progress(tn / grid.size);
     }
     this.chimneys(); await Promise.race([document.fonts?.load('800 34px Overpass', 'Příliš'), new Promise(r => setTimeout(r, 1200))]).catch(() => {}); this.detailInit(); const po = []; for (const [i, q] of this.canopy) if (!this.own.has(i)) for (let k = 0; k < q.length; k += 2) po.push([q[k], q[k + 1], b.eave[i] / 100 - .2, b.z[i] / 100]);
     this.world.add(tiled(po, new T.CylinderGeometry(.12, .12, 1, 8).translate(0, .5, 0), this.std({color: 0x6d7674, roughness: .6}), this.cells, 900, (m, [x, y, h, z]) => m.makeScale(1, h + .3, 1).setPosition(x, z - .3, -y)));
@@ -198,7 +233,7 @@ ${ROOFING}
   if(st!=3.&&st!=10.&&st!=11.){c*=mix(1.,clamp(dot(texture2D(tPla,vec2(vB.x+sd*.37,v)*.31).rgb,vec3(.333))/.62,.6,1.25),(.9-.62*cl)*(1.-smoothstep(.01,.12,max(fw.x,fw.y))));xB=dot(texture2D(tPla,vec2(vB.x+sd*.37,v)*.31).rgb,vec3(.333))*.012*(1.-smoothstep(.006,.05,max(fw.x,fw.y)));}
   // stáří: šmouhy od deště a oprýskaná omítka u části starších domů
   float wn=h1(vec2(sd,31.))*(1.-.7*cl),dry=ns(vec2(vB.x*2.9+sd*3.,v*.5))*smoothstep(.3,.8,ns(vB.xy*.21+sd*5.));c*=1.-.1*wn*smoothstep(.4,.9,dry);
-  if(wn>.86&&(st==1.||st==8.)&&fw.x<.2&&length(vW.xz-vec2(16.,22.))>150.){float pe=smoothstep(.015,.0,.62+.12*v/max(H,1.)-ns(vec2(vB.x*.55+sd,v*.6))*.7-ns(vec2(vB.x*2.3,v*2.3+sd))*.3);vec3 br=vec3(.42,.27,.2)*(.75+.4*h1(floor(vec2(vB.x*3.6+.5*mod(floor(v*12.),2.),v*12.))));c=mix(c,mix(br,vec3(.5,.46,.4),.35),pe*.5*(1.-smoothstep(.08,.2,fw.x)));xB-=pe*.012;}
+  if(wn>.86&&(st==1.||st==8.)&&fw.x<.2&&length(vW.xz-vec2(16.,22.))>150.){float pe=smoothstep(.015,.0,.66+.13*smoothstep(.6,3.,v)-ns(vec2(vB.x*.55+sd,v*.6))*.7-ns(vec2(vB.x*2.3,v*2.3+sd))*.3);vec3 br=vec3(.42,.27,.2)*(.75+.4*h1(floor(vec2(vB.x*3.6+.5*mod(floor(v*12.),2.),v*12.))));c=mix(c,mix(br,vec3(.5,.46,.4),.35),pe*.5*(1.-smoothstep(.08,.2,fw.x)));xB-=pe*.012;}
   if(!gab){c*=1.-.16*smoothstep(H-1.4,H,v)*ns(vec2(vB.x*3.+sd,v*.3));c*=mix(.78,1.,smoothstep(0.,1.1,v+ns(vW.xz)*.5));}
   // sokl
   if(!gab&&st!=3.&&st!=4.&&st!=11.){float pl=st==0.?.5:.75;float s=smoothstep(pl+fw.y,pl-fw.y,v);float pk=h1(vec2(sd,9.));vec3 pc=mix(vec3(.5,.48,.45),c*.6,step(.62,pk))*(.85+.25*ns(vW.xz*6.+v*7.));
@@ -322,6 +357,8 @@ ${ROOFING}
   }
   if(st==4.&&!gab){if(sd<110.){c=mix(vec3(.42,.3,.2),vec3(.5,.45,.38),h1(vec2(sd,2.)))*(.75+.3*step(.08,fract(vB.x*5.))*(.7+.5*h1(vec2(floor(vB.x*5.),sd))));}if(front&&L>2.2&&L<9.){float n=max(1.,floor(L/3.)),w=L/n;vec2 p=vec2(vB.x-(floor(vB.x/w)+.5)*w,v);float d=bx(p,vec2(0.,1.05),vec2(min(1.2,w*.42),1.05),fw);c=mix(c,mix(vec3(.5,.51,.5),vec3(.34,.24,.17),h1(vec2(floor(vB.x/w),sd)))*(.82+.25*step(.1,fract(v*4.))),d);}}
   c=mix(c,vec3(.88,.91,.95),snow*.2*ns(vec2(vB.x*2.,v*2.))*step(v,.35));xE+=c*(lampL(v)*1.15+floodL());}
+ // z dálky: domy se od sebe liší jasem a u země jsou v ulici tmavší, jinak splynou v bílou plochu
+ {float dk=smoothstep(140.,900.,distance(vW,cameraPosition));if(dk>0.){float a=vI.w==1.?.84+.24*h1(vec2(sd,51.)):(.66+.24*h1(vec2(sd,52.)))*mix(.7,1.06,smoothstep(-.1,.85,vB.y/max(vB.w,3.)));c*=mix(1.,a,dk);}}
  diffuseColor.rgb=c;`
     });
   }
@@ -342,7 +379,7 @@ ${ROOFING}
     this.sc = this.names.map(s => { const k = s.toLowerCase(), b = Object.entries(BR).find(e => k.startsWith(e[0]) && !/\p{L}/u.test(k[e[0].length] || '') || e[0].length > 5 && k.startsWith(e[0])); return (b ? b[1] : BG[(s.length * 7 + s.charCodeAt(0) * 3 + s.charCodeAt(s.length >> 1)) % BG.length]).map(lin); });
     // m: 0 malovaný a nasvícený shora, 1 svítící písmena, 2 svítící skříň, 3 papír, 4 jen při otevřeno, 5 jen při zavřeno; sb.w = hloubka za rovinou zdi (cm), bod se posune po paprsku před zeď
     this.sm = this.patch(this.std({side: T.DoubleSide, roughness: .5}), {k: 'sg', u2: {sgT: {value: t}, sgO: {value: this.stT}, sgS: {value: new T.Vector2(w, h)}}, vd: 'attribute vec4 sq,sf,sb;uniform sampler2D sgO;uniform vec2 sgS;varying vec2 vQ;flat varying vec4 vC;flat varying vec3 vF,vD;flat varying vec2 vM;',
-      v: `vQ=sq.xy*${ks.toFixed(2)}/sgS;vC=vec4(equal(vec4(sf.w),vec4(0.,1.,2.,3.)));vF=sf.rgb/255.;vD=sb.rgb/255.;{float id=mod(sq.w,2048.),op=floor(texelFetch(sgO,ivec2(int(mod(id,64.)),int(id/64.)),0).r*255.+.5);vM=vec2(floor(sq.w/2048.),op);if(vM.x>3.5&&vM.x!=op+3.)transformed=vec3(0.);else if(sb.w>0.){vec3 w=(modelMatrix*vec4(transformed,1.)).xyz,c=cameraPosition-w;transformed+=c*clamp((sb.w*.01+.008+sq.z*.001)/max(.02,dot(c,normal)),0.,.9)/modelMatrix[0][0];}}`,
+      v: `vQ=sq.xy*${ks.toFixed(2)}/sgS;vC=vec4(equal(vec4(sf.w),vec4(0.,1.,2.,3.)));vF=sf.rgb/255.;vD=sb.rgb/255.;{float id=mod(sq.w,2048.),op=floor(texelFetch(sgO,ivec2(int(mod(id,64.)),int(id/64.)),0).r*255.+.5);vM=vec2(floor(sq.w/2048.),op);if(vM.x>3.5&&vM.x!=op+3.)transformed=vec3(0.);else if(sb.w>0.){vec3 w=(modelMatrix*vec4(transformed,1.)).xyz,c=cameraPosition-w;float dn=dot(c,normal);if(dn<=0.)transformed=vec3(0.);else transformed+=c*clamp((sb.w*.01+.008+sq.z*.001)/max(.02,dn),0.,.9)/modelMatrix[0][0];}}`,
       fd: 'uniform sampler2D sgT;uniform vec2 sgS;varying vec2 vQ;flat varying vec4 vC;flat varying vec3 vF,vD;flat varying vec2 vM;',
       c: `float m=dot(texture2D(sgT,vQ),vC);vec2 s=fwidth(vQ)*sgS;float px=max(s.x,s.y),a=mix(clamp((m-.47)/max(fwidth(m),.004)*.8+.5,0.,1.),m,smoothstep(.7,1.6,px));vec3 bg=vD;float k=.92+.12*ns(vW.xz*2.+vW.y);if(vM.x<2.5)bg*=k;diffuseColor.rgb=mix(bg,vF,a);xR=.45;
  float on=hour>6.&&hour<22.5?(vM.y==2.?.3:1.):vM.y==1.?1.:.1;vec3 c=diffuseColor.rgb;xE=c*lampL(2.)*1.1+night*(vM.x<.5?c*vec3(1.,.84,.62)*.55*on:vM.x<1.5?(vF*a*.85+bg*.12)*on:vM.x<2.5?c*.85*on:c*(vM.y==1.?.5:.05));`});
@@ -401,7 +438,8 @@ ${ROOFING}
     const tri = (a, q, c, n, col, z) => { if (nv + 3 > F.n) F = this.room(); vert(a, n, col, z); vert(q, n, col, z); vert(c, n, col, z); };
     const quad = (a, q, c, d, n, col, z = 0) => { tri(a, q, c, n, col, z); tri(a, c, d, n, col, z); };
     for (const i of this.near.get(k)) {
-      yield; if (this.own.has(i) || this.hall?.has(i)) continue; const st = b.st[i] & 15, flat = b.st[i] & 16, sd = b.seed[i], s8 = sd & 255, cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, z = b.z[i] / 100, base = z + b.base[i] / 100, top = z + b.eave[i] / 100, H = top - base, fl = clamp(b.fl[i] || 1, 1, 60); if (H < 2 || b.base[i] > 100 && H < 3) continue;
+      // lm: dům podle fotografií, odsud jen štíty podniků
+      yield; const lm = this.own.has(i) && this.lm?.has(i) && this.shops.has(i); if (this.own.has(i) && !lm || this.hall?.has(i)) continue; const st = b.st[i] & 15, flat = b.st[i] & 16, sd = b.seed[i], s8 = sd & 255, cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, z = b.z[i] / 100, base = z + b.base[i] / 100, top = z + b.eave[i] / 100, H = top - base, fl = clamp(b.fl[i] || 1, 1, 60); if (H < 2 || b.base[i] > 100 && H < 3) continue;
       const wc = [...this.colW.subarray(i * 3, i * 3 + 3)].map(v => v / 255), rc = [...this.colR.subarray(i * 3, i * 3 + 3)].map(v => v / 255), orn = st == 1 || st == 8, trim = orn ? wc.map(v => Math.min(.75, v * .46 + .33)) : wc.map(v => v * .95), zinc = [.42, .44, .45], cop = [.33, .2, .13], gut = s8 % 3 ? zinc : cop, g0 = ground(st, fl, H), fh = fl > 1 ? (H - g0) / (fl - 1) : H;
       const n = b.rl[this.RI[i]], o = this.RP[i], pt = j => [cx + b.rp[(o + (j + n) % n) * 2] / 100, cy + b.rp[(o + (j + n) % n) * 2 + 1] / 100], sh = this.shops.get(i);
       let area = 0; for (let e = 0; e < n; e++) { const p = pt(e), q = pt(e + 1); area += p[0] * q[1] - q[0] * p[1]; } if (Math.abs(area) < 50 && st == 4 || this.canopy.has(i)) continue;
@@ -418,9 +456,13 @@ ${ROOFING}
         // nízký hranol bez zadní stěny
         const slab = (u0, u1, d, h0, h1, col) => { quad(w(u0, d, h0), w(u1, d, h0), w(u1, d, h1), w(u0, d, h1), nn, col); quad(w(u0, 0, h1), w(u0, d, h1), w(u1, d, h1), w(u1, 0, h1), [0, 1, 0], col); quad(w(u0, 0, h0), w(u1, 0, h0), w(u1, d, h0), w(u0, d, h0), [0, -1, 0], col.map(v => v * .8)); quad(w(u0, 0, h0), w(u0, d, h0), w(u0, d, h1), w(u0, 0, h1), tn.map(v => -v), col); quad(w(u1, 0, h0), w(u1, 0, h1), w(u1, d, h1), w(u1, d, h0), tn, col); };
         if (we & 1) continue; const pn = pt(e + 2), pp = pt(e - 1), cv = (a, q, c) => (q[0] - a[0]) * (c[1] - q[1]) - (q[1] - a[1]) * (c[0] - q[0]) > 0, x0 = cv(pp, [ax, ay], [bx, by]) && !(b.we[o + (e - 1 + n) % n] & 1) ? 1 : 0, x1 = cv([ax, ay], [bx, by], pn) && !(b.we[o + (e + 1) % n] & 1) ? 1 : 0;
+        if (lm) { for (const s of sh) { if (s[1] != e) continue; const [bg, fg] = this.sc[s[3]], a = this.at.get(this.names[s[3]]), A = a[2] / a[3], W2 = clamp(A * .26, .7, 1.3), H2 = W2 / A, P2 = Math.max(H2 + .14, .46) / 2, d0 = .4, uc = clamp(s[2], .3, L - .3), yc = base + 3.55, bk = [.04, .04, .045];
+            box(uc - .03, uc + .03, d0, d0 + W2 + .1, yc - P2, yc + P2, bg, 1); box(uc - .015, uc + .015, -.1, d0 + W2 + .1, yc + P2 + .05, yc + P2 + .08, bk, 1); for (const v of [d0 + .1, d0 + W2 - .05]) box(uc - .01, uc + .01, v, v + .02, yc + P2, yc + P2 + .06, bk, 1);
+            for (const q of [-1, 1]) { const g = q < 0 ? d0 + .05 : d0 + W2 + .05, c = q < 0 ? d0 + W2 + .05 : d0 + .05, f = uc + q * .034, Q = [w(f, g, yc - H2 / 2), w(f, c, yc - H2 / 2), w(f, c, yc + H2 / 2), w(f, g, yc + H2 / 2)], U = [[a[0], a[1] + a[3]], [a[0] + a[2], a[1] + a[3]], [a[0] + a[2], a[1]], [a[0], a[1]]]; for (const v of [0, 1, 2, 0, 2, 3]) { sP.push(...Q[v]); sN.push(...tn.map(t => t * q)); sU.push(...U[v], 0, s.j + 4096); sF.push(...fg.map(t => t * 255 + .5), a[4]); sB.push(...bg.map(t => t * 255 + .5), 0); } } } continue; }
         if (st == 6 || st == 7) { box(-.25 * x0, L + .25 * x1, 0, .25, top - .5, top - .1, trim); continue; }
-        const own = this.arc.get(i)?.e == e, shop = sh && sh.filter(q => q[1] == e);   // průčelí ze square.js: odsud jen vývěsní štíty
+        const arc = this.arc.get(i), own = arc?.e == e, shop = sh && sh.filter(q => q[1] == e);   // průčelí ze square.js: odsud jen vývěsní štíty
         // římsa, okap, atika
+        const Z = this.zone(i, e, L), inZ = u => Z && u > Z[0] - .7 && u < Z[1] + .7;   // v podloubí okna v přízemí nejsou
         if (!own) {
         if (orn) { box(-.12 * x0, L + .12 * x1, 0, .12, top - .75, top - .5, trim); box(-.26 * x0, L + .26 * x1, 0, .26, top - .5, top - .22, trim); box(-.42 * x0, L + .42 * x1, 0, .42, top - .22, top, trim); if (fl > 1 && !(sh && sh.some(q => q[1] == e))) box(-.09 * x0, L + .09 * x1, 0, .09, base + g0 - .16, base + g0 + .02, trim); }
         // předsazená část: římsa se kolem ní zalomí, arkýř dostane konzolu a plechovou stříšku
@@ -460,14 +502,14 @@ ${ROOFING}
         // okna v patrech: parapet, u starších domů i šambrána a nadokenní římsa (rozměry stejné jako ve shaderu)
         if (L > 2.3 && !blind && (orn || st == 2 || st == 9) && !(st == 0 && s8 % 6 == 1)) { const hw = Math.min(st == 1 ? .5 : st == 8 ? .52 : st == 2 ? .95 : st == 9 ? .78 : .68, cw * .46), wh = (r, rh) => Math.min(st == 1 ? .8 : st == 8 ? .95 : st == 2 ? .7 : st == 9 ? .72 : .66, rh * .45), sc = orn || s8 % 2 ? trim : zinc;
           const mx = (ax + bx) / 2 - 16, my = (ay + by) / 2 + 22, md = Math.hypot(mx, my), arc = st == 1 && md < 98 && (mx * nx + my * ny) / md < -.6; for (let r = front || arc || shop && shop.length || st == 0 ? 1 : 0; r < fl; r++) { const rh = r ? fh : g0, y0 = base + (r ? g0 + (r - 1) * fh : 0), h0 = wh(r, rh), [c0, hh] = orn && r == fl - 1 && r ? topWin(rh * .55, h0, rh) : [rh * .55, h0], cy = y0 + c0, low = hh != h0; if (st == 0) continue; if (cy + hh > top - .3) continue;
-            for (let q = 0; q < m; q++) { const uc = (q + .5) * cw, bz = off(uc); dz = bz && cy - base > bz[4] && cy - base < bz[5] ? bz[3] : 0; const bal = (st == 2 ? (q + s8) % 4 == 2 && s8 % 5 != 1 : st == 9 && (q + s8) % 3 == 1 && s8 % 3 != 0) && r || st == 2 && fl > 2 && r && front && q % 6 == Math.min(3, m - 1); if (!bal) slab(uc - hw - .1, uc + hw + .1, orn ? .13 : .1, cy - hh - .085, cy - hh - .015, sc);
+            for (let q = 0; q < m; q++) { const uc = (q + .5) * cw, bz = off(uc); if (!r && inZ(uc)) continue; dz = bz && cy - base > bz[4] && cy - base < bz[5] ? bz[3] : 0; const bal = (st == 2 ? (q + s8) % 4 == 2 && s8 % 5 != 1 : st == 9 && (q + s8) % 3 == 1 && s8 % 3 != 0) && r || st == 2 && fl > 2 && r && front && q % 6 == Math.min(3, m - 1); if (!bal) slab(uc - hw - .1, uc + hw + .1, orn ? .13 : .1, cy - hh - .085, cy - hh - .015, sc);
               if (orn) { slab(uc - hw - .15, uc - hw, .045, cy - hh, cy + hh + .15, trim); slab(uc + hw, uc + hw + .15, .045, cy - hh, cy + hh + .15, trim); slab(uc - hw, uc + hw, .045, cy + hh, cy + hh + .15, trim); if (s8 % 2 == 0 && r && !low) slab(uc - hw - .24, uc + hw + .24, .15, cy + hh + .2, cy + hh + .34, trim);
                 // výplň pod parapetem a štítek nad okny prvního patra
                 const p0 = base + g0 + (r - 1) * fh + .2; if (!this.mobile && r && (s8 >> 3) % 3 == 0 && cy - hh - .25 - p0 > .25) slab(uc - hw + .04, uc + hw - .04, .03, p0, cy - hh - .22, trim);
                 if (r == 1 && !low && s8 % 2 == 0 && fh - rh * .55 - hh > .75) { const a = hw + .24, y = cy + hh + .34; if (st == 8 || s8 % 3 == 0) cut([[uc - a, y], [uc + a, y], [uc, y + a * .42]], .13, trim); else if (s8 % 3 == 1) cut([[uc - a, y], [uc + a, y], ...[1, 2, 3, 4, 5].map(k => [uc + a * Math.cos(k * Math.PI / 6), y + a * .36 * Math.sin(k * Math.PI / 6)])], .13, trim); }
                 else if (!this.mobile && r && !low && s8 % 2) cut([[uc - .09, cy + hh - .02], [uc + .09, cy + hh - .02], [uc + .14, cy + hh + .26], [uc - .14, cy + hh + .26]], .09, trim); } } dz = 0; } }
         // stříška a schod u vchodu
-        if (front && !(shop && shop.length) && st != 3 && st != 10 && L > 1.7) { const per = st == 2 || st == 9 ? 6 : m, d0 = Math.min(per >> 1, m - 1); for (let q = d0; q < m; q += per) { const uc = (q + .5) * cw, bz = off(uc); dz = bz && !bz[4] ? bz[3] : 0; if (orn && cw > 2.05) { const h = base + .12 + 2 * Math.min(1.32, g0 * .42); for (const s of [-1, 1]) { const a = uc + s * .87; box(a - .13, a + .13, 0, .13, base, h + .06, trim); box(a - .16, a + .16, 0, .17, base, base + .34, trim); box(a - .16, a + .16, 0, .17, h - .06, h + .06, trim); } box(uc - 1.03, uc + 1.03, 0, .13, h + .06, h + .24, trim); box(uc - 1.1, uc + 1.1, 0, .26, h + .24, h + .34, trim); } if (st == 0) this.porch(s8, uc, base, w, quad, tri, box, nn, tn, trim, rc, cw);
+        if (front && !(shop && shop.length) && st != 3 && st != 10 && L > 1.7) { const per = st == 2 || st == 9 ? 6 : m, d0 = Math.min(per >> 1, m - 1); for (let q = d0; q < m; q += per) { const uc = (q + .5) * cw, bz = off(uc); if (inZ(uc)) continue; dz = bz && !bz[4] ? bz[3] : 0; if (orn && cw > 2.05) { const h = base + .12 + 2 * Math.min(1.32, g0 * .42); for (const s of [-1, 1]) { const a = uc + s * .87; box(a - .13, a + .13, 0, .13, base, h + .06, trim); box(a - .16, a + .16, 0, .17, base, base + .34, trim); box(a - .16, a + .16, 0, .17, h - .06, h + .06, trim); } box(uc - 1.03, uc + 1.03, 0, .13, h + .06, h + .24, trim); box(uc - 1.1, uc + 1.1, 0, .26, h + .24, h + .34, trim); } if (st == 0) this.porch(s8, uc, base, w, quad, tri, box, nn, tn, trim, rc, cw);
           else if (!orn) { const y = base + .22 + 2 * Math.min(1.32, g0 * .42), a = Math.min(1.35, cw * .48), d = st == 2 ? 1.5 : 1.15; box(uc - a, uc + a, 0, d, y, y + .13, [.58, .57, .55]); box(uc - a - .03, uc + a + .03, 0, d + .03, y + .1, y + .17, st == 2 ? acc : zinc, 1); if (st == 2 && s8 % 3 == 0) for (const s of [-1, 1]) box(uc + s * (a - .05) - .03, uc + s * (a - .05) + .03, d - .12, d - .06, base - .1, y, zinc, 1);
             const b = Math.min(cw * .5, 1.3); box(uc + b - .14, uc + b + .14, 0, .05, base + 1.15, base + 1.6, [.5, .51, .52], 1); box(uc - .12, uc + .12, 0, .1, y - .14, y - .04, [.8, .8, .76]); }
           if (orn) box(uc + 1.12, uc + 1.26, 0, .03, base + 1.2, base + 1.55, [.45, .36, .2], 1); box(uc - .85, uc + .85, 0, .42, base - .2, base + .13, [.55, .54, .52]); } dz = 0; }
@@ -479,7 +521,7 @@ ${ROOFING}
           const txt = (key, u0, u1, d, y0, y1, fg, bg, m, j, z = 0, l = 0, f = null, nr = nn) => { const a = key ? this.at.get(key) : null, [x, y, tw, th, ch] = a || [0, 0, 0, 0, 0], q = f || [w(u0, d, y0), w(u1, d, y0), w(u1, d, y1), w(u0, d, y1)], U = [[x, y + th], [x + tw, y + th], [x + tw, y], [x, y]]; for (const v of [0, 1, 2, 0, 2, 3]) { sP.push(...q[v]); sN.push(...nr); if (a) sU.push(...U[v]); else sU.push(1, 0); sU.push(l, j + m * 2048); sF.push(...fg.map(v => v * 255 + .5), ch); sB.push(...bg.map(v => v * 255 + .5), z); } };
           const asp = n => { const a = this.at.get(n); return a[2] / a[3]; };
           if (B && !big) {
-            for (let q = 0; q < B.n; q++) { const c = B.q[q], a = q * sw, uc = a + sw / 2; if (c.s < 0) {
+            for (let q = 0; q < B.n; q++) { const c = B.q[q], a = q * sw, uc = a + sw / 2; if (c.s < 0) { if (inZ(uc)) continue;
                 // obyčejné pole: šambrána okna, nebo domovní dveře se schodem
                 if (c.gate) box(uc - .85, uc + .85, 0, .42, base - .2, base + .13, [.55, .54, .52]); if (!orn) continue; const hw = c.gate ? .75 : Math.min(st == 1 ? .5 : .52, sw * .46), hh = c.gate ? Math.min(1.32, g0 * .42) : Math.min(st == 1 ? .8 : .95, g0 * .45), cy = base + (c.gate ? hh + .12 : g0 * .55); for (const s of [-1, 1]) slab(uc + s * (hw + .075) - .075, uc + s * (hw + .075) + .075, .05, c.gate ? base : cy - hh, cy + hh + .15, trim); slab(uc - hw - .15, uc + hw + .15, .07, cy + hh, cy + hh + .15, trim); if (!c.gate) slab(uc - hw - .1, uc + hw + .1, .13, cy - hh - .085, cy - hh - .015, trim); continue; }
               const dx = doorAt(c.pc, hx), a0 = uc - hx, a1 = uc + hx, riser = (a, c) => { if (!pc || c - a < .15) return; const hi = lite(pc); box(a, c, 0, .05, base, base + .46, pc, 1); box(a, c, 0, .13, base + .46, base + .52, hi, 1); const k = Math.max(1, Math.round((c - a) / 1.2)), g = (c - a) / k; for (let j = 0; j < k; j++) box(a + j * g + .08, a + (j + 1) * g - .08, .05, .07, base + .12, base + .38, hi, 1); };
@@ -493,17 +535,19 @@ ${ROOFING}
             if (pc) { const hi = lite(pc); for (let q = 0; q <= B.n; q++) { const l = q && B.q[q - 1].s >= 0, r = q < B.n && B.q[q].s >= 0; if (!l && !r) continue; const a = Math.max(.02, (q - (l ? .08 : 0)) * sw), c = Math.min(L - .02, (q + (r ? .08 : 0)) * sw), th = base + wt; box(a, c, 0, .09, base, th + .06, pc, 1); box(a - .03, c + .03, 0, .13, base, base + .22, hi, 1); box(a - .03, c + .03, 0, .14, th - .06, th + .08, hi, 1); if (c - a > .3) box(a + .09, c - .09, .09, .105, base + .42, th - .3, hi, 1); } }
           }
           const taken = []; for (const s of shop) {
-            const ni = s[3], kd = this.kd[s.j], [bg, fg] = this.sc[ni], sp = B && !big ? B.span.get(s.j) : [0, L], wS = sp[1] - sp[0], fh = pc ? f1 - wt - .24 : 0, A = asp(this.names[ni]); if (wS < .7) continue;
+            const ni = s[3], kd = this.kd[s.j], [bg, fg] = this.sc[ni], at = own && arc.at?.get(s.j), sp = B && !big ? B.span.get(s.j) || [0, 0] : at ? [at.u - at.w / 2, at.u + at.w / 2] : [0, L], wS = sp[1] - sp[0], fh = pc ? f1 - wt - .24 : 0, A = asp(this.names[ni]); if (wS < .7) continue;
             // výška písma: co nejvíc, aby se vešel celý název
-            let hh = big ? 1.5 : pc ? Math.min(.5, fh) : .56, wd = Math.min(A * hh, wS - .36, big ? 14 : 7); hh = wd / A; let u0 = big || own ? clamp(s[2] - wd / 2, .15, Math.max(.15, L - wd - .15)) : (sp[0] + sp[1] - wd) / 2;
+            let hh = big ? 1.5 : pc ? Math.min(.5, fh) : own ? .42 : .56, wd = Math.min(A * hh, wS - .36, big ? 14 : 7); hh = wd / A; let u0 = big || own ? clamp((at ? at.u : s[2]) - wd / 2, .15, Math.max(.15, L - wd - .15)) : (sp[0] + sp[1] - wd) / 2;
             if (big || own) { const hit = v => taken.some(([a, c]) => v < c + .12 && v + wd > a - .12); if (hit(u0)) { let m = 1e9, f = null; for (const [a, c] of taken) for (const v of [c + .15, a - wd - .15]) if (v > .1 && v + wd < L - .1 && !hit(v) && Math.abs(v - u0) < m) { m = Math.abs(v - u0); f = v; } if (f == null) continue; u0 = f; } taken.push([u0, u0 + wd]); }
-            const md = big ? 2 : [0, 1, 0, 2, 1][(ni * 7 + s8) % 5], y0 = base + (own ? 2.95 : big ? Math.min(H - hh - .4, 4.4) : pc ? wt + .1 + (fh - hh) / 2 + .02 : Math.min(3.05, g0 * .79)), d = own ? -3.45 : pc ? .13 : .1;
+            const md = big ? 2 : [0, 1, 0, 2, 1][(ni * 7 + s8) % 5], y0 = base + (own ? arc.y ?? 2.95 : big ? Math.min(H - hh - .4, 4.4) : pc ? wt + .1 + (fh - hh) / 2 + .02 : Math.min(3.05, g0 * .79)), d = own ? -3.45 : pc ? .13 : .1;
             if (pc) { const a = sp[0] + .01, c = sp[1] - .01, t0 = base + wt + .06, t1 = base + f1, hi = lite(pc); box(a, c, 0, .1, t0, t1 - .08, pc, 1); box(a - .02, c + .02, 0, .24, t1 - .08, t1, hi, 1); box(a, c, 0, .16, t1 - .15, t1 - .08, pc, 1); box(a + .08, c - .08, .1, d, t0 + .04, t1 - .17, bg, 1); }
             else box(u0 - .12, u0 + wd + .12, d - .09, d, y0 - .06, y0 + hh + .06, bg, 1);
             if (md) pc ? txt(null, sp[0] + .09, sp[1] - .09, d + .006, base + wt + .1, base + f1 - .17, bg, bg, md, s.j) : txt(null, u0 - .12, u0 + wd + .12, d + .006, y0 - .06, y0 + hh + .06, bg, bg, md, s.j);   // celá deska svítí stejně jako podklad písmen
             txt(this.names[ni], u0, u0 + wd, d + .016, y0, y0 + hh, fg, bg, md, s.j);
             // lampičky nad malovaným štítem
             if (md == 0 && !own && !big && !this.mobile) { const k = Math.max(1, Math.round(wd / 1.3)), y = pc ? base + f1 - .02 : y0 + hh + .14; for (let q = 0; q < k; q++) { const u = u0 + (q + .5) * wd / k; box(u - .012, u + .012, pc ? .24 : 0, .46, y - .02, y + .004, [.05, .05, .055], 1); box(u - .06, u + .06, .4, .5, y - .07, y - .01, [.05, .05, .055], 1); } }
+            // náměstí: malá vývěska na pilíři podloubí, z obou stran čitelná
+            if (at && A < 9) { const aw = arc.aw, W2 = clamp(A * .2, .5, .95), H2 = W2 / A, P2 = Math.max(H2 + .1, .34) / 2, uc = clamp(at.p * aw, .3, L - .3), yc = base + 2.75, bk = [.04, .04, .045]; box(uc - .02, uc + .02, .3, .36 + W2, yc - P2, yc + P2, bg, 1); box(uc - .012, uc + .012, 0, .4 + W2, yc + P2 + .05, yc + P2 + .075, bk, 1); for (const v of [.4, W2 + .24]) box(uc - .008, uc + .008, v, v + .015, yc + P2, yc + P2 + .06, bk, 1); for (const q of [-1, 1]) { const a = q < 0 ? .33 : .33 + W2, c = q < 0 ? .33 + W2 : .33, f = uc + q * .024; txt(this.names[ni], 0, 0, 0, 0, 0, fg, bg, md || 2, s.j, 0, 0, [w(f, a, yc - H2 / 2), w(f, c, yc - H2 / 2), w(f, c, yc + H2 / 2), w(f, a, yc + H2 / 2)], tn.map(v => v * q)); } }
             if (own || big) continue;
             // markýza: pruhy, volán a ramena; štít nad ní zůstane vidět
             const awn = wt > 2.55 && (kd == 1 ? ni % 3 == 0 : kd == 2 || kd == 5 ? ni % 2 == 0 : kd == 11 || kd == 12 ? ni % 4 == 0 : ni % 9 == 0);
@@ -519,7 +563,7 @@ ${ROOFING}
           }
         }
       }
-      this.top(i, {quad, tri, s8, st, flat, fl, cx, cy, top, H, rc, trim, gut, area});
+      if (lm) continue; this.top(i, {quad, tri, s8, st, flat, fl, cx, cy, top, H, rc, trim, gut, area});
       // střešní okna a vikýře na delších stranách sedlové střechy
       if (!flat && !this.bare.has(i) && b.nv[i] == 6 && (orn || st == 9 || st == 0 && s8 % 3 == 0)) {
         const V = this.VI[i] * 3, r = k => [b.rv[V + k * 3] / 100, b.rv[V + k * 3 + 1] / 100, b.rv[V + k * 3 + 2] / 100], R4 = r(4), R5 = r(5), rh = R4[2]; if (rh > 1.8) for (const [p, q, c, d] of [[r(0), r(1), R5, R4], [r(2), r(3), R4, R5]]) {

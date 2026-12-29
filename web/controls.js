@@ -22,10 +22,16 @@ const HELP = {
   walk: ['Jak chodit po městě', [['Klik na zem', 'dojdeš na to místo'], ['Tažení myší', 'rozhlížíš se'], ['W A S D', 'chůze, se Shiftem běh'], ['Šipky ← →', 'otáčení, kolečko udělá pár kroků'], ['M', 'rozhlížení bez držení tlačítka'], ['K', 'na kolo'], ['Esc', 'zpět na mapu']]],
 };
 
+// telefon: nápověda jen při chůzi a na kole, otevře ji otazník
+const TOUCH = {
+  walk: ['Jak chodit po městě', [['Kolečko vlevo', 'chůze, čím dál ho vytáhneš, tím rychleji'], ['Tažení po obraze', 'rozhlížíš se'], ['Zastávka', 'u stojícího vozu se objeví Nastoupit']]],
+  bike: ['Jak jezdit na kole', [['Kolečko nahoru', 'šlapeš'], ['Kolečko dolů', 'brzdíš'], ['Kolečko do stran', 'zatáčíš'], ['Tažení po obraze', 'rozhlížíš se']]],
+};
+
 export class Nav {
   // o: cam, ctl, dom, zat, stop() přeruší let a sledování, fly(cíl, kamera), walking(), touring()
   constructor(o) {
-    Object.assign(this, o); this.keys = {}; this.z = 0; this.p = null; this.hold = null; if (!FINE) return;
+    Object.assign(this, o); this.keys = {}; this.z = 0; this.p = null; this.hold = null; if (!FINE) { $('ask2').textContent = '?'; $('ask2').setAttribute('aria-label', 'Nápověda k ovládání'); $('ask2').onclick = () => this.show(true); $('hx').onclick = () => this.show(false); return; }
     document.body.classList.add('fine'); const {dom, ctl} = this; ctl.mouseButtons.MIDDLE = T.MOUSE.ROTATE;
     // pravé tlačítko nic nedělá: tažení s ním bývá gesto prohlížeče (otevře list, vrátí stránku)
     ctl.mouseButtons.RIGHT = null;
@@ -43,7 +49,8 @@ export class Nav {
   }
   // sbalená nápověda si pamatuje, že ji už člověk nechce, zvlášť pro mapu a pro chůzi
   get closed() { try { return JSON.parse(localStorage.getItem('napoveda2') || '{}'); } catch { return {}; } }
-  mode(m) { if (!FINE) return; this.m = m; this.keys = {}; this.z = 0; this.hold = null; const [h, l] = HELP[m]; $('hh').textContent = h; $('hl').replaceChildren(...l.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; })); this.show(!this.closed[m]); }
+  mode(m) { if (!FINE) { if (TOUCH[m]) this.fill(TOUCH[m]); return this.show(false); } this.m = m; this.keys = {}; this.z = 0; this.hold = null; this.fill(HELP[m]); this.show(!this.closed[m]); }
+  fill([h, l]) { $('hh').textContent = h; $('hl').replaceChildren(...l.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; })); }
   show(v) { $('help').hidden = !v; $('ask').setAttribute('aria-expanded', v); $('ask2').hidden = v; }
   toggle(v = $('help').hidden) { this.show(v); try { localStorage.setItem('napoveda2', JSON.stringify({...this.closed, [this.m]: !v})); } catch {} }
   // přiblížení k bodu pod kurzorem; na obloze se přibližuje střed obrazu

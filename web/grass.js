@@ -1,6 +1,7 @@
 // Tráva kolem kamery: skutečná stébla tam, kde je na leteckém snímku zeleň a nestojí tam dům, ulice ani voda.
 // Barva stébel je ze snímku pod nimi, takže tráva plynule přechází do dálky.
 import * as T from 'three';
+import {freeTex} from './mem.js';
 
 const S = 512, W = 176;   // výřez města kolem kamery: bodů, metrů
 const RW = [10, 9, 8.5, 7.5, 7, 6.2, 8.8, 5.6, 4.6, 5, 2.4, 2.6, 1.4, 2, 2.6, 3, 4.4, 0];
@@ -27,7 +28,7 @@ export class Grass {
   constructor({world, patch, std, HT, decks, NX, NY, CELL, bounds, roads, water, buildings, tiles, TX, base, mobile, trees}) {
     Object.assign(this, {roads, water, b: buildings, tiles, TX, base, bounds, trees});
     const h = new T.DataTexture(HT, NX, NY, T.RedIntegerFormat, T.ShortType); h.internalFormat = 'R16I'; h.needsUpdate = true;
-    const M = decks.M + 1, it = (a, w, h) => { const t = new T.DataTexture(a, w, h, T.RedIntegerFormat, T.ShortType); t.internalFormat = 'R16I'; t.unpackAlignment = 1; t.needsUpdate = true; return t; }, fh = Math.ceil(decks.fine.length / 64), fa = new Int16Array(fh * 64 * M * M); fa.set(decks.fz);   // jemný terén, 64 buněk v řádku textury
+    const M = decks.M + 1, it = (a, w, h) => { const t = new T.DataTexture(a, w, h, T.RedIntegerFormat, T.ShortType); t.internalFormat = 'R16I'; t.unpackAlignment = 1; t.needsUpdate = true; return freeTex(t); }, fh = Math.ceil(decks.fine.length / 64), fa = new Int16Array(fh * 64 * M * M); fa.set(decks.fz);   // jemný terén, 64 buněk v řádku textury
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = S; this.g = this.cv.getContext('2d');
     this.map = new T.CanvasTexture(this.cv); this.map.flipY = false; this.map.colorSpace = T.SRGBColorSpace; this.map.generateMipmaps = false; this.map.minFilter = T.LinearFilter;
     this.u = {gMap: {value: this.map}, gWin: {value: new T.Vector3(1e9, 1e9, W)}, hMap: {value: h}, hG: {value: new T.Vector4(bounds[0], bounds[2], CELL, NX)}, fiMap: {value: it(decks.fi, NX, NY)}, fMap: {value: it(fa, 64 * M * M, fh)}};
@@ -105,6 +106,8 @@ export class Grass {
     for (let i = 0; i < r.n.length; i++) { if (RW[r.c[i]]) add(this.rm, ...box(r.p, o, r.n[i], 6), [o, r.n[i], r.c[i]]); o += r.n[i]; }
     o = 0; for (const n of w.rl) { add(this.wm, ...box(w.rp, o, n, 2), [o, n]); o += n; }
   }
+  // parkoviště, vjezdy a cestičky v zahradách: tráva na nich neroste
+  lots(l) { this.hd = new Map(); for (const q of l) { const p = [], a = q[1]; let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) p.push(x += a[i] / 10, y += a[i + 1] / 10); const k = Math.floor(p[0] / 100) * 4096 + Math.floor(p[1] / 100); (this.hd.get(k) || this.hd.set(k, []).get(k)).push(p); } this.x = 1e9; }
   // překreslí výřez: snímek a přes něj černě vše, kde tráva neroste
   draw(x, y) {
     const g = this.g, k = S / W, x0 = x - W / 2, y0 = y - W / 2, X = v => (v - x0) * k, Y = v => (v - y0) * k, seen = new Set(), b = this.b.b, B = this.b, [bx, bX, by, bY] = this.bounds;
@@ -123,6 +126,7 @@ export class Grass {
     g.lineWidth = .8 * k; g.beginPath();
     for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) for (const q of B.near.get(B.key(x + i * 100, y + j * 100)) || []) { let o = B.RP[q]; ring(b.rp, o, b.rl[B.RI[q]], b.c[q * 2] / 100, b.c[q * 2 + 1] / 100); }
     g.fill('nonzero'); g.stroke();
+    if (this.hd) { g.beginPath(); for (let i = Math.floor(x0 / 100) - 1; i <= Math.floor((x0 + W) / 100) + 1; i++) for (let j = Math.floor(y0 / 100) - 1; j <= Math.floor((y0 + W) / 100) + 1; j++) for (const p of this.hd.get(i * 4096 + j) || []) { for (let a = 0; a < p.length; a += 2) g[a ? 'lineTo' : 'moveTo'](X(p[a]), Y(p[a + 1])); g.closePath(); } g.fill('nonzero'); }
     this.crowns(x0, y0); this.map.needsUpdate = true; this.u.gWin.value.set(x0, y0, W); this.x = x; this.y = y;
   }
   update(x, y, h, force, mo = 0) {

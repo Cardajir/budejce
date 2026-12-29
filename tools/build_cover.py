@@ -83,6 +83,7 @@ def main():
     green = gr > .06
     near = N.uniform_filter(green.astype(np.float32), 9)
     green |= dark & (near > .4) & ~hard
+    green |= (lum < .065) & (a[..., 0] < a[..., 1] * .69) & ~hard & (use != 2)   # tráva ve stínu paneláku: proti asfaltu jí chybí červená
     green |= park & ~((gr < -.03) & (lum > .2)) & ~hard
     # osamělé fleky v trávě: čím dál od domu a ulice, tím větší smí zmizet
     lab, k = N.label(~green)

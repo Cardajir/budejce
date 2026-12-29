@@ -16,19 +16,29 @@ const POS = `uniform highp sampler2D tDepth;uniform mat4 iP;uniform float rev;
 float dep(vec2 u){return textureLod(tDepth,u,0.).r;}
 vec3 pos(vec2 u,float d){vec4 q=iP*vec4(u*2.-1.,rev>.5?d:d*2.-1.,1.);return q.xyz/q.w;}
 bool sky(float d){return rev>.5?d<1e-7:d>.9999999;}
-vec3 nor(vec2 u,vec3 p,vec2 e){vec3 a=pos(u+vec2(e.x,0.),dep(u+vec2(e.x,0.)))-p,b=p-pos(u-vec2(e.x,0.),dep(u-vec2(e.x,0.))),c=pos(u+vec2(0.,e.y),dep(u+vec2(0.,e.y)))-p,d=p-pos(u-vec2(0.,e.y),dep(u-vec2(0.,e.y)));return normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));}
+vec2 sn(vec2 u){return(floor(u/px-.25)+.5)*px;}   // střed bodu hloubky: menší obraz má středy na rozhraní bodů a poloha by pak neseděla s hloubkou
+float lz(float d){return rev>.5?d:1.-d;}
+// ztmavení si nese i hloubku (logaritmus ve třech bajtech), rozmazání a zvětšení ji pak nečte zvlášť
+vec4 pk(float o,float d){vec3 e=fract(vec3(1.,255.,65025.)*clamp((log2(max(lz(d),6e-8))+24.)/25.,0.,.99999));e.xy-=e.yz/255.;return vec4(o,e);}
+float un(vec4 t){return dot(t.gba,vec3(1.,1./255.,1./65025.))*25.-24.;}   // zůstává v logaritmu, rozdíl je rovnou poměr vzdáleností
+// normála: hloubka se po rovině mění přímkou, strana s menším ohybem tedy leží na stejné ploše
+vec3 nor(vec2 u,vec3 p,float d){vec2 x=vec2(px.x,0.),y=vec2(0.,px.y);float a=dep(u+x),b=dep(u-x),c=dep(u+y),e=dep(u-y);
+ bool h=abs(dep(u+2.*x)-2.*a+d)<abs(dep(u-2.*x)-2.*b+d),v=abs(dep(u+2.*y)-2.*c+d)<abs(dep(u-2.*y)-2.*e+d);
+ return normalize(cross(h?pos(u+x,a)-p:p-pos(u-x,b),v?pos(u+y,c)-p:p-pos(u-y,e)));}
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}`;
 
 class Fx extends Pass {
   constructor(cam, U, hash) {
-    super(); this.cam = cam; this.level = 2; this.vol = true;
+    super(); this.cam = cam; this.level = 2; this.vol = true; this.night = U.night;
     const u = this.u = {tDepth: {value: null}, iP: {value: new T.Matrix4()}, P: {value: new T.Matrix4()}, cW: {value: new T.Matrix4()}, rev: {value: 1}, px: {value: new T.Vector2()}, tD: {value: null}, tAO: {value: null}, dir: {value: new T.Vector2()}, ssr: {value: 1}, ao: {value: 1}, time: U.time, wet: U.wet, snow: U.snow, wnd: U.wnd, gust: U.gust, uRn: U.uRn, uSl: U.uSl};
     const mat = (f, d = {}) => new T.ShaderMaterial({uniforms: u, vertexShader: VS, fragmentShader: `varying vec2 vUv;uniform vec2 px;${POS}${f}`, depthTest: false, depthWrite: false, defines: d});
-    this.aoM = mat(`uniform mat4 P;void main(){float d=dep(vUv);if(sky(d)){gl_FragColor=vec4(1.);return;}vec3 p=pos(vUv,d),n=nor(vUv,p,px);float D=-p.z,R=clamp(D*.045,.9,16.),r=min(R*P[1][1]*.5/D,.16),ph=ign(gl_FragCoord.xy)*6.2832,s=0.;p+=n*D*.0012;
-      for(int i=0;i<N;i++){float k=(float(i)+.5)/float(N),a=float(i)*2.4+ph;vec2 q=vUv+vec2(cos(a),sin(a)*px.y/px.x)*r*k*vec2(1.,1.);vec3 v=pos(q,dep(q))-p;float vv=dot(v,v);s+=max(0.,dot(v,n)-.04*R*k)*smoothstep(R*R,0.,vv)/(vv+.02*R*R)*R*k;}
-      float o=max(0.,1.-s*3.4/float(N));gl_FragColor=vec4(mix(o,1.,smoothstep(900.,2600.,D)),0.,0.,1.);}`, {N: 12});
-    // rozmazání, které nepřeteče přes hrany
-    this.blM = mat(`uniform sampler2D tD;uniform vec2 dir;float zz(vec2 q){float d=dep(q);return sky(d)?-6e4:pos(q,d).z;}void main(){float z=zz(vUv),w=0.;vec2 s=vec2(0.);for(int i=-3;i<=3;i++){vec2 q=vUv+dir*float(i);float k=exp(-abs(zz(q)-z)*18./-z)*(1.-abs(float(i))*.16);s+=texture2D(tD,q).rg*k;w+=k;}gl_FragColor=vec4(s/w,0.,1.);}`);
+    // vzorky houstnou ke středu, aby měly stín i nohy, sloupky a obrubníky; zblízka se s výřezem zmenší i dosah, jinak by okno házelo šmouhu přes půl zdi
+    this.aoM = mat(`uniform mat4 P;void main(){vec2 u=sn(vUv);float d=dep(u);if(sky(d)){gl_FragColor=pk(1.,d);return;}vec3 p=pos(u,d),n=nor(u,p,d);float D=-p.z,r=min(clamp(D*.045,.9,16.)*P[0][0]*.5/D,.13),R=r*D*2./P[0][0],g=ign(gl_FragCoord.xy),j=fract(g*7.31),s=0.;p+=n*D*.0012;
+      for(int i=0;i<N;i++){float k=(float(i)+j)/float(N),a=float(i)*2.4+g*6.2832;k*=k*.75+.25;vec2 q=sn(u+vec2(cos(a),sin(a)*px.y/px.x)*max(r*k,px.x*1.5));vec3 v=pos(q,dep(q))-p;float vv=dot(v,v);s+=max(0.,dot(v,n)*inversesqrt(vv+1e-7)-.07)*max(0.,1.-vv/(R*R));}
+      float o=max(.12,1.-s*2.7/float(N));gl_FragColor=pk(mix(o,1.,smoothstep(900.,2600.,D)),d);}`, {N: 8});
+    // rozmazání po ploše: sousedé se srovnávají s hloubkou, jakou by tam rovina měla mít, takže funguje i na zdi viděné zešikma
+    const blur = (get, K, out, sky = '') => mat(`uniform sampler2D tD;uniform vec2 dir;void main(){${sky}float z[7];vec4 t[7];for(int i=0;i<7;i++){vec2 q=vUv+dir*float(i-3);t[i]=texture2D(tD,q);z[i]=${get};}float c=z[3],g=abs(z[1]-2.*z[2]+c)<abs(z[5]-2.*z[4]+c)?c-z[2]:z[4]-c,w=0.;vec2 s=vec2(0.);for(int i=0;i<7;i++){float x=float(i-3),k=exp(-abs(z[i]-c-g*x)*${K})*(1.-abs(x)*.16);s+=t[i].rg*k;w+=k;}gl_FragColor=${out};}`);
+    this.blA = blur('un(t[i])', '31.', 'vec4(s.r/w,t[3].gba)', 'vec4 o=texture2D(tD,vUv);if(un(o)<-23.5){gl_FragColor=o;return;}'); this.blM = blur('lz(dep(sn(q)))', '45./max(c,1e-9)', 'vec4(s/w,0.,1.)');
     // paprsky: krok za krokem mezi okem a scénou se ptá mapy stínů, kam slunce svítí; g je mlha ležící nad vodou
     Object.assign(u, {tS: {value: null}, sM: {value: new T.Matrix4()}, tM: {value: null}, bnd: U.bnd, sunD: U.sunD, sunC: U.sunC, vK: {value: 0}, mist: {value: 0}, hz: {value: new T.Color()}, mv: {value: new T.Vector2()}, vR: {value: 700}, tV: {value: null}});
     this.voM = mat(`uniform highp sampler2DShadow tS;uniform sampler2D tM;uniform mat4 sM,cW;uniform vec4 bnd;uniform float mist,vR,vK,time;uniform vec2 mv;${hash}void main(){float d=dep(vUv);vec3 e=pos(vUv,.5);float L=vR;vec3 v=normalize(e);if(!sky(d))L=min(L,length(pos(vUv,d)));vec3 o=cW[3].xyz,w=mat3(cW)*v;
@@ -37,19 +47,22 @@ class Fx extends Pass {
       gl_FragColor=vec4(sqrt(1.-exp(-s*.0022)),sqrt(1.-exp(-m*.03*mist)),0.,1.);}`, {VN: 14});
     this.mix = mat(`uniform sampler2D tD,tAO,tV;uniform float vK,mist;uniform vec3 sunD,sunC,hz;uniform mat4 P,cW;uniform float ssr,ao,time,wet,snow,gust,uRn,uSl;uniform vec2 wnd;${hash}${PUDDLE}${WAVE}
       vec2 prj(vec3 p){vec4 q=P*vec4(p,1.);return q.xy/q.w*.5+.5;}
+      // zvětšení z poloviny: bere jen body ze stejné hloubky, stín tak nepřeteče přes hranu
+      float up(float d){vec2 h=floor(gl_FragCoord.xy)*.5,f=fract(h);ivec2 b=ivec2(h),m=textureSize(tAO,0)-1;if(f.x+f.y<.1)return texelFetch(tAO,min(b,m),0).r;float c=log2(max(lz(d),6e-8)),s=0.,w=0.;for(int i=0;i<4;i++){ivec2 o=ivec2(i&1,i>>1);vec2 q=mix(1.-f,f,vec2(o));float k=q.x*q.y;if(k<.01)continue;vec4 t=texelFetch(tAO,min(b+o,m),0);k*=exp(-abs(un(t)-c)*42.)+1e-4;s+=t.r*k;w+=k;}return s/w;}
       void main(){vec4 t=texture2D(tD,vUv);vec3 c=t.rgb;float d=dep(vUv);
-       if(ao>.5){float a=texture2D(tAO,vUv).r,l=dot(c,vec3(.3,.6,.1));c*=mix(vec3(a*a*.35+a*.65),vec3(1.),clamp(l*.35-.12,0.,.55));c+=t.rgb*(1.-a)*vec3(.025,.025,.025);}
+       if(ao>.5){float a=sky(d)?1.:up(d),l=dot(c,vec3(.3,.6,.1));c*=mix(vec3(a*a*.35+a*.65),vec3(1.),clamp(l*.35-.12,0.,.55));c+=t.rgb*(1.-a)*vec3(.025,.025,.025);}
        bool wa=t.a>2.5,ro=t.a>1.8&&!wa&&wet>.05;
        if(ssr>.5&&(wa||ro)&&!sky(d)){vec3 p=pos(vUv,d);vec3 w=(cW*vec4(p,1.)).xyz;// mokrý asfalt mezi loužemi odráží rozmazaně, protáhle směrem ke kameře
         float pu=wa?clamp((t.a-2.55)/.45,0.,1.):pud(w.xz)*smoothstep(.0,.4,wet),gl=wa?0.:(1.-pu)*wet*.6*smoothstep(170.,70.,-p.z),k=(pu+gl)*(wa?1.:1.-.8*uSl);gl/=max(k,.001);
         if(k>.02){vec3 V=normalize(p),nw=vec3(0.,1.,0.);float D=-p.z;if(wa)nw.xz=wave(w.xz,wnd,gust,time,D);if(uRn>.05)nw.xz+=rip(w.xz,time)*.16*smoothstep(38.,6.,D);nw.xz+=(vec2(ns(w.xz*13.),ns(w.xz*13.+7.))-.5)*.09*gl*smoothstep(45.,8.,D);
-         vec3 n=normalize((vec4(normalize(nw),0.)*cW).xyz),r=reflect(V,n);float F=.03+.97*pow(1.-max(0.,-dot(V,n)),5.),st=D*.02+.12,l=st*(wa?.7:.4+ign(gl_FragCoord.xy)*.6),o=0.;vec2 h=vec2(-1.);
+         vec3 n=normalize((vec4(normalize(nw),0.)*cW).xyz),r=reflect(V,n);float F=.03+.97*pow(1.-max(0.,-dot(V,n)),5.),st=D*.02+.12,l=st*(wa?.7:mix(.7,.4+ign(gl_FragCoord.xy)*.6,smoothstep(70.,15.,D))),o=0.;vec2 h=vec2(-1.);
          for(int i=0;i<30;i++){vec3 q=p+r*l;if(q.z>-.3)break;vec2 s=prj(q);if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)break;float e=pos(s,dep(s)).z-q.z;if(e>0.&&e<st*2.5+l*.12){float a=l-st,b=l;for(int j=0;j<5;j++){float m=(a+b)*.5;vec3 u=p+r*m;vec2 z=prj(u);if(pos(z,dep(z)).z>u.z)b=m;else a=m;}h=prj(p+r*b);break;}l+=st;st*=1.17;}
-         if(h.x>=0.&&!sky(dep(h))){vec2 g=smoothstep(vec2(0.),vec2(.08),h)*smoothstep(vec2(0.),vec2(.08),1.-h);vec3 z=texture2D(tD,h).rgb;if(gl>.05){float e=.02*gl*min(1.,l/6.);z=z*.3+(texture2D(tD,h+vec2(0.,e)).rgb+texture2D(tD,h-vec2(0.,e)).rgb)*.22+(texture2D(tD,h+vec2(e*.2,e*2.1)).rgb+texture2D(tD,h-vec2(e*.2,e*2.1)).rgb)*.13;}c=mix(c,min(z,vec3(6.)),clamp(F*1.25,0.,1.)*k*g.x*g.y);}}}
+         if(h.x>=0.&&!sky(dep(h))){vec2 g=smoothstep(vec2(0.),vec2(.08),h)*smoothstep(vec2(0.),vec2(.08),1.-h);vec3 z=min(texture2D(tD,h).rgb,vec3(6.));if(wa||gl<=.05){float e=px.y*(1.+3.*smoothstep(40.,300.,D));z=z*.4+min(texture2D(tD,h+vec2(0.,e)).rgb,vec3(6.))*.3+min(texture2D(tD,h-vec2(0.,e)).rgb,vec3(6.))*.3;}else{float e=.02*gl*min(1.,l/6.);z=z*.3+(texture2D(tD,h+vec2(0.,e)).rgb+texture2D(tD,h-vec2(0.,e)).rgb)*.22+(texture2D(tD,h+vec2(e*.2,e*2.1)).rgb+texture2D(tD,h-vec2(e*.2,e*2.1)).rgb)*.13;}c=mix(c,min(z,vec3(6.)),clamp(F*1.25,0.,1.)*k*g.x*g.y);}}}
        if(vK>.001||mist>.01){vec2 q=texture2D(tV,vUv).rg;q*=q;vec3 v=normalize(mat3(cW)*pos(vUv,.5));float mu=max(dot(v,sunD),0.),ph=.012+.16*pow(mu,4.)+.5*pow(mu,16.);
         c+=sunC*vK*q.r*ph*.42;c=mix(c,hz*.92+sunC*q.r*(.035+.12*ph),q.g*.85);}
+       if(!sky(d))c=min(c,vec3(9.));   // jeden přepálený bod (odlesk na hraně) by záře rozmazala v kouli
        gl_FragColor=vec4(c,1.);}`);
-    this.all = [this.voM, this.aoM, this.blM, this.mix]; this.q = new FullScreenQuad(this.aoM); const o = {type: T.UnsignedByteType, format: T.RedFormat, depthBuffer: false}, o2 = {...o, format: T.RGFormat}; this.va = new T.WebGLRenderTarget(4, 4, o2); this.vb = new T.WebGLRenderTarget(4, 4, o2); this.vq = 2; this.a = new T.WebGLRenderTarget(4, 4, o); this.b = new T.WebGLRenderTarget(4, 4, o);
+    this.all = [this.voM, this.aoM, this.blA, this.blM, this.mix]; this.q = new FullScreenQuad(this.aoM); const o2 = {type: T.UnsignedByteType, format: T.RGFormat, depthBuffer: false}; this.va = new T.WebGLRenderTarget(4, 4, o2); this.vb = new T.WebGLRenderTarget(4, 4, o2); this.vq = 2; const o4 = {type: T.UnsignedByteType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter}; this.a = new T.WebGLRenderTarget(4, 4, o4); this.b = new T.WebGLRenderTarget(4, 4, o4);
   }
   // slunce se svou mapou stínů a mapa míst s ranní mlhou
   setAir(sun, map, mobile) { this.sun = sun; this.u.tM.value = map; if (mobile) { this.voM.defines.VN = 9; this.vq = 3; } }
@@ -59,7 +72,8 @@ class Fx extends Pass {
   render(ren, wr, rd) {
     const u = this.u, on = this.level > 0; u.tDepth.value = rd.depthTexture; u.P.value.copy(this.cam.projectionMatrix); u.iP.value.copy(this.cam.projectionMatrixInverse); u.cW.value.copy(this.cam.matrixWorld); u.rev.value = ren.state.buffers.depth.getReversed() ? 1 : 0; u.ao.value = u.ssr.value = on ? 1 : 0;
     const go = (m, rt) => { this.q.material = m; ren.setRenderTarget(rt); this.q.render(ren); };
-    if (on) { u.px.value.set(1 / this.w, 1 / this.h); go(this.aoM, this.a); u.tD.value = this.a.texture; u.dir.value.set(2 / this.w, 0); go(this.blM, this.b); u.tD.value = this.b.texture; u.dir.value.set(0, 2 / this.h); go(this.blM, this.a); }
+    if (this.bloom) this.bloom.threshold = 1.7 - .7 * this.night.value;   // ve dne září jen lesk a slunce, ne bílé zdi
+    if (on) { u.px.value.set(1 / this.w, 1 / this.h); go(this.aoM, this.a); u.tD.value = this.a.texture; u.dir.value.set(2 / this.w, 0); go(this.blA, this.b); u.tD.value = this.b.texture; u.dir.value.set(0, 2 / this.h); go(this.blA, this.a); }
     // paprsky jen s kamerou níž nad městem, z velké výšky nejsou poznat
     const S = this.sun?.shadow, sc = u.sunC.value, k = u.vK.value, V = on && this.vol && S?.map?.depthTexture && (k > 0 && sc.r > .02 || u.mist.value > .01);
     if (V) { if (sc.r <= .02) u.vK.value = 0; u.tS.value = S.map.depthTexture; u.sM.value.copy(S.matrix); u.vR.value = Math.min(1500, S.camera.right * 2.4); const t = u.time.value * .02; u.mv.value.set(-t * (this.wind?.x || .3), -t * (this.wind?.y || .1)); go(this.voM, this.va); const q = this.vq; u.tD.value = this.va.texture; u.dir.value.set(q / this.w, 0); go(this.blM, this.vb); u.tD.value = this.vb.texture; u.dir.value.set(0, q / this.h); go(this.blM, this.va); u.tV.value = this.va.texture; } else { u.vK.value = 0; }
@@ -71,24 +85,27 @@ class Fx extends Pass {
 // převod na obrazovku: ACES, pak barevné ladění, vinětace a jemný šum proti pruhům v obloze
 class Grade extends Pass {
   constructor() {
-    super(); this.m = new T.RawShaderMaterial({uniforms: {tDiffuse: {value: null}, toneMappingExposure: {value: 1}, night: {value: 0}}, depthTest: false, depthWrite: false,
+    super(); this.m = new T.RawShaderMaterial({uniforms: {tDiffuse: {value: null}, toneMappingExposure: {value: 1}, night: {value: 0}, px: {value: new T.Vector2()}, sh: {value: 1}}, depthTest: false, depthWrite: false,
       vertexShader: 'precision highp float;attribute vec3 position;attribute vec2 uv;varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `precision highp float;uniform sampler2D tDiffuse;uniform float night;
+      fragmentShader: `precision highp float;uniform sampler2D tDiffuse;uniform float night,sh;uniform vec2 px;
       #include <tonemapping_pars_fragment>
       #include <colorspace_pars_fragment>
-      varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;c*=1.+vec3(.92,.94,.96)*(1.-night)*exp(-dot(c,vec3(.3,.59,.11))*16.)+vec3(.62,.66,.8)*night*exp(-dot(c,vec3(.3,.59,.11))*28.);c=ACESFilmicToneMapping(c);   // ve dne oko vidí i do stínů
-      
-       c=sRGBTransferOETF(vec4(c,1.)).rgb;float l=dot(c,vec3(.3,.59,.11));
-       c+=mix(vec3(-.004,.0,.006),vec3(.008,.003,-.007),smoothstep(.12,.7,l));c=mix(c,c*c*(3.-2.*c),.3);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.04);
+      varying vec2 vUv;vec3 tx(vec2 o){vec3 c=max(texture2D(tDiffuse,vUv+o*px).rgb,0.);return c/(1.+c);}
+      void main(){vec3 c=tx(vec2(0.));
+       // doostření: nikdy nepřekročí nejsvětlejšího a nejtmavšího souseda, proto kolem hran nesvítí obrys
+       if(sh>0.){vec3 a=tx(vec2(1.,0.)),b=tx(vec2(-1.,0.)),e=tx(vec2(0.,1.)),f=tx(vec2(0.,-1.));c=clamp(c+(c-(a+b+e+f)*.25)*sh,min(c,min(min(a,b),min(e,f))),max(c,max(max(a,b),max(e,f))));}
+       c=min(c,.9998);c/=1.-c;float l=dot(c,vec3(.3,.59,.11));c*=1.+.72*(1.-night)*exp(-l*22.)+vec3(.6,.65,.78)*night*exp(-l*28.);   // oko vidí i do stínů, ale nejtmavší místa zůstanou tmavá
+       c=sRGBTransferOETF(vec4(ACESFilmicToneMapping(c),1.)).rgb;l=dot(c,vec3(.3,.59,.11));
+       c+=mix(vec3(-.003,.0,.004),vec3(.002,.001,-.002),smoothstep(.12,.7,l));c=mix(c,c*c*(3.-2.*c),.3);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.04);
        vec2 v=vUv-.5;c*=1.-dot(v,v)*mix(.28,.42,night);c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/200.;gl_FragColor=vec4(c,1.);}`}); this.q = new FullScreenQuad(this.m);
   }
-  render(ren, wr, rd) { this.m.uniforms.tDiffuse.value = rd.texture; this.m.uniforms.toneMappingExposure.value = ren.toneMappingExposure; ren.setRenderTarget(this.renderToScreen ? null : wr); this.q.render(ren); }
+  render(ren, wr, rd) { const u = this.m.uniforms; u.tDiffuse.value = rd.texture; u.px.value.set(1 / rd.width, 1 / rd.height); u.sh.value = this.fx.level && this.fx.vol ? .45 : 0; this.m.uniforms.toneMappingExposure.value = ren.toneMappingExposure; ren.setRenderTarget(this.renderToScreen ? null : wr); this.q.render(ren); }
 }
 
 // scéna se kreslí do druhého cíle, první jen přebírá hotový obraz a vyhlazování ani hloubku nepotřebuje
 const slim = c => { const t = c.renderTarget1; t.samples = 0; t.depthTexture?.dispose(); t.depthTexture = null; t.depthBuffer = false; t.dispose(); return c; };
 
 export function makePost(ren, scene, cam, U, hash) {
-  const z = ren.getDrawingBufferSize(new T.Vector2()), rt = new T.WebGLRenderTarget(z.x, z.y, {type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(z.x, z.y, T.FloatType)}), comp = slim(new EffectComposer(ren, rt)), fx = new Fx(cam, U, hash), bloom = new UnrealBloomPass(new T.Vector2(z.x / 2, z.y / 2), .3, .55, 1), grade = new Grade();
+  const z = ren.getDrawingBufferSize(new T.Vector2()), rt = new T.WebGLRenderTarget(z.x, z.y, {type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(z.x, z.y, T.FloatType)}), comp = slim(new EffectComposer(ren, rt)), fx = new Fx(cam, U, hash), bloom = new UnrealBloomPass(new T.Vector2(z.x / 2, z.y / 2), .3, .55, 1), grade = new Grade(); grade.fx = fx; fx.bloom = bloom;
   comp.addPass(new RenderPass(scene, cam)); comp.addPass(fx); comp.addPass(bloom); comp.addPass(grade); return {comp, fx, bloom, grade};
 }

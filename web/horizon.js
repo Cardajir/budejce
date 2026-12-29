@@ -142,7 +142,8 @@ export async function horizon({bounds: [X0, X1, Y0, Y1], patch, std, tex, dir, w
        vK=k;vR=vec2(rd.w*W/w,w/W*(1.-smoothstep(f*.6,f,d)));b.xz+=rd.xy/127.*W;b.y+=.25;b+=(cameraPosition-b)*min(.004,3./(d+1.));transformed=b;`, n: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);',
       fd: 'varying vec2 vR;flat varying float vK;', c: `float x=abs(vR.x);vec3 c=vK<3.5?vec3(.175,.172,.168)*(.9+.2*ns(vW.xz*.11)):vK<4.5?vec3(.25,.215,.155)*(.85+.3*ns(vW.xz*.3)):vec3(.165,.145,.125);
        if(vK>3.5&&vK<4.5)c=mix(c,vec3(.10,.115,.05),(1.-smoothstep(.1,.35,x))*.6);   // tráva mezi kolejemi
-       xR=mix(.9,.4,wet*step(vK,3.5));diffuseColor.rgb=mix(c*mix(1.,.72,wet),vec3(.84,.87,.91),snow*(vK<1.5?.3:vK<3.5?.6:.8));diffuseColor.a=vR.y*(vK<3.5?.92:.8)*(1.-smoothstep(.8,1.,x)*.7);`}));
+       // v dálce slábnou, na hřebenech by jinak byly černé čáry
+       xR=mix(.9,.4,wet*step(vK,3.5));diffuseColor.rgb=mix(c*mix(1.,.72,wet),vec3(.84,.87,.91),snow*(vK<1.5?.3:vK<3.5?.6:.8));diffuseColor.a=vR.y*(vK<3.5?.92:.8)*(1.-smoothstep(.8,1.,x)*.7)*mix(1.,.35,smoothstep(900.,4500.,distance(vW,cameraPosition)));`}));
     m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = -1; world.add(m);
   }
   // stavby na obzoru: vysílače na Kleti (176, 62 a 60 m) a chladicí věže Temelína (155 m), poloha a výška ze ZABAGED, tvar a barvy odhad.

@@ -102,7 +102,7 @@ export class River {
     const G = new Set(), key = (x, y) => Math.round(x / 4) * 8192 + Math.round(y / 4); for (const [k, , p] of B) for (let i = 2; i < p.length; i += 2) { const L = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), n = Math.ceil(L / 3); for (let q = 0; q <= n; q++) G.add(key(lerp(p[i - 2], p[i], q / n), lerp(p[i - 1], p[i + 1], q / n))); }
     const has = (x, y) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (G.has(key(x + i * 4, y + j * 4))) return true; return false; }, out = [];
     for (const r of this.runs) for (let i = 1; i < r.length; i++) { const a = r[i - 1], b = r[i], L = Math.hypot(b.x - a.x, b.y - a.y); if (L < .4 || has((a.x + b.x) / 2, (a.y + b.y) / 2)) continue; const s = a.cut ? Math.min(.45, 1.5 / L) : 0, X = t => lerp(a.x + a.m[0] * .2, b.x + b.m[0] * .2, t), Y = t => lerp(a.y + a.m[1] * .2, b.y + b.m[1] * .2, t); out.push([4, 1.05, [X(s), Y(s), X(1), Y(1)], (x, y) => lerp(a.t, b.t, clamp(((x - X(0)) * (X(1) - X(0)) + (y - Y(0)) * (Y(1) - Y(0))) / ((X(1) - X(0)) ** 2 + (Y(1) - Y(0)) ** 2), 0, 1)) + .02]); }
-    this.runs = null; return out;
+    this.runs = null; G.clear(); return out;
   }
 
   // ---------- jezy a mola

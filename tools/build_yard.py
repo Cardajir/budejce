@@ -61,7 +61,7 @@ def main():
     hardt = S.STRtree(np.r_[S.buffer(roads, rw), np.array(park, object), np.array(jn, object)])
     lt = S.STRtree(bars)
     o, t, n = c['bins']['trees']['p']   # kmeny stromů a mobiliář z mapy
-    tr = np.frombuffer(open(D + 'trees.bin', 'rb').read(), '<' + t, n, o).reshape(-1, 2) / 100
+    tr = np.frombuffer(open(D + 'trees.bin', 'rb').read(), '<' + t, n, o).reshape(-1, 2) / 10
     fu = [q[:2] for v in json.load(open(D + 'detail.json'))['furn'].values() for q in v]
     pt = S.STRtree(S.points(np.r_[tr, A(fu)]))
     mask = np.asarray(Image.open(D + 'water.png').convert('RGB'))

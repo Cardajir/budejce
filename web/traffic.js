@@ -57,7 +57,7 @@ export class Traffic {
     if (f && g) { f.rev = g; g.rev = f; }
   }
   near(x, y) { const o = new Set(); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const e of this.grid.get(this.cell(x + i * G, y + j * G)) || []) o.add(this.E[e]); return o; }
-  proj(e, x, y) { let b = [1e9, 0]; for (let i = 1; i < e.p.length; i++) { const a = e.p[i - 1], q = e.p[i], dx = q[0] - a[0], dy = q[1] - a[1], l2 = dx * dx + dy * dy || 1e-6, t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)), d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); if (d < b[0]) b = [d, e.s[i - 1] + Math.sqrt(l2) * t, Math.atan2(dy, dx)]; } return b; }
+  proj(e, x, y) { let m = 1e9, k = 0, l = 0, t = 0; const p = e.p; for (let i = 1; i < p.length; i++) { const a = p[i - 1], q = p[i], dx = q[0] - a[0], dy = q[1] - a[1], l2 = dx * dx + dy * dy || 1e-6, c = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)), u = x - a[0] - dx * c, v = y - a[1] - dy * c, d = u * u + v * v; if (d < m) { m = d; k = i; l = l2; t = c; } } return [Math.sqrt(m), e.s[k - 1] + Math.sqrt(l) * t, Math.atan2(p[k][1] - p[k - 1][1], p[k][0] - p[k - 1][0])]; }
   mark(q, tol, fn) { for (const e of this.near(q[0], q[1])) { const [d, s] = this.proj(e, q[0], q[1]); if (d < Math.min(tol, 1.2) && s > e.L * .5) fn(e, s); } }
   signals(net) {
     const S = net.signals.filter(s => s[2]), cl = []; this.X = cl;

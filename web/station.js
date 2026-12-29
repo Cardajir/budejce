@@ -2,7 +2,7 @@
 // Nástupiště, návěstidla, zarážedla a výhybky jsou z OSM (tools/build_station.py), stožáry, brány a zastřešení odhad.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {tiled, box, cyl} from './street.js';
+import {tiled, box, cyl, thin} from './street.js';
 import {freeGeo} from './mem.js';
 
 // střechy nástupišť z mapy domů, které nahrazuje zastřešení odsud: [číslo domu, osa střechy ax, ay, bx, by, šířka]
@@ -142,7 +142,7 @@ export class Station {
     const H = RAIL + 5.38, seg = new Map(), D = this.D, y = (a, b) => this.zat(a, b, null, 2);
     for (const p of D.wire) for (let i = 2; i < p.length; i += 2) { const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1], L = Math.hypot(bx - ax, by - ay); if (L < .1) continue; const za = y(ax, ay) + H, zb = y(bx, by) + H, k = Math.floor(ax / 400) * 1000 + Math.floor(ay / 400); let s = seg.get(k); if (!s) seg.set(k, s = []); const n = Math.max(2, Math.ceil(L / 7)), sag = Math.min(.95, L * L / 3000), at = t => [ax + (bx - ax) * t, -(ay + (by - ay) * t), za + (zb - za) * t], m = t => 1.35 - sag * 4 * t * (1 - t);
       s.push(ax, za, -ay, bx, zb, -by); for (let q = 0; q < n; q++) { const u = q / n, v = (q + 1) / n, a = at(u), b = at(v); s.push(a[0], a[2] + m(u), a[1], b[0], b[2] + m(v), b[1]); if (q) s.push(a[0], a[2], a[1], a[0], a[2] + m(u), a[1]); } }
-    const lm = new T.LineBasicMaterial({color: 0x22262a, transparent: true, opacity: .6}); for (const s of seg.values()) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(s, 3)); const l = new T.LineSegments(freeGeo(g), lm); l.visible = false; this.group.add(l); this.cells.push({hi: l, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, d: 650}); }
+    const lm = thin(new T.LineBasicMaterial({color: 0x22262a, transparent: true, opacity: .6}), 90); for (const s of seg.values()) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(s, 3)); const l = new T.LineSegments(freeGeo(g), lm); l.visible = false; this.group.add(l); this.cells.push({hi: l, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, d: 650}); }
     // stožár s konzolou: osa x míří ke koleji 3 m daleko, výška od temene
     const ISO = 0x33211c, CN = 0x8d9490, ins = (a, b) => [bar(a, b, .05, ISO), ...[.25, .5, .75].map(t => { const p = a.map((v, i) => v + (b[i] - v) * t); return bar(p.map((v, i) => v - (b[i] - a[i]) * .04), p.map((v, i) => v + (b[i] - a[i]) * .04), .085, ISO, 6); })];
     const arm = [...ins([.12, 7.15, 0], [.55, 7.12, 0]), bar([.55, 7.12, 0], [2.95, 6.82, 0], .03, CN), ...ins([.12, 5.75, 0], [.5, 5.95, 0]), bar([.5, 5.95, 0], [2.7, 6.86, 0], .035, CN), bar([1.1, 6.2, 0], [2.5, 5.95, 0], .025, CN), bar([2.5, 5.95, 0], [3, 5.4, 0], .015, CN)];

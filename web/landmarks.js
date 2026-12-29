@@ -17,6 +17,28 @@ import justice from './lm/justice.js';
 import kohinoor from './lm/kohinoor.js';
 import arena from './lm/arena.js';
 import stadion from './lm/stadion.js';
+import mercury from './lm/mercury.js';
+import zelena from './lm/zelena.js';
+import husova from './lm/husova.js';
+import resslova from './lm/resslova.js';
+import lannuv from './lm/lannuv.js';
+import skuherskeho from './lm/skuherskeho.js';
+import rijna from './lm/rijna.js';
+import matice from './lm/matice.js';
+import fara from './lm/fara.js';
+import vtp from './lm/vtp.js';
+import campus from './lm/campus.js';
+import zsf from './lm/zsf.js';
+import sumava from './lm/sumava.js';
+import vltava from './lm/vltava.js';
+import prazske from './lm/prazske.js';
+import elektrarna from './lm/elektrarna.js';
+import cevak from './lm/cevak.js';
+import senovazne from './lm/senovazne.js';
+import teplarna from './lm/teplarna.js';
+import poliklinika from './lm/poliklinika.js';
+import sochy from './lm/sochy.js';
+import lidicka from './lm/lidicka.js';
 
 // ---------- vlakové nádraží (1908, architekt Gustav Kulhavý), podoba po opravě z roku 2024
 // osa u běží od severu k jihu podél Nádražní, d ven do ulice; dům je souměrný kolem u = 58,4
@@ -256,14 +278,14 @@ function waterTower(K, z) {
   for (const f of all(0)) { const l = F(...f), m = l / 2; K.box(m - .55, m + .55, -3, -.75, 34.6, 36.3, tb, M.WOOD); K.glass(m, 35, .7, 1, -.73, 5, .4, 2); steep(K, m - .55, m + .55, -2.6, -.7, 36.3, 39.3, .02, sl, {o: .35, kick: .5}); K.lathe(m, -1.65, 39.2, [[.05, 0], [.03, 1], [0, 1.02]], 5, tb, 8); }
 }
 
-const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], ...[jirsik, lannova3, lannova45, lannova57, lannova55, prior, solnice, masnekramy, klaster, divadlo, slavie, justice, kohinoor, arena, stadion].flat()];
+const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], ...[jirsik, lannova3, lannova45, lannova57, lannova55, prior, solnice, masnekramy, klaster, divadlo, slavie, justice, kohinoor, arena, stadion, mercury, zelena, husova, resslova, lannuv, skuherskeho, rijna, matice, fara, vtp, campus, zsf, sumava, vltava, prazske, elektrarna, cevak, senovazne, teplarna, poliklinika, sochy, lidicka].flat()];
 export class Landmarks {
   constructor(o) {
     Object.assign(this, o); const b = this.bld.b; this.solids = [];
     for (const [{A, u: [ux, uy], box: [u0, u1, d0, d1], solid, flat = []}] of SITES) {
-      for (let i = 0; i < b.st.length; i++) { const x = b.c[i * 2] / 100 - A[0], y = b.c[i * 2 + 1] / 100 - A[1], u = x * ux + y * uy, d = x * uy - y * ux; if (u > u0 && u < u1 && d > d0 && d < d1) this.bld.own.add(i); }
+      for (let i = 0; i < b.st.length; i++) { const x = b.c[i * 2] / 100 - A[0], y = b.c[i * 2 + 1] / 100 - A[1], u = x * ux + y * uy, d = x * uy - y * ux; if (u > u0 && u < u1 && d > d0 && d < d1) { this.bld.own.add(i); (this.bld.lm ??= new Set()).add(i); } }
       // přístavek, kterému výškopis přičetl výšku věže: nejbližší dům k [x, y] dostane výšku h a rovnou střechu
-      for (const [x, y, h] of flat) { let m = 9, k = -1; for (let i = 0; i < b.st.length; i++) { const d = Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y); if (d < m && !this.bld.own.has(i)) { m = d; k = i; } } if (k >= 0) { b.eave[k] = b.base[k] + h * 100; b.st[k] = 16; for (let v = this.bld.VI[k]; v < this.bld.VI[k] + b.nv[k]; v++) b.rv[v * 3 + 2] = 0; } }
+      for (const [x, y, h, deck] of flat) { let m = 9, k = -1; for (let i = 0; i < b.st.length; i++) { const d = Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y); if (d < m && !this.bld.own.has(i)) { m = d; k = i; } } if (k >= 0) { if (deck) (this.bld.deck ??= new Set()).add(k); b.eave[k] = b.base[k] + h * 100; b.st[k] = 16; for (let v = this.bld.VI[k]; v < this.bld.VI[k] + b.nv[k]; v++) b.rv[v * 3 + 2] = 0; } }
       // překážky pro chodce tam, kde stavba přečnívá půdorys z mapy
       for (const [u0, u1, d0, d1] of solid) this.solids.push([...xy({A, u: [ux, uy]}, (u0 + u1) / 2, (d0 + d1) / 2), Math.atan2(uy, ux), (u1 - u0) / 2, (d1 - d0) / 2]);
     }

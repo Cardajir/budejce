@@ -15,15 +15,16 @@ export function streetNames(net, zat, U) {
   const L = net.labels, g = new T.InstancedBufferGeometry(); g.instanceCount = L.length;
   g.setAttribute('position', new T.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const A = new Float32Array(L.length * 4), B = new Float32Array(L.length * 4), D = new Float32Array(L.length * 2);
-  L.forEach(([n, px, py, a, rank], i) => { const b = box[n]; A.set([px, zat(px, py) + .6, -py, a], i * 4); B.set([b[0] / W, 1 - (b[1] + RH) / H, b[2] / W, RH / H], i * 4); D.set([b[2] / RH, rank <= 3 ? 3400 : rank == 4 ? 1500 : rank <= 7 ? 620 : 380], i * 2); });
+  L.forEach(([n, px, py, a, rank], i) => { const b = box[n]; A.set([px, zat(px, py) + .6, -py, a], i * 4); B.set([b[0] / W, 1 - (b[1] + RH) / H, b[2] / W, RH / H], i * 4); const near = L.some((q, j) => j < i && q[0] == n && Math.hypot(q[1] - px, q[2] - py) < 520); D.set([b[2] / RH, (rank <= 3 ? 3400 : rank == 4 ? 1500 : rank <= 7 ? 620 : 380) * (near ? .4 : 1)], i * 2); });   // opakovaný název téže ulice jen zblízka
   g.setAttribute('a', new T.InstancedBufferAttribute(A, 4)); g.setAttribute('b', new T.InstancedBufferAttribute(B, 4)); g.setAttribute('d', new T.InstancedBufferAttribute(D, 2));
   const m = new T.Mesh(g, new T.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, uniforms: {map: {value: t}, show: {value: 1}, ph: {value: 700}},
     vertexShader: `attribute vec4 a,b;attribute vec2 d;uniform float show,ph;varying vec2 u;varying float o;
-     void main(){float q=distance(a.xyz,cameraPosition);o=show*smoothstep(d.y,d.y*.8,q)*smoothstep(14.,26.,q);
+     void main(){float q=distance(a.xyz,cameraPosition);o=show*smoothstep(d.y,d.y*.8,q)*smoothstep(14.,26.,q);float hi=cameraPosition.y-a.y,up=hi/q;
       vec3 r=vec3(cos(a.w),0.,-sin(a.w)),f=vec3(-sin(a.w),0.,-cos(a.w));vec3 vr=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
       if(dot(r,vr)<0.){r=-r;f=-f;}
-      float s=clamp(q*21./ph,1.5,34.);vec3 e=normalize(cameraPosition-a.xyz);float k=1./clamp(sqrt(e.y*e.y+(1.-e.y*e.y)*pow(dot(normalize(vec2(e.x,e.z)+1e-5),r.xz),2.)),.42,1.);
+      // z výšky leží název v ulici jen při pohledu shora; šikmo by ho měly zakrýt domy, proto zmizí
+      float mx=d.y>1400.?26.:15.,s=clamp(q*21./ph,1.5,mx);o*=mix(1.,smoothstep(.43,.5,up),smoothstep(40.,60.,hi))*smoothstep(11.,15.,s*ph/q);vec3 e=normalize(cameraPosition-a.xyz);float k=1./clamp(sqrt(e.y*e.y+(1.-e.y*e.y)*pow(dot(normalize(vec2(e.x,e.z)+1e-5),r.xz),2.)),.42,1.);
       float kx=1./clamp(sqrt(1.-pow(dot(e,r),2.)),.5,1.);vec3 p=a.xyz+r*position.x*s*d.x*kx+f*position.y*s*k;u=b.xy+(position.xy+.5)*b.zw;
       gl_Position=o<.02?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `uniform sampler2D map;varying vec2 u;varying float o;void main(){vec4 t=texture2D(map,u);gl_FragColor=vec4(vec3(1.,.985,.95)*smoothstep(.2,.8,t.r/max(t.g,.01)),t.g*o*.96);}`
@@ -35,7 +36,7 @@ export function plates(net, zat, patch, std, cells, atlas, half) {
   const use = new Map(), k = (x, y) => Math.round(x) + ',' + Math.round(y), out = [], done = new Set(); for (const r of net.roads) if (r[2] >= 0) for (let i = 0; i < r[0].length; i += 2) { const q = k(r[0][i], r[0][i + 1]); (use.get(q) || use.set(q, new Set()).get(q)).add(r[2]); }
   for (const r of net.roads) { if (r[2] < 0 || r[1] < 2 || r[1] > 9) continue; const p = r[0], n = p.length; for (const [i, j] of [[0, 2], [n - 2, n - 4]]) { if ((use.get(k(p[i], p[i + 1])) || new Set()).size < 2) continue; const id = r[2] + '|' + Math.round(p[i] / 30) + '|' + Math.round(p[i + 1] / 30); if (done.has(id)) continue; const dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], L = Math.hypot(dx, dy); if (L < 6) continue; done.add(id); const a = Math.atan2(dy, dx), o = half(r) + .7, d = Math.min(L * .8, 10); out.push([p[i] + Math.cos(a) * d + Math.sin(a) * o, p[i + 1] + Math.sin(a) * d - Math.cos(a) * o, a, r[2]]); } }
   const G = new T.Group(), {t, box: B, W, H, RH} = atlas, M4 = (M, [x, y, a]) => M.makeRotationY(a).setPosition(x, zat(x, y) + .1, -y);
-  G.add(tiled(out, cyl(.03, 2.75, 0, 1.37, 0, 0x7d8488), std({vertexColors: true, metalness: .3, roughness: .5}), cells, 200, M4));
+  G.add(tiled(out, cyl(.03, 2.75, 0, 1.37, 0, 0x7d8488), std({vertexColors: true, metalness: .3, roughness: .5}), cells, 380, M4, true, 320));
   const m = patch(std({side: T.DoubleSide, roughness: .4}), {k: 'pl', u2: {map2: {value: t}}, vd: 'attribute vec4 bx;varying vec2 vP;varying vec2 vQ;', v: 'vP=uv;vQ=bx.xy+uv*bx.zw;', fd: 'varying vec2 vP;varying vec2 vQ;uniform sampler2D map2;', c: 'vec2 e=min(vP,1.-vP)*vec2(8.,1.);float b=step(.05,min(e.x,e.y));vec4 t=texture2D(map2,vQ);diffuseColor.rgb=mix(vec3(.75),mix(vec3(.02,.07,.26),vec3(.85),t.r),b);xE=diffuseColor.rgb*lampL(1.)*1.3;xR=.4;'});
   const cell = new Map(); for (const q of out) { const c = Math.floor(q[0] / 320) + ',' + Math.floor(q[1] / 320); (cell.get(c) || cell.set(c, []).get(c)).push(q); }
   for (const l of cell.values()) { const P = [], N = [], uv = [], bx = []; let cx = 0, cz = 0; for (const [x, y, a, n] of l) { const b = B[n], w = b[2] / RH * .3, z = zat(x, y) + 2.55; cx += x / l.length; cz -= y / l.length; for (const s of [1, -1]) { const ux = Math.cos(a) * s, uy = Math.sin(a) * s, nx = uy * .035, ny = -ux * .035; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push(x + ux * (i - .5) * w + nx, z + j * .3, -(y + uy * (i - .5) * w + ny)); N.push(uy, 0, ux); uv.push(i, j); bx.push(b[0] / W, 1 - (b[1] + RH) / H, b[2] / W, RH / H); } } }
@@ -47,8 +48,16 @@ const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attribut
 export const box = (w, h, d, x, y, z, c) => col(new T.BoxGeometry(w, h, d).translate(x, y, z), c);
 export const cyl = (r, h, x, y, z, c, s = 7) => col(new T.CylinderGeometry(r, r, h, s).translate(x, y, z), c);
 
-// rozdělí instance do čtverců, které se schovávají podle vzdálenosti; síť čtverce vznikne, až je poprvé na dohled, a po čase mimo dohled se uvolní (Lazy)
+// rozdělí instance do čtverců (strana nejvýš 1,4 dohledu, jinak by věci u kamery mizely), které se schovávají podle vzdálenosti; síť čtverce vznikne, až je poprvé na dohled, a po čase mimo dohled se uvolní (Lazy)
+// leží bod v ploše křižovatky (s rezervou na patku sloupu)?
+export function crossing(J) {
+  const m = new Map(), key = (x, y) => Math.floor(x / 60) * 4096 + Math.floor(y / 60);
+  for (const [l] of J.patch) { let x = 0, y = 0, b = [1e9, 1e9, -1e9, -1e9]; const p = []; for (let i = 0; i < l.length; i += 2) { p.push([(x += l[i]) / 10, (y += l[i + 1]) / 10]); b = [Math.min(b[0], x / 10), Math.min(b[1], y / 10), Math.max(b[2], x / 10), Math.max(b[3], y / 10)]; } p.b = b; for (let i = Math.floor((b[0] - 1) / 60); i <= (b[2] + 1) / 60; i++) for (let j = Math.floor((b[1] - 1) / 60); j <= (b[3] + 1) / 60; j++) { const k = i * 4096 + j; (m.get(k) || m.set(k, []).get(k)).push(p); } }
+  const hit = (x, y) => (m.get(key(x, y)) || []).some(p => { if (x < p.b[0] || y < p.b[1] || x > p.b[2] || y > p.b[3]) return false; let o = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, d] = p[j]; if (b > y != d > y && x < (c - a) * (y - b) / (d - b) + a) o = !o; } return o; });
+  return (x, y) => hit(x, y) || hit(x + .4, y) || hit(x - .4, y) || hit(x, y + .4) || hit(x, y - .4);
+}
 export function tiled(items, geo, mat, cells, dist, set, shadow = true, TS = 500) {
+  TS = Math.min(TS, Math.max(100, Math.round(dist * 1.4)));
   const m = new Map(), out = new T.Group(); out.matrixAutoUpdate = false;
   for (const it of items) { const k = Math.floor(it[0] / TS) * 1000 + Math.floor(it[1] / TS); (m.get(k) || m.set(k, []).get(k)).push(it); }
   const src = {geo, mat, set, shadow, out}; for (const l of m.values()) { let x = 0, z = 0; for (const it of l) { x += it[0]; z -= it[1]; } cells.push(new Lazy(l, src, x / l.length, z / l.length, dist)); }
@@ -63,8 +72,10 @@ class Lazy {
   }
 }
 
+// drát je na obrazovce vždy celý pixel široký, proto s dálkou slábne (plný do k metrů)
+export const thin = (m, k) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>\ngl_FragColor.a*=min(1.,${k.toFixed(1)}/vFogDepth);`); }; m.customProgramCacheKey = () => 'dr' + k; return m; };
 export function wires(net, zat, std, cells, tr) {
-  const G = new T.Group(), seg = new Map(), poles = [], hang = [], H = 5.55, near = new Map(), free = (x, y, k) => { for (const e of tr?.near(x, y) || []) if (e.c < 9 && tr.proj(e, x, y)[0] < e.hw + k) return false; return true; };
+  const G = new T.Group(), seg = new Map(), poles = [], hang = [], H = 5.55, near = new Map(), free = (x, y, k) => { if (tr?.jn?.(x, y)) return false; for (const e of tr?.near(x, y) || []) if (e.c < 9 && tr.proj(e, x, y)[0] < e.hw + k) return false; return true; };
   // osy drátů pro sběrače: úseky podle čtverců 32 m
   const axis = s => { for (let i = Math.floor(Math.min(s[0], s[3]) / 32); i <= Math.max(s[0], s[3]) / 32; i++) for (let j = Math.floor(Math.min(s[1], s[4]) / 32); j <= Math.max(s[1], s[4]) / 32; j++) { const k = i * 8192 + j; (near.get(k) || near.set(k, []).get(k)).push(s); } };
   const add = (ax, ay, az, bx, by, bz) => { const k = Math.floor(ax / 500) * 1000 + Math.floor(ay / 500); let s = seg.get(k); if (!s) seg.set(k, s = []); s.push(ax, az, -ay, bx, bz, -by); };
@@ -87,7 +98,7 @@ export function wires(net, zat, std, cells, tr) {
       run -= L;
     }
   }
-  const lm = new T.LineBasicMaterial({color: 0x15171a, transparent: true, opacity: .8});
+  const lm = thin(new T.LineBasicMaterial({color: 0x15171a, transparent: true, opacity: .8}), 70);
   for (const [k, s] of seg) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(s, 3)); const l = new T.LineSegments(g, lm); l.visible = false; g.computeBoundingSphere(); G.add(l); const c = g.boundingSphere.center; cells.push({hi: l, x: c.x, z: c.z, d: 520}); }
   G.add(tiled(poles, mergeGeometries([new T.CylinderGeometry(.09, .15, 8.1, 9, 1, true).translate(0, 4.05, 0), new T.CylinderGeometry(.03, .1, .06, 9).translate(0, 8.12, 0), new T.CylinderGeometry(.21, .23, .5, 9).translate(0, .15, 0), ...[6.25, 5.5].map(y => new T.CylinderGeometry(.135, .135, .09, 9, 1, true).translate(0, y, 0))]), std({color: 0x85898a, metalness: .25, roughness: .7}), cells, 620, (M, [x, y, h]) => M.makeTranslation(x, zat(x, y, h), -y)));
   // závěs dvojice drátů: izolační tyč na převěsu, izolátory a držáky, které svírají drát
@@ -203,7 +214,7 @@ const LAMP = (() => {
     [4.2, .3, () => [box(.6, .04, .04, 0, 4.72, 0, K), box(.03, .42, .1, -.24, 4.55, 0, K), col(new T.CylinderGeometry(.014, .014, .5, 5).rotateZ(-.95).translate(-.04, 4.56, 0), K), ...lantern(.28, 4.18)]]];
 })();
 export async function lampPosts({G, P, poles, known, tr, zat, lift, solid, take, patch, std, cells, up, k, rest}) {
-  const A = P.array, L = LAMP.map(() => []), wire = new Map(), n = A.length / 3; for (const p of poles) { const q = Math.floor(p[0] / 40) * 4096 + Math.floor(p[1] / 40); (wire.get(q) || wire.set(q, []).get(q)).push(p); } const used = new Set(), free = (x, y) => { for (const e of tr.near(x, y)) if (tr.proj(e, x, y)[0] < e.hw + .3) return false; return true; };
+  const A = P.array, L = LAMP.map(() => []), wire = new Map(), n = A.length / 3; for (const p of poles) { const q = Math.floor(p[0] / 40) * 4096 + Math.floor(p[1] / 40); (wire.get(q) || wire.set(q, []).get(q)).push(p); } const used = new Set(), free = (x, y) => { if (tr.jn?.(x, y)) return false; for (const e of tr.near(x, y)) if (tr.proj(e, x, y)[0] < e.hw + .3) return false; return true; };
   for (let i = 0; i < n; i++) {
     if (i % 250 == 249) await rest(); let x = A[i * 3], y = -A[i * 3 + 2]; if (Math.hypot(x - 16, y + 22) < 85) continue; const kn = known.get(Math.round(x * 10) + ',' + Math.round(y * 10));
     let m = [1e9], E = null; for (const e of tr.near(x, y)) { const q = tr.proj(e, x, y); if (q[0] - e.hw < m[0] - (E?.hw || 0)) { m = q; E = e; } } let a = i * 1.7, t = 3; const old = Math.hypot(x - 16, y + 22) < 290;
