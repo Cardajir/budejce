@@ -1,12 +1,14 @@
 // Dvory, hřiště a zahrady. Skutečné je místo stanovišť odpadu, hřišť, sportovišť, soch, tabulí, rozcestníků a vedení na sloupech (OSM).
 // Odhad: podoba všeho, vybavení hřišť bez podrobností v mapě a všechno, co má v yard.json klíč e_ (keře, sušáky, popelnice, věci na zahradách).
+import {pause} from './pace.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {tiled, box, cyl, thin} from './street.js';
 import {tube, paint} from './props.js';
 import {BUSH, WIDE, TALL} from './beds.js';
+import {Clutter} from './clutter.js';
 
-const TS = 160, G = 0x8d9396, K = 0x1d1f21, W = 0x6e4a2a, CAN = [0x34393b, 0x16386b, 0xa8830f, 0x1d5230, 0x94470f, 0x9a9d9c];
+const TS = 160, G = 0x8d9396, K = 0x1d1f21, W = 0x6c5238, CAN = [0x383c3d, 0x274369, 0xa58730, 0x2b4f37, 0x8d5129, 0x94979a];
 const hash = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 // hranol se zúženým spodkem: šířky dole (a, b) a nahoře (A, B)
@@ -61,13 +63,17 @@ export class Yard {
   // překážka pro chodce: střed, směr, půlka délky a šířky
   block(x, y, h, l, w) { const k = (x / 50 | 0) * 4096 + (y / 50 | 0); (this.box.get(k) || this.box.set(k, []).get(k)).push([x, y, h, l, w]); }
   near(x, y) { const o = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of this.box.get(((x / 50 | 0) + i) * 4096 + (y / 50 | 0) + j) || []) if (Math.abs(q[0] - x) < 4 && Math.abs(q[1] - y) < 4) o.push(q); return o; }
-  async build({D, zat, patch, std, cells, parked, road, mobile, rest, beds}) {
+  async build({D, lawn, solid, trees, surf, jn, zat, patch, std, cells, parked, road, mobile, rest, beds}) {
     // skupiny se skrývají podle vzdálenosti od svého středu, proto se k dohledu přičte kus dlaždice
     const g = this.group, k = mobile ? .55 : 1, far = d => d * k + TS * .65, vm = patch(std({vertexColors: true}), {k: 'yd', c: 'float n=ns(vW.xz*2.3+vW.y*3.);diffuseColor.rgb*=.8+.28*n;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.88),snow*.6*smoothstep(.6,.9,normalize(vNormal).y));xR=.55;xE=diffuseColor.rgb*lampL(1.)*1.2;'});
-    const up = (M, [x, y, a]) => M.makeRotationY(a).setPosition(x, zat(x, y) + .04, -y), of = (l, f) => (l || []).filter(q => (f == null || q[3] == f)).map(([x, y, a, ...r]) => [x / 10, y / 10, a / 100, ...r]), put = (l, geo, d, sh = true, m = vm) => l.length && g.add(tiled(l, geo, m, cells, far(d), up, sh && (!mobile || d > 200), TS));
-    // kontejnery a popelnice; co by stálo v pruhu nebo v zaparkovaném autě, se vynechá
-    this.n = {}; for (let i = 0; i < 6; i++) { const l = of(D.bins, i).filter(q => !road(q[0], q[1], .6) && !parked(q[0], q[1])); this.n['b' + i] = l.length; for (const q of l) this.block(q[0], q[1], q[2], .55, .7); put(l, container(CAN[i]), 330); }
-    for (const i of [0, 1, 2]) { const l = of(D.e_can, i).filter(q => !road(q[0], q[1], .3)); this.n['c' + i] = l.length; put(l, can(CAN[i ? 3 - i : 0]), 120); }
+    const up = (M, [x, y, a]) => M.makeRotationY(a).setPosition(x, zat(x, y) + lev(x, y) + .02, -y), lev = (x, y) => { const h = surf(x, y); return h == .17 && !jn(x, y) ? .27 : h; }, upz = (M, q) => { up(M, q); const [x, y] = q; M.elements[13] = q.z ?? zat(x, y) + .02 + (() => { const f = (r, g) => [[r, 0], [-r, 0], [0, r], [0, -r], [r * .7, r * .7], [-r * .7, r * .7], [r * .7, -r * .7], [-r * .7, -r * .7]].map(([a, b]) => g(x + a, y + b)), j = f(1.3, jn); return j.every(v => v) ? .17 : j.some(v => v) ? .27 : Math.max(lev(x, y), ...f(.5, lev)); })(); }, of = (l, f) => (l || []).filter(q => (f == null || q[3] == f)).map(([x, y, a, ...r]) => [x / 10, y / 10, a / 100, ...r]), put = (l, geo, d, sh = true, m = vm) => l.length && g.add(tiled(l, geo, m, cells, far(d), up, sh && (!mobile || d > 200), TS));
+    // kontejner na kraji chodníku stojí v jeho výšce; co by stálo v pruhu nebo v zaparkovaném autě, se vynechá
+    const keep = async (l, f) => { const o = []; for (const q of l) { await pause(); if (f(q)) o.push(q); } return o; };
+    const cl = this.clutter = new Clutter(), tk = new Map(), tree = (x, y, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, b] of tk.get(Math.floor(x / 20 + i) + ',' + Math.floor(y / 20 + j)) || []) if (Math.hypot(a - x, b - y) < r + .2) return true; return false; };
+    for (const q of D.bins) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) tk.set(Math.floor(q[0] / 200 + i) + ',' + Math.floor(q[1] / 200 + j), []); for (let i = 0; i < (trees?.length || 0); i += 2) { const a = trees[i] / 10, b = trees[i + 1] / 10; tk.get(Math.floor(a / 20) + ',' + Math.floor(b / 20))?.push([a, b]); }
+    const bins = await keep(of(D.bins), q => !road(q[0], q[1], .6) && !parked(q[0], q[1]) && !tree(q[0], q[1], .55)); g.add(cl.group); cl.stands(bins, {zat, lawn, solid, road, tree, surf, jn}); const [dry, wood] = cl.split(of(D.e_dry), of(D.e_wood), bins, [...of(D.e_glass), ...of(D.e_tramp), ...of(D.e_pool)]);
+    this.n = {}; for (let i = 0; i < 6; i++) { const l = bins.filter(q => q[3] == i); this.n['b' + i] = l.length; for (const q of l) this.block(q[0], q[1], q[2], .55, .7); l.length && g.add(tiled(l, container(CAN[i]), vm, cells, far(330), upz, true, TS)); }
+    for (const i of [0, 1, 2]) { const l = await keep(of(D.e_can, i), q => !road(q[0], q[1], .3)); this.n['c' + i] = l.length; put(l, can(CAN[i ? 3 - i : 0]), 120); }
     await rest();
     const pl = [...(D.play || []), ...(D.e_play || [])]; for (let i = 0; i < 8; i++) { const l = of(pl, i); put(l, PLAY[i](), 260); for (const q of l) if (i != 3) this.block(q[0], q[1], q[2], [1.8, .7, .5, 0, 1.1, .8, 1.5, 1.2][i], [.9, .7, .3, 0, 1.1, .8, .2, .2][i]); }
     this.play = pl.filter(q => q[3] < 2 || q[3] == 3).map(q => [q[0] / 10, q[1] / 10]);
@@ -99,23 +105,26 @@ export class Yard {
     // ---------- keře: v zimě holé větve, listí má barvu podle ročního období
     const bs = [], b = D.e_bush || []; let X = 0, YY = 0, Z = 0; for (let i = 0; i < b.length; i += 3) { X += b[i]; YY += b[i + 1]; Z += b[i + 2]; if (mobile && i % 2) continue; bs.push([X / 10, YY / 10, Z / 10]); }
     // Senovážné náměstí: keře v záhonech podle leteckého snímku [x, y, velikost]
-    for (const q of [[251.6, -272.8, 1.6], [253.6, -271.6, 1.9], [255.9, -271, 1.7], [258.4, -269.4, 1.9], [262, -267.6, 1.7], [264.2, -267, 1.9], [266.2, -265.7, 1.5], [268.3, -265.4, 1.4], [270.4, -264.3, 1.6], [272.4, -263.6, 1.3], [275.4, -262, 1.4], [277.6, -260.9, 1.7], [279.3, -260.3, 1.2], [283.6, -257.8, 1.4], [285.3, -257, 1.6], [287, -256.4, 1.2], [272.6, -164.4, 1.3], [273.6, -165.6, 1.7], [277.4, -166.4, 1.7], [279.4, -168, 1.5], [281, -169.1, 1.4], [275, -184.8, 1.7], [282.6, -190.4, 1.5], [280.6, -192, 1.7], [278.4, -193.8, 1.6], [276, -195.4, 1.3], [273.4, -197.6, 1.2], [284.4, -192, 1.2]]) bs.push(q); for (const q of beds?.bush || []) if (!road(q[0], q[1], .5) && !parked(q[0], q[1])) bs.push(q); this.n.bush = bs.length;
+    for (const q of [[251.6, -272.8, 1.6], [253.6, -271.6, 1.9], [255.9, -271, 1.7], [258.4, -269.4, 1.9], [262, -267.6, 1.7], [264.2, -267, 1.9], [266.2, -265.7, 1.5], [268.3, -265.4, 1.4], [270.4, -264.3, 1.6], [272.4, -263.6, 1.3], [275.4, -262, 1.4], [277.6, -260.9, 1.7], [279.3, -260.3, 1.2], [283.6, -257.8, 1.4], [285.3, -257, 1.6], [287, -256.4, 1.2], [272.6, -164.4, 1.3], [273.6, -165.6, 1.7], [277.4, -166.4, 1.7], [279.4, -168, 1.5], [281, -169.1, 1.4], [275, -184.8, 1.7], [282.6, -190.4, 1.5], [280.6, -192, 1.7], [278.4, -193.8, 1.6], [276, -195.4, 1.3], [273.4, -197.6, 1.2], [284.4, -192, 1.2]]) bs.push(q); for (const q of beds?.bush || []) { await pause(); if (!road(q[0], q[1], .5) && !parked(q[0], q[1])) bs.push(q); } this.n.bush = bs.length;
     g.add(tiled(bs, shrub(mobile ? 30 : 58), patch(std({side: T.DoubleSide}), {k: 'bu', ...BUSH}), cells, far(100), (M, [x, y, s, k]) => { const r = hash(x, y); k ??= [0, 0, 1, 2, 3, 3, 4, 4, 5, 6][hash(Math.floor(x / 9), Math.floor(y / 9)) * 10 | 0]; M.makeRotationY((k + .05 + .9 * r) * Math.PI / 4).scale(P.set(s * WIDE[k], s * TALL[k] * (.85 + .3 * hash(y, x)), s * WIDE[k])).setPosition(x, zat(x, y) - .02, -y); }, !mobile, TS));
     await rest();
     // ---------- klepadla a sušáky, věci na zahradách
     put(of(D.e_frame), mergeGeometries([cyl(.035, 1.9, -1, .95, 0, G, 7), cyl(.035, 1.9, 1, .95, 0, G, 7), tube([-1.1, 1.85, 0], [1.1, 1.85, 0], .035, G, 7), tube([-1, 1.35, 0], [1, 1.35, 0], .028, G, 6)]), 170);
-    put(of(D.e_dry), mergeGeometries([...[-1.9, 1.9].flatMap(x => [cyl(.035, 1.95, x, .97, 0, 0x5f6f66, 7), box(.05, .05, 1.3, x, 1.92, 0, 0x5f6f66)]), ...[-.6, -.2, .2, .6].map(z => tube([-1.9, 1.94, z], [1.9, 1.94, z], .006, 0xc9cdcc, 3))]), 130);
-    this.wash = this.dry(of(D.e_dry), {zat, patch, std, cells, far, up}); g.add(this.wash);
+    put(dry, mergeGeometries([...[-1.9, 1.9].flatMap(x => [cyl(.035, 1.95, x, .97, 0, 0x5f6f66, 7), box(.05, .05, 1.3, x, 1.92, 0, 0x5f6f66)]), ...[-.6, -.2, .2, .6].map(z => tube([-1.9, 1.94, z], [1.9, 1.94, z], .006, 0xc9cdcc, 3))]), 130);
+    this.wash = this.dry(dry, {zat, patch, std, cells, far, up}); g.add(this.wash);
     const net3 = new T.CylinderGeometry(1.52, 1.52, 1.25, 16, 1, true).translate(0, 1.4, 0); put(of(D.e_tramp), mergeGeometries([cyl(1.42, .02, 0, .74, 0, K, 20), paint(new T.TorusGeometry(1.5, .09, 5, 20).rotateX(Math.PI / 2).scale(1, .5, 1).translate(0, .75, 0), B), ...[0, 1, 2, 3, 4, 5].map(i => cyl(.025, 2.05, Math.cos(i * 1.047) * 1.53, 1.02, Math.sin(i * 1.047) * 1.53, G, 6))]), 260); g.add(tiled(of(D.e_tramp), net3, mesh, cells, far(30), up, false, TS));
     const gh = new T.CylinderGeometry(1.15, 1.15, 3, 12, 4, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 1.65, 1).rotateY(Math.PI / 2); put(of(D.e_glass), gh, 260, true, patch(std({side: T.DoubleSide}), {k: 'gh', vd: 'varying vec3 vL;', v: 'vL=position;', fd: 'varying vec3 vL;', c: 'float r=step(.47,abs(fract(vL.x/.75+.5)-.5)),t=step(.965,fract(vL.y/.62));vec3 c=mix(vec3(.42,.47,.45),vec3(.1,.16,.08),smoothstep(1.1,.1,vL.y)*(1.-snow)*leaf*.7*ns(vL.xz*4.));c=mix(c,vec3(.62,.64,.63),max(r,t));c=mix(c,vec3(.85),snow*smoothstep(1.2,1.7,vL.y)*.7);diffuseColor.rgb=c;xR=.18;xS=.06;'}));
     for (const q of of(D.e_glass)) this.block(q[0], q[1], q[2], 1.5, 1.15); for (const q of of(D.e_pool)) this.block(q[0], q[1], q[2], 1.6, 1.6);
     this.pool.add(tiled(of(D.e_pool), mergeGeometries([paint(new T.CylinderGeometry(1.75, 1.75, 1, 22, 1, true).translate(0, .5, 0), 0x2f6fa0), paint(new T.TorusGeometry(1.75, .06, 5, 22).rotateX(Math.PI / 2).translate(0, 1, 0), 0xd8dde0), cyl(1.7, .02, 0, .86, 0, 0x2a8fb0, 22)]), vm, cells, far(260), up, true, TS)); g.add(this.pool);
-    put(of(D.e_wood), mergeGeometries([box(2, .05, .95, 0, 1.75, 0, 0x4d3a28).rotateX(.08), ...[-.95, .95].flatMap(x => [box(.08, 1.7, .08, x, .85, .38, W), box(.08, 1.7, .08, x, .85, -.38, W)]), ...Array.from({length: 108}, (_, i) => cyl(.075, .6, 0, 0, 0, [0x8a6a45, 0x9c7b52, 0x74573a][i % 3], 6).rotateX(Math.PI / 2).translate(-.83 + i % 12 * .15, .12 + (i / 12 | 0) * .148, 0))]), 150);
+    put(wood, mergeGeometries([box(2, .05, .95, 0, 1.75, 0, 0x4d3a28).rotateX(.08), ...[-.95, .95].flatMap(x => [box(.08, 1.7, .08, x, .85, .38, W), box(.08, 1.7, .08, x, .85, -.38, W)]), ...Array.from({length: 108}, (_, i) => cyl(.075, .6, 0, 0, 0, [0x8a6a45, 0x9c7b52, 0x74573a][i % 3], 6).rotateX(Math.PI / 2).translate(-.83 + i % 12 * .15, .12 + (i / 12 | 0) * .148, 0))]), 150);
+    await rest(); cl.yard({D, of, surf, jn, zat, patch, std, cells, parked, road, solid, lawn, mobile, block: this.block.bind(this), far});
   }
   // prádlo na šňůrách: jen za sucha a tepla
   dry(l, {patch, std, cells, up, far}) {
-    const it = []; for (const q of l) if (hash(q[0], q[1]) < .35) it.push(q); const p = [], C = [0xe6e4de, 0x8fa9c4, 0xb84a44, 0xe0d6b8, 0x33475e]; for (const z of [-.6, -.2, .2, .6]) for (let i = 0; i < 5; i++) if (hash(z * 9, i) < .75) { const w = .35 + .3 * hash(i, z), h = .5 + .5 * hash(z, i + 3); p.push(paint(new T.PlaneGeometry(w, h, 1, 3).translate(-1.4 + i * .7, 1.93 - h / 2, z), C[(i * 2 + z * 5 + 9 | 0) % 5])); }
+    const it = []; for (const q of l) if (hash(q[0], q[1]) < .35) it.push(q); const p = [], C = [0xcfccc2, 0x7d8b9a, 0x7d605c, 0xc4b99c, 0x3d4857, 0x6f7f6c, 0xb3a8ad, 0x4a4643], pc = (w, h, x, y, z, c, r = 0) => paint(new T.PlaneGeometry(w, h, 1, 3).rotateZ(r).translate(x, y, z), c);
+    // ručníky, trička, kalhoty a ponožky
+    for (const z of [-.6, -.2, .2, .6]) for (let x = -1.65, i = 0; x < 1.5; i++) { const r = hash(z * 9 + 5, i), c = C[hash(i, z * 7 + 2) * 8 | 0], h = hash(z + 3, i + 3), y = 1.93; if (r < .22) { x += .35; continue; } if (r < .45) { const w = .45 + .3 * h; p.push(pc(w, .6 + .4 * h, x + w / 2, y - .3 - .2 * h, z, c)); x += w + .07; } else if (r < .72) { p.push(pc(.42, .58, x + .3, y - .29, z, c), pc(.2, .17, x + .06, y - .13, z, c, .5), pc(.2, .17, x + .54, y - .13, z, c, -.5)); x += .68; } else if (r < .86) { p.push(pc(.36, .22, x + .19, y - .11, z, c), pc(.16, .75, x + .09, y - .55, z, c, -.03), pc(.16, .75, x + .29, y - .55, z, c, .03)); x += .46; } else for (let j = 0; j < 3; j++, x += .13) p.push(pc(.08, .2, x + .05, y - .1, z, c), pc(.11, .07, x + .065, y - .22, z, c)); }
     return tiled(it, mergeGeometries(p), patch(std({vertexColors: true, side: T.DoubleSide}), {k: 'pd', vd: 'uniform float time,gust;', v: 'transformed.z+=(1.93-position.y)*sin(time*2.1+position.x*3.+instanceMatrix[3].x)*.18*(.3+gust);', c: 'xE=diffuseColor.rgb*lampL(1.5);'}), cells, far(130), up, true, TS);
   }
-  set(month, temp, hour, rain) { this.pool.visible = month > 5 && month < 10; if (this.wash) this.wash.visible = temp > 12 && hour > 8 && hour < 20 && !rain; }
+  set(month, temp, hour, rain) { this.pool.visible = month > 5 && month < 10; if (this.wash) this.wash.visible = temp > 12 && hour > 8 && hour < 20 && !rain; this.clutter?.set(month, temp, hour, rain); }
 }

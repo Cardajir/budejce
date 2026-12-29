@@ -1,10 +1,14 @@
 // Mosty a lávky. Obrys, druh a stáří je z OSM, výška mostovky a břehů z laserového měření ČÚZK (tools/build_bridges.py).
 // Pilíře, nosníky a zábradlí jsou odhad podle délky a druhu mostu, u známých mostů podle fotografií (SPECIAL).
+import {pause} from './pace.js';
 import * as T from 'three';
 import {freeGeo} from './mem.js';
+import {nearRails} from './rails.js';
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // druhy povrchu ve shaderu
 const CON = 0, ASP = 1, PAV = 2, SET = 3, MET = 4, WOO = 5, BAL = 6, STO = 7, RUST = 8;
+// beton: PIER pilíř a opěra (výška hranolu, výška země nad patou), SOF spodek mostu, SLP dlážděný svah pod mostem
+const PIER = (h, g) => [1, clamp(g * 10, 0, 255), clamp(h * 10, 0, 255)], SOF = [2, 0, 0], SLP = [3, 0, 0];
 const GREY = [150, 154, 155], DARK = [44, 50, 52], GREEN = [58, 78, 66], BLUE = [38, 92, 158];
 // výjimky: up = oblouky nad mostovkou [vzepětí, počet závěsů, ztužidla nahoře, barva], rail = barva zábradlí, wall = kamenné opěry
 const SPECIAL = {
@@ -62,25 +66,35 @@ export class Decks {
   on(x, y, pad = 0) { for (const D of this.grid.get(Math.floor(x / 40) * 4096 + Math.floor(y / 40)) || []) { const q = this.loc(D, x, y); if (q[1] < D.o[0] - pad || q[1] > D.o[1] + pad) continue; const [a, b] = this.span(D, q[1]); if (q[0] > a - pad && q[0] < b + pad) return D; } return null; }
 
   // ---------- stavba
-  build({patch, std, world, cells, wet, mobile}) {
-    this.group = new T.Group(); world.add(this.group); const Z = new Map(), out = [];
-    for (const D of this.D) { const m = D.p.length >> 2, k = Math.floor(D.p[m * 2] / 900) * 99 + Math.floor(D.p[m * 2 + 1] / 900); let K = Z.get(k); if (!K) Z.set(k, K = new Kit()); this.one(K, D, wet); }
+  async build({patch, std, world, cells, wet, mobile}) {
+    this.group = new T.Group(); world.add(this.group); const Z = new Map(), NR = mobile ? 26 : 44; this.near = [];
+    for (const D of this.D) { const m = D.p.length >> 2, k = Math.floor(D.p[m * 2] / 900) * 99 + Math.floor(D.p[m * 2 + 1] / 900); let K = Z.get(k); if (!K) Z.set(k, K = new Kit()); this.one(K, D, wet); await pause(); }
     const mat = patch(std({}), {k: 'br', b: 1, vd: 'attribute vec4 col;attribute vec2 guv;flat varying vec4 vC;varying vec2 vG;varying vec3 vN2;', v: 'vC=col;vG=guv;vN2=normal;', fd: 'flat varying vec4 vC;varying vec2 vG;varying vec3 vN2;', c: `float k=vC.w,d=distance(vW,cameraPosition),fw=max(fwidth(vG.x),fwidth(vG.y))+.0005,up=step(.7,vN2.y);vec3 c;xS=0.;float s=0.;
       vec2 wq=abs(vN2.y)>.7?vW.xz:abs(vN2.x)>abs(vN2.z)?vW.zy:vW.xy;
-      if(k<.5){float n=ns(wq*.35)*.6+ns(wq*2.3)*.4,j=smoothstep(.012+fw,.004,abs(fract(vG.y/3.)-.5)*3.)*(1.-smoothstep(.02,.15,fw));c=vec3(.44,.43,.405)*(.72+.4*n)*(1.-.25*j);float rain=ns(vec2(wq.x*1.7,wq.y*.12));c*=1.-.42*smoothstep(.5,.85,rain)*(1.-up);xB=ns(wq*9.)*.004;s=up;}
-      else if(k<1.5){c=texture2D(tAsph,vW.xz*.16).rgb*1.3*(.9+.2*ns(vW.xz*.12));xB=dot(texture2D(tAsph,vW.xz*.16,1.5).rgb,vec3(1.))*.012*smoothstep(.08,.015,fw);s=.4;}
-      else if(k<2.5){vec2 q=vG/.4,g=abs(fract(q)-.5);float j=smoothstep(.45,.49,max(g.x,g.y))*smoothstep(.14,.03,fw);c=vec3(.33,.32,.3)*(.85+.25*mix(.5,h1(floor(q)),smoothstep(.2,.04,fw)))*(1.-.4*j)*(.85+.3*ns(vW.xz*.6));s=.6;}
+      if(k<.5){float R=vC.r,nr=1.-smoothstep(.01,.07,fw),wh=vW.y,al=vG.y;c=vec3(.315,.307,.285)*(.8+.32*ns(wq*.35))*(.9+.2*ns(wq*2.3))*mix(1.,clamp(dot(texture2D(tPla,wq*.45).rgb,vec3(.333))/.6,.6,1.25),.65*nr);xB=(ns(wq*9.)*.002+dot(texture2D(tPla,wq*.45).rgb,vec3(1.))*.0025)*nr;
+        if(R<1.5||R>3.5&&R<4.5){vec2 q=vG/vec2(1.25,1.2),g=(.5-abs(fract(q)-.5))*1.22;float dn=vC.b*.1-vG.y,gr=vG.y-vC.g*.1,ln=smoothstep(.01+fw,.002,min(g.x,g.y))*smoothstep(.12,.02,fw)*step(R,1.5);c*=(.92+.16*h1(floor(q)+3.)*step(R,1.5))*(1.-.34*ln);xB-=.004*ln*nr;   // otisk bednění a zazátkované otvory
+          vec2 th=abs(abs(fract(q)-.5)-.27)*1.22;c*=1.-.45*nr*step(R,1.5)*smoothstep(.024,.016,length(th));
+          c*=1.-(1.-up)*(.24*smoothstep(.45,.9,ns(vec2(vG.x*2.6,wh*.16))*.7+ns(vec2(vG.x*.7,3.))*.3)*smoothstep(3.4,.1,dn)+.3*smoothstep(.75,.0,gr+.5*ns(wq*2.)-.2));c=mix(c,vec3(.1,.115,.06),(1.-up)*.45*smoothstep(.35,.0,gr-.25*ns(wq*5.)));}
+        else if(R<2.5){float b=smoothstep(.02+fw,.004,abs(fract(vG.x/.6)-.5)*.6)*smoothstep(.12,.02,fw);c*=.74*(1.-.16*b)*(1.-.3*smoothstep(.55,.85,ns(vec2(vG.x*.9,al*.35))));}   // spodek: prkna bednění a zatekliny
+        else if(R<3.5){vec2 q=vG/.5,g=abs(fract(q)-.5);float j2=smoothstep(.43,.49,max(g.x,g.y))*smoothstep(.2,.03,fw);c=mix(c*(.62+.3*h1(floor(q))),vec3(.075,.085,.04),.75*j2);c=mix(c,vec3(.09,.105,.05),.5*smoothstep(.5,.8,ns(wq*.9+4.)));xB-=.01*j2;}
+        else{float j=smoothstep(.012+fw,.004,abs(fract(al/3.)-.5)*3.)*(1.-smoothstep(.02,.15,fw));c*=1.-.3*j;c*=1.-(1.-up)*(.24*smoothstep(.45,.9,ns(vec2(al*3.1,wh*.25))*.6+ns(vec2(al*.43,1.))*.4)+.12*smoothstep(.4,.8,ns(vec2(al*.6,wh*.3+3.))));}
+        s=up;}
+      else if(k<1.5){c=asf(vW.xz,.1).rgb;xB=dot(texture2D(tAsph,vW.xz*.16,1.5).rgb,vec3(1.))*.012*smoothstep(.08,.015,fw);s=.4;}
+      else if(k<2.5){vec2 q=vG/.4,g=abs(fract(q)-.5);float j=smoothstep(.45,.49,max(g.x,g.y))*smoothstep(.14,.03,fw);c=vec3(.275,.267,.25)*mix(1.,clamp(dot(texture2D(tPla,vW.xz*.6).rgb,vec3(.333))/.6,.6,1.25),.6*smoothstep(.07,.01,fw))*(.85+.25*mix(.5,h1(floor(q)),smoothstep(.2,.04,fw)))*(1.-.4*j)*(.85+.3*ns(vW.xz*.6));s=.6;}
       else if(k<3.5){float hb,hr;c=sett(vG,fw,hb,hr);xB=hb;xR=hr;s=.45;}
-      else if(k<4.5){c=pow(vC.rgb/255.,vec3(2.2))*(.8+.25*ns(wq*1.1));c=mix(c,vec3(.12,.05,.02),smoothstep(.68,.82,ns(wq*.9+3.)*.6+ns(wq*6.)*.4)*.22);xR=.5;xS=.05;s=up*.8;}
+      else if(k<4.5){c=pow(vC.rgb/255.,vec3(2.2))*(.8+.25*ns(wq*1.1));c=mix(c,vec3(.12,.05,.02),smoothstep(.72,.88,ns(wq*1.7+3.)*.5+ns(wq*9.)*.5)*.08);xR=.5;xS=.05;s=up*.8;}
       else if(k<5.5){float p=vG.y/.16,j=smoothstep(.42,.49,abs(fract(p)-.5))*smoothstep(.12,.02,fw);c=mix(vec3(.25,.185,.12),vec3(.33,.29,.24),h1(vec2(floor(p),2.)))*(.75+.4*ns(vec2(vG.x*1.5,vG.y*14.)))*(1.-.65*j);s=.7;}
       else if(k<6.5){c=vec3(.3,.27,.25)*(.55+.8*ns(vW.xz*6.));s=.5;xR=.95;}
-      else if(k<7.5){c=texture2D(tCob,wq*vec2(.3,.42)).rgb*1.2*(.8+.35*ns(wq*.4));c=mix(c,vec3(dot(c,vec3(.34)))*vec3(1.03,1.,.94),.75);xB=dot(texture2D(tCob,wq*vec2(.3,.42),1.).rgb,vec3(1.))*.03;s=up;}
-      else{c=mix(vec3(.2,.1,.055),vec3(.1,.055,.035),ns(wq*2.))*(.8+.3*ns(wq*13.));xR=.85;s=up;}
+      else if(k<7.5){// kvádrové zdivo v řadách, každý kámen trochu jiný
+        vec2 w=abs(vN2.y)>.7?vW.xz:vec2(dot(vW.xz,normalize(vec2(vN2.z,-vN2.x)+1e-5)),vW.y);w+=(vec2(ns(w*3.),ns(w*3.+7.))-.5)*.014;float ro=floor(w.y/.36),bw=.55+.35*h1(vec2(ro,7.)),X=w.x/bw+h1(vec2(ro,2.));vec2 id=vec2(floor(X),ro),g=vec2(.5-abs(fract(X)-.5),.5-abs(fract(w.y/.36)-.5))*vec2(bw,.36);
+        float ed=min(g.x,g.y),nr=1.-smoothstep(.03,.16,fw),j=smoothstep(.018+fw*.5,.006,ed)*nr,t=h1(id),gt=clamp(dot(texture2D(tPla,w*.7+t*3.).rgb,vec3(.333))/.6,.5,1.3);c=mix(vec3(.235,.224,.2),vec3(.205,.202,.193),step(.5,h1(id+5.)));c*=mix(.9,(.82+.32*t)*(1.-.45*j),nr)*mix(1.,gt,.7*nr)*(.82+.36*ns(w*.5));c*=1.-(1.-up)*.17*smoothstep(.55,.85,ns(vec2(w.x*1.9,w.y*.2)));c=mix(c,vec3(.1,.11,.065),.35*smoothstep(.62,.85,ns(w*.7+4.)));xB=(smoothstep(0.,.035,ed)*.022+gt*.008+t*.006)*nr;s=up;}
+      else{c=mix(vec3(.135,.085,.06),vec3(.085,.058,.045),ns(wq*2.))*(.8+.3*ns(wq*13.));c*=1.-.4*smoothstep(.06+fw,.02,abs(fract(vG.y/1.5)-.5)*1.5)*(1.-up);xR=.85;s=up;}
       if(k<3.5&&k>.5||k>5.5&&k<6.5)c*=mix(1.,.7,wet);if(k<3.5&&k>.5)xR=mix(xR,.3,wet);diffuseColor.rgb=mix(c,vec3(.85,.88,.92),snow*s*(k>.5&&k<1.5?.2+.8*uSl:1.)*smoothstep(.2,.6,ns(vW.xz*.8)+.3));xE=diffuseColor.rgb*lampL(0.)*1.25;`});
     const rail = patch(std({side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor}), {k: 'brr', vd: 'attribute vec4 col;attribute vec2 guv;flat varying vec4 vC;varying vec2 vG;', v: 'vC=col;vG=guv;', fd: 'flat varying vec4 vC;varying vec2 vG;', c: `float h=vG.y,x=vG.x,w=fwidth(x),wh=fwidth(h),k=vC.w,a=max(smoothstep(.035+wh,.035,abs(h-1.06)),step(abs(fract(x/2.)-.5)*2.,.045+w*.5));
       if(k<.5)a=max(a,max(step(abs(h-.12),.02+wh*.5),step(abs(fract(x/.13)-.5),.09)*step(.1,h)));else if(k<1.5)a=max(a,max(step(abs(h-.4),.022+wh*.5),step(abs(h-.73),.022+wh*.5)));else{vec2 q=vec2(x+h,x-h)*14.,g=abs(fract(q)-.5);a=max(a,step(.38,max(g.x,g.y)));}
-      float fade=smoothstep(.018,.06,w),cov=k<.5?.26:k<1.5?.12:.38;a=mix(a,max(smoothstep(.06+wh,.06,abs(h-1.05))*min(1.,.07/wh),cov*step(.08,h)),fade);if(a<.02)discard;diffuseColor=vec4(pow(vC.rgb/255.,vec3(2.2))*.9,a);xR=.5;xS=.04;xE=diffuseColor.rgb*lampL(1.)*1.2;`});
-    for (const K of Z.values()) { const g = K.geo(), m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; this.group.add(m); if (K.R.P.length) { const r = new T.Mesh(K.R.geo(), rail), c = r.geometry.boundingSphere.center; r.receiveShadow = true; r.renderOrder = 4; r.visible = false; this.group.add(r); cells.push({hi: r, x: c.x, z: c.z, d: (mobile ? 420 : 800) + r.geometry.boundingSphere.radius}); } this.tris = (this.tris || 0) + K.P.length / 9; }
+      float fade=smoothstep(.018,.06,w),cov=k<.5?.26:k<1.5?.12:.38;a=mix(a,max(smoothstep(.06+wh,.06,abs(h-1.05))*min(1.,.07/wh),cov*step(.08,h)),fade);if(k<1.5)a*=smoothstep(${NR-8}.,${NR}.,distance(vW,cameraPosition));if(a<.02)discard;diffuseColor=vec4(pow(vC.rgb/255.,vec3(2.2))*.9,a);xR=.5;xS=.04;xE=diffuseColor.rgb*lampL(1.)*1.2;`});
+    for (const K of Z.values()) { await pause(); const g = K.geo(), m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; this.group.add(m); if (K.R.P.length) { const r = new T.Mesh(K.R.geo(), rail), c = r.geometry.boundingSphere.center; r.receiveShadow = true; r.renderOrder = 4; r.visible = false; this.group.add(r); cells.push({hi: r, x: c.x, z: c.z, d: (mobile ? 420 : 800) + r.geometry.boundingSphere.radius}); } this.tris = (this.tris || 0) + K.P.length / 9; }
+    world.add(nearRails(this.near, {patch, std, cells, R: NR})); this.near = null;
   }
   one(K, D, wet) {
     const {o, c, k, sp, L, q} = D, W = o[1] - o[0], foot = k == 'foot', isRail = k == 'rail', big = q > 1.2;
@@ -100,20 +114,23 @@ export class Decks {
     const ez = foot ? dk : isRail ? .28 : kr;
     // boky a spodek
     strip(o[0], -t, o[0], ez, side, sc); strip(o[1], ez, o[1], -t, side, sc);
+    if (side != CON && big) for (const [v, g] of [[o[0], -.14], [o[1], .14]]) for (const z of [-t, -t + .035]) g < 0 == z > -t ? strip(v + Math.min(g, 0), z, v + Math.max(g, 0), z, side, sc) : strip(v + Math.max(g, 0), z, v + Math.min(g, 0), z, side, sc);
     // římsa přes okraj mostovky
     if (!foot) for (const [v, g] of [[o[0], -.13], [o[1], .13]]) { const S = (z0, v0, z1, v1) => g < 0 ? strip(v0, z0, v1, z1, CON) : strip(v1, z1, v0, z0, CON); S(ez - .24, v + g, ez + .02, v + g); S(ez + .02, v + g, ez + .02, v - g); S(ez - .24, v, ez - .24, v + g); }
-    if (big) { strip(o[1], -t, o[0], -t, side == RUST ? RUST : CON); if (W > 5 && q > 2.4 && !isRail) { const m = Math.round(W / 2.6); for (let i = 0; i <= m; i++) { const v = lerp(o[0] + 1, o[1] - 1, i / m), d = -t - Math.min(.7, t * .7); strip(v - .25, d, v - .25, -t, CON); strip(v + .25, -t, v + .25, d, CON); strip(v + .25, d, v - .25, d, CON); } } }
+    if (big) { strip(o[1], -t, o[0], -t, side == RUST ? RUST : CON, SOF); if (W > 5 && q > 2.4 && !isRail) { const m = Math.round(W / 2.6); for (let i = 0; i <= m; i++) { const v = lerp(o[0] + 1, o[1] - 1, i / m), d = -t - Math.min(.7, t * .7); strip(v - .25, d, v - .25, -t, CON, SOF); strip(v + .25, -t, v + .25, d, CON, SOF); strip(v + .25, d, v - .25, d, CON, SOF); } const cr = [.4 / L, ...D.pier.map(s => s / L), 1 - .4 / L];   // příčníky nad podporami
+      for (const u of cr) K.prism([P(u - .2 / L, o[0] + .8, -t), P(u - .2 / L, o[1] - .8, -t), P(u + .2 / L, o[1] - .8, -t), P(u + .2 / L, o[0] + .8, -t)], this.top(D, u * L) - t - Math.min(.55, t * .55), CON, SOF); } }
     // opěry: zeď pod oběma konci až do svahu, s krátkými křídly
-    if (q > .5 || L < 14) for (const u of [0, 1]) { const w = .9 / Math.max(L, 3), z = v => { const p = P(u, v, 0); return Math.min(this.land(p[0], -p[2]), P(clamp(u + (u ? -1 : 1) * 3 / L, 0, 1), v, 0)[1] - Math.min(q, 4)) - 1; }, f = sp.stone || D.y && D.y < 1940 ? STO : CON, a = u ? u - w : u + w, b = u ? u + w * .5 : u - w * .5; const box = (v0, v1) => { const T0 = [P(a, v0, -t * .5), P(a, v1, -t * .5), P(b, v1, -t * .5), P(b, v0, -t * .5)], y0 = Math.min(z(v0), z(v1)); K.prism(T0, y0, f); }; box(o[0] + .05, o[1] - .05); }
+    if (q > .5 || L < 14) for (const u of [0, 1]) { const w = .9 / Math.max(L, 3), z = v => { const p = P(u, v, 0); return Math.min(this.land(p[0], -p[2]), P(clamp(u + (u ? -1 : 1) * 3 / L, 0, 1), v, 0)[1] - Math.min(q, 4)) - 1; }, f = sp.stone || D.y && D.y < 1940 ? STO : CON, a = u ? u - w : u + w, b = u ? u + w * .5 : u - w * .5; const box = (v0, v1) => { const T0 = [P(a, v0, -t * .5), P(a, v1, -t * .5), P(b, v1, -t * .5), P(b, v0, -t * .5)], y0 = Math.min(z(v0), z(v1)); K.prism(T0, y0, f, f == CON ? PIER(T0[0][1] - y0, 1) : undefined); }; box(o[0] + .05, o[1] - .05); }
+    if (q > .8 && L > 5) this.ends({K, D, P, at, ez, dk, foot, isRail, wet, stone: sp.stone || D.y && D.y < 1940});
     // pilíře stojí na dně nebo v terénu
-    const base = (x, y) => { const l = this.water(x, y), g = this.land(x, y); return Math.min(g, l != null && wet(x, y) ? l - 2.5 : g) - .8; }, under = (s, v) => this.top(D, s) - t;
+    const base = (x, y) => { const l = this.water(x, y), g = this.land(x, y); return Math.min(g, l != null && wet(x, y) ? l - 2.5 : g) - .8; }, under = (s, v) => this.top(D, s) - t, pc = (x, y, y0, y1) => PIER(y1 - y0, Math.max(this.land(x, y), wet(x, y) ? this.water(x, y) ?? -1e9 : -1e9) - y0);
     for (const s of D.pier) {
       if (D.id == 72 || D.t.includes('suspension') || !big) continue; const bw = foot ? Math.min(W * .5, 1.6) : isRail ? W * .8 : W * .82, m = (o[0] + o[1]) / 2, d = foot ? .32 : isRail ? .9 : .55, sk = (this.span(D, o[1] - .1)[0] - this.span(D, o[0] + .1)[0]) / W, k1 = clamp(sk, -.7, .7); const c0 = at(s, m), y0 = base(...c0), gd = W > 5 && q > 2.4 && !isRail ? Math.min(.7, t * .7) : 0, y2 = this.top(D, s) - t + .02, y1 = foot ? y2 : y2 - gd - .2;
       if (y1 - y0 < 1) continue; const water = wet(...c0), rect = (h0, dd, w2) => [[-dd, -w2], [-dd, w2], [dd, w2], [dd, -w2]].map(([a, v]) => { const p = at(s + a + v * k1, m + v); return [p[0], h0, -p[1]]; });
-      if (!foot && !isRail && W > 9 && !water && !sp.stone) { const cn = Math.max(2, Math.round(bw / 4.5)); for (let i = 0; i < cn; i++) { const v = m + (i / (cn - 1) - .5) * bw * .86, p = at(s + (v - m) * k1, v); K.cyl(p[0], base(...p), y1 - .7, -p[1], .48, CON); } K.prism(rect(y1, .65, W * .46), y1 - .8, CON); }
+      if (!foot && !isRail && W > 9 && !water && !sp.stone) { const cn = Math.max(2, Math.round(bw / 4.5)); for (let i = 0; i < cn; i++) { const v = m + (i / (cn - 1) - .5) * bw * .86, p = at(s + (v - m) * k1, v); const b0 = base(...p); K.cyl(p[0], b0, y1 - .7, -p[1], .48, CON, [4, ...pc(...p, b0, y1).slice(1)]); if (i % (cn - 1) == 0) K.cyl(p[0] - .5 * D.a[0][0], b0, y1 - .4, -p[1] + .5 * D.a[0][1], .07, MET, [112, 116, 116]); } K.prism(rect(y1, .65, W * .46), y1 - .8, CON, PIER(.8, -2)); }
       // ocelová ložiska mezi pilířem a nosníky
       if (!foot) { const m2 = gd ? Math.round(W / 2.6) : 3; for (let i = 0; i <= m2; i++) { const v = gd ? lerp(o[0] + 1, o[1] - 1, i / m2) : m + (i / m2 - .5) * bw * .86; if (Math.abs(v - m) > bw / 2) continue; K.prism([[-.24, -.24], [-.24, .24], [.24, .24], [.24, -.24]].map(([a, u]) => { const p = at(s + a + (v - m) * k1, v + u); return [p[0], y1 + .22, -p[1]]; }), y1 - .02, MET, DARK); } }
-      if (!foot && !isRail && W > 9 && !water && !sp.stone); else { const f = sp.stone || isRail && D.y && D.y < 1940 ? STO : CON; K.prism(rect(y1, d, bw / 2), y0, f); if (water && !foot) K.prism(rect((this.water(...c0) ?? y0) + .5, d + .45, bw / 2 + .5), y0, f); }
+      if (!foot && !isRail && W > 9 && !water && !sp.stone); else { const f = sp.stone || isRail && D.y && D.y < 1940 ? STO : CON; K.prism(rect(y1, d, bw / 2), y0, f, f == CON ? pc(...c0, y0, y1) : undefined); if (water && !foot) K.prism(rect((this.water(...c0) ?? y0) + .5, d + .45, bw / 2 + .5), y0, f); }
     }
     // oblouky pod mostovkou
     if (D.t == 'arch' && !sp.up && !arc && q > 2.2) {
@@ -144,7 +161,19 @@ export class Decks {
     if (D.t == 'simple-suspension' && L > 60) for (const s of [L * .2, L * .8]) { const p = at(s, 0); K.prism([[-.9, -1.2], [-.9, 1.2], [.9, 1.2], [.9, -1.2]].map(([a, v]) => { const q = at(s + a, v); return [q[0], under(s), -q[1]]; }), base(...p), CON); }
     if (D.t == 'truss') { const H = 1.5; for (const v of [o[0] + .1, o[1] - .1]) { const N = Math.round(L / 1.8); for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N; K.beam(P(a, v, H), P(b, v, H), .1, .1, WOO); K.beam(P(i % 2 ? a : b, v, H), P(i % 2 ? b : a, v, .1), .07, .07, WOO); } } }
     // zábradlí na obou okrajích; na krátkých propustcích bez skutečné mezery pod mostem chybí
-    if (L > 5 && q > .6 || L > 40 && q > .4) { const f = isRail ? 1 : sp.sail ? 2 : foot && D.w != 'wood' ? (D.id % 3 ? 0 : 2) : D.w == 'wood' ? 1 : 0, col = D.w == 'wood' ? [98, 74, 50] : sp.rail || [GREY, DARK, GREEN, [120, 126, 128]][D.id * 7 % 4]; for (const v of [o[0] + .12, o[1] - .12]) for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, A = P(a, v, ez), B = P(b, v, ez), C = P(b, v, ez + 1.1), E = P(a, v, ez + 1.1); K.R.quad(A, B, C, E, f, col, [[A[3], 0], [B[3], 0], [B[3], 1.1], [A[3], 1.1]]); } if (sp.sail) for (const v of [o[0], o[1]]) for (let i = 0; i < n * 2; i++) K.beam(P(i / n / 2, v, ez + 1.1), P((i + 1) / n / 2, v, ez + 1.1), .13, .07, MET, col); }
+    if (L > 5 && q > .6 || L > 40 && q > .4) { const f = isRail ? 1 : sp.sail ? 2 : foot && D.w != 'wood' ? (D.id % 3 ? 0 : 2) : D.w == 'wood' ? 1 : 0, col = D.w == 'wood' ? [112, 96, 78] : sp.rail || [GREY, DARK, GREEN, [120, 126, 128]][D.id * 7 % 4]; for (const v of [o[0] + .12, o[1] - .12]) { const m = Math.max(1, Math.round(L / 2)); for (let i = 0; i < m; i++) { const A = P(i / m, v, ez), B = P((i + 1) / m, v, ez); this.near.push([A[0], -A[2], A[1], B[0], -B[2], B[1], D.w == 'wood' ? 3 : f, col]); } const e = P(1, v, ez), pw = D.w == 'wood' ? .055 : .03; K.beam(e, [e[0], e[1] + 1.08, e[2]], pw, pw, D.w == 'wood' ? WOO : MET, col); }
+      for (const v of [o[0] + .12, o[1] - .12]) for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, A = P(a, v, ez), B = P(b, v, ez), C = P(b, v, ez + 1.1), E = P(a, v, ez + 1.1); K.R.quad(A, B, C, E, f, col, [[A[3], 0], [B[3], 0], [B[3], 1.1], [A[3], 1.1]]); } if (sp.sail) for (const v of [o[0], o[1]]) for (let i = 0; i < n * 2; i++) K.beam(P(i / n / 2, v, ez + 1.1), P((i + 1) / n / 2, v, ez + 1.1), .13, .07, MET, col); }
+  }
+  // konce mostu: křídla opěr podél náspu, mostní závěr přes jízdní dráhu a dlážděný svah pod krajním polem (odhad)
+  ends({K, D, P, at, ez, dk, foot, isRail, wet, stone}) {
+    const {o, c, L, q} = D, f = stone ? STO : CON; for (const u of [0, 1]) {
+      const g = u ? 1 : -1, len = Math.min(5, 1 + q * .8);
+      for (const e of [0, 1]) { const v = o[e], n = e ? -1 : 1, [s0, s1] = this.span(D, v), s = (u ? s1 : s0) - g * .1, C = (d, w, z) => { const p = at(s + g * d, v + n * w); return [p[0], z, -p[1]]; }, out = d => { const p = at(s + g * d, v - n * .7); return this.land(...p); };
+        const y1 = this.top(D, clamp(s, 0, L)) + ez - .26, l0 = out(0), l1 = out(len), y2 = Math.min(y1, Math.max(l1 + .2, y1 - len * .75)); if (y1 - Math.min(l0, l1) < .5 || y1 - Math.max(l0, l1) > 9) continue; const y0 = Math.min(l0, l1, y2 - .3) - .6; K.prism([C(0, -.03, y1), C(0, .34, y1), C(len, .34, y2), C(len, -.03, y2)], y0, f, f == CON ? PIER(y1 - y0, l0 - y0) : undefined); }
+      if (!isRail && L > 14) { const v0 = c.length ? c[0] : o[0] + .1, v1 = c.length ? c[1] : o[1] - .1, a = u ? 1 - .32 / L : 0, b = u ? 1 : .32 / L, z = dk + .025, m = (a + b) / 2, h = .05 / L; for (const [x, y, col] of [[a, m - h, [88, 90, 90]], [m - h, m + h, [16, 16, 16]], [m + h, b, [88, 90, 90]]]) K.quad(P(x, v1, z), P(x, v0, z), P(y, v0, z), P(y, v1, z), MET, col); }
+      if (isRail || q < 1.8) continue; const N = 5, st = 1.5, X = i => { const v = lerp(o[0] + .2, o[1] - .2, i / N), [a, b] = this.span(D, v), t = u ? b : a; return d => { const p = at(t - g * d, v), z = this.land(...p); return [p[0], z + .09, -p[1], v, wet(...p)]; }; }, F = Array.from({length: N + 1}, (_, i) => X(i));
+      for (let k = 0; k < 7; k++) { const d0 = .8 + k * st, d1 = d0 + st; if (d1 > L * .4) break; let ok = false; for (let i = 0; i < N; i++) { const A = F[i](d0), B = F[i + 1](d0), C = F[i + 1](d1), E = F[i](d1); if (A[4] || B[4] || C[4] || E[4] || A[1] - E[1] < .32 && B[1] - C[1] < .32 || this.top(D, u ? L : 0) - A[1] < .5) continue; ok = true; const G = [[A[3], d0], [B[3], d0], [C[3], d1], [E[3], d1]]; u ? K.quad(A, B, C, E, CON, SLP, G) : K.quad(B, A, E, C, CON, SLP, [G[1], G[0], G[3], G[2]]); } if (!ok) break; }
+    }
   }
 }
 

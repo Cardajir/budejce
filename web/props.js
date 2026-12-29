@@ -5,6 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {freeTex} from './mem.js';
 import {tiled, box, cyl, stops, lampPosts} from './street.js';
 import {signage} from './signage.js';
+import {Clutter} from './clutter.js';
 
 const rnd = (x, y, k = 0) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 
@@ -54,7 +55,7 @@ export class Props {
     // obsazená místa a vchody obchodů, aby dva sloupky nestály v sobě a nic nezaclánělo dveřím
     const occ = new Map(), ck = (x, y) => Math.floor(x / 8) * 4096 + Math.floor(y / 8), put = (m, x, y, r) => { const q = ck(x, y); (m.get(q) || m.set(q, []).get(q)).push([x, y, r]); }, hit = (x, y, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of occ.get(ck(x + i * 8, y + j * 8)) || []) if (Math.hypot(q[0] - x, q[1] - y) < q[2] + r) return true; return false; }, take = (x, y, r) => { if (hit(x, y, r)) return false; put(occ, x, y, r); return true; };
     for (const s of places.list) put(occ, s.x + s.nx * .5, s.y + s.ny * .5, .75); for (const p of poles) put(occ, p[0], p[1], .3); for (const n of ['bench', 'waste_basket', 'post_box', 'street_cabinet', 'planter', 'flagpole']) for (const [x, y] of D.furn[n] || []) put(occ, x, y, n == 'bench' ? .7 : .35);
-    const lane = (x, y, r) => { for (const e of tr.near(x, y)) if (tr.proj(e, x, y)[0] < e.hw + r) return true; return false; }, block = this.block.bind(this);
+    const lane = (x, y, r) => tr.nigh(x, y, r), block = this.block.bind(this);
     this.stops = stops({G, PL, mhd, tr, zat, patch, std, cells, vm, up, lift, solid, road: lane, take, block, bins: S.bin, baskets: D.furn.waste_basket || [], benches: D.furn.bench || [], k});
     await rest(); const known = new Map(); for (const [x, y, t] of S.lamp) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) known.set(x + i + ',' + (y + j), t);
     // ---------- značky: o = natočení líce proti přijíždějícímu
@@ -100,7 +101,7 @@ export class Props {
     this.bikes = B.length; G.add(tiled(B, bike(), bm, cells, 85 * k, up, true, 160));
     await rest();
     // ---------- u podniků: stojan s nabídkou, zeleň a v sezóně zahrádka
-    const boards = [], pots = [], tab = [], sun = [], road = (x, y, r) => { for (const e of tr.near(x, y)) if (tr.proj(e, x, y)[0] < e.hw + r) return true; return false; }, ped = (x, y) => gs.nearest(x, y, r => r[1] == 9)[0];
+    const boards = [], pots = [], tab = [], sun = [], road = lane, ped = (x, y) => gs.nearest(x, y, r => r[1] == 9)[0];
     let count = 0; for (const s of places.list) {
       if (++count % 200 == 0) await rest(); const tx = -s.ny, ty = s.nx, h = Math.atan2(s.nx, -s.ny), at = (u, d) => [s.x + tx * u + s.nx * (d - .8), s.y + ty * u + s.ny * (d - .8)], r = rnd(s.x, s.y); if (solid(...at(0, 1.2), .3)[2]) continue;
       if (s.k < 3 && r < (s.k ? .62 : .2)) { const p = at(1.5, .62); if (!road(...p, .5) && !solid(...p, .3)[2]) boards.push([...p, h + (rnd(s.y, s.x) - .5) * .5]); }
@@ -113,11 +114,12 @@ export class Props {
     const cone = new T.ConeGeometry(1.62, .5, 8, 1, true).rotateY(Math.PI / 8).toNonIndexed(); cone.computeVertexNormals(); const um = patch(std({vertexColors: true, side: T.DoubleSide}), {k: 'su', vd: 'flat varying float vS;', v: 'vS=fract(sin(dot(floor(instanceMatrix[3].xz*.12),vec2(12.9,78.2)))*437.5);', fd: 'flat varying float vS;', c: 'if(diffuseColor.r>.9)diffuseColor.rgb=vS<.5?vec3(.55,.5,.4):vS<.75?vec3(.13,.022,.024):vec3(.03,.085,.055);xE=diffuseColor.rgb*(lampL(2.)*1.2);'});
     this.season.add(tiled(sun, mergeGeometries([paint(cone.translate(0, 2.55, 0), 0xffffff), paint(new T.CylinderGeometry(1.62, 1.62, .16, 8, 1, true).rotateY(Math.PI / 8).translate(0, 2.22, 0), 0xffffff), cyl(.025, 2.7, 0, 1.35, 0, 0x7a5532)]), um, cells, 240 * k, up, true, 160));
     const board = mergeGeometries([1, -1].flatMap(s => [box(.6, 1, .03, 0, .5, 0, 0x4a3018).rotateX(s * -.17).translate(0, 0, s * .17), box(.5, .84, .012, 0, .53, s * .017, 0x16201b).rotateX(s * -.17).translate(0, 0, s * .17), ...[.86, .74, .66, .58, .5, .42, .34, .26].map((y, i) => box(i ? .22 + .16 * rnd(i, s) : .26, i ? .014 : .045, .004, i ? -.04 : 0, y, s * .025, i ? 0x9ba39c : 0xe8e4d4).rotateX(s * -.17).translate(0, 0, s * .17))]));
-    G.add(tiled(boards, board, vm, cells, 110 * k, up, true, 160));
-    const leaf = (r, h, y) => { const g = new T.ConeGeometry(r, h, 9, 5).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)], q = .82 + .36 * rnd(v[0].toFixed(3) * 9, v[1].toFixed(3) * 7, v[2].toFixed(3) * 5); p.setXYZ(i, v[0] * q, v[1], v[2] * q); } g.computeVertexNormals(); const n = p.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const s = .6 + .6 * rnd(i / 3 | 0, 2); a.set([.045 * s, .1 * s, .035 * s], i * 3); } g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.translate(0, y, 0); };
-    G.add(tiled(pots, mergeGeometries([paint(new T.CylinderGeometry(.22, .16, .42, 12).translate(0, .21, 0), 0x4b4a47), cyl(.19, .02, 0, .41, 0, 0x2a2019, 10), leaf(.25, .95, .87)]), patch(std({vertexColors: true}), {k: 'po', c: 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.88),snow*.45*step(.5,ns(vW.xz*14.+vW.y*9.)));xE=diffuseColor.rgb*lampL(.6)*1.2;'}), cells, 120 * k, up, true, 160));
+    this.out = new T.Group(); G.add(this.out); this.out.add(tiled(boards, board, vm, cells, 110 * k, up, true, 160));
+    const leaf = (r, h, y) => { let g = new T.ConeGeometry(r, h, 16, 9), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)], q = (.84 + .3 * rnd(Math.round(v[0] * 1e3), Math.round(v[1] * 1e3), Math.round(v[2] * 1e3))) * (1 + .35 * Math.sin(Math.PI * Math.min(1, .5 + v[1] / h))); p.setXYZ(i, v[0] * q, v[1], v[2] * q); } g.computeVertexNormals(); g = g.toNonIndexed(); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const s = .9; a.set([.045 * s, .1 * s, .035 * s], i * 3); } g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.translate(0, y, 0); };
+    G.add(tiled(pots, mergeGeometries([paint(new T.CylinderGeometry(.22, .16, .42, 12).translate(0, .21, 0), 0x4b4a47), cyl(.19, .02, 0, .41, 0, 0x2a2019, 10), leaf(.25, .95, .87)]), patch(std({vertexColors: true}), {k: 'po', c: 'if(diffuseColor.g>diffuseColor.r*1.5){float n=ns(vW.xy*48.)*.35+ns(vW.zy*53.+7.)*.35+ns(vW.xz*61.+3.)*.3,f=smoothstep(.025,.006,fwidth(vW.y));diffuseColor.rgb*=mix(.85,.25+1.35*n*n+.35*n,f);}diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.88),snow*.45*step(.5,ns(vW.xz*14.+vW.y*9.)));xE=diffuseColor.rgb*lampL(.6)*1.2;'}), cells, 120 * k, up, true, 160));
+    this.clutter = new Clutter(); G.add(this.clutter.group); await this.clutter.street({D, tr, gs, zat, lift, up, patch, std, cells, solid, take, hit, lane, k, rest, mobile});
     occ.clear(); this.at = {gr, sg, B, boards, pots, tab}; this.n = {stops: this.stops, lamps: this.lamps, board: this.board, hydrants: hy.length, meters: pk.length, tickets: tk.length, chargers: ev.length, bollards: bo.length, manholes: this.manholes, drains: gr.length, signs: this.signs, bikes: B.length, boards: boards.length, pots: pots.length, tables: tab.length};
   }
   // zahrádky jen od dubna do října, za tepla, přes den a večer (odhad, ne skutečný stav)
-  set(month, temp, hour, rain) { this.season.visible = month > 3 && month < 11 && temp > 11 && hour > 8 && hour < 23 && !rain; }
+  set(month, temp, hour, rain) { if (this.out) this.out.visible = hour > 7.5 && hour < 22; this.season.visible = month > 3 && month < 11 && temp > 11 && hour > 8 && hour < 23 && !rain; this.clutter?.set(month, temp, hour, rain); }
 }

@@ -1,0 +1,27 @@
+// Nejjasnější hvězdy na skutečných místech oblohy: rektascenze a deklinace (J2000), otočení podle hvězdného času.
+import * as T from 'three';
+
+// rektascenze v hodinách, deklinace ve stupních, hvězdná velikost, odstín (-1 modrá, 1 oranžová)
+const S = [6.752, -16.72, -1.46, -.6, 14.261, 19.18, -.05, 1, 18.616, 38.78, .03, -.5, 5.278, 46, .08, .3, 5.242, -8.2, .13, -.8, 7.655, 5.22, .34, .1, 5.919, 7.41, .5, 1, 19.846, 8.87, .77, 0, 4.599, 16.51, .85, 1, 13.42, -11.16, .97, -.9, 16.49, -26.43, 1, 1, 7.755, 28.03, 1.14, .7, 22.961, -29.62, 1.16, 0, 20.69, 45.28, 1.25, -.4, 10.139, 11.97, 1.35, -.6, 7.577, 31.89, 1.58, -.3, 5.418, 6.35, 1.64, -.9, 5.438, 28.61, 1.65, -.6, 5.604, -1.2, 1.69, -.9, 5.679, -1.94, 1.77, -.9, 12.9, 55.96, 1.77, -.2, 11.062, 61.75, 1.79, .6, 3.405, 49.86, 1.79, .3, 7.14, -26.39, 1.84, .3, 13.792, 49.31, 1.86, -.7, 5.992, 44.95, 1.9, 0, 6.629, 16.4, 1.93, 0, 6.378, -17.96, 1.98, -.9, 9.46, -8.66, 1.98, .9, 2.53, 89.26, 1.98, .3, 2.12, 23.46, 2, .8, .726, -17.99, 2.02, .7, 1.162, 35.62, 2.05, 1, .14, 29.09, 2.06, -.5, 5.796, -9.67, 2.09, -.8, 14.845, 74.16, 2.08, .9, 17.582, 12.56, 2.08, 0, 3.136, 40.96, 2.12, -.4, 11.818, 14.57, 2.13, 0, 20.371, 40.26, 2.23, .4, 15.578, 26.71, 2.23, 0, .675, 56.54, 2.24, .8, 5.533, -.3, 2.23, -.9, 17.943, 51.49, 2.23, 1, 13.399, 54.93, 2.27, 0, .153, 59.15, 2.28, .2, 2.065, 42.33, 2.26, .8, 11.031, 56.38, 2.37, 0, 11.897, 53.69, 2.44, 0, .945, 60.72, 2.47, -.6, 21.736, 9.88, 2.39, 1, 23.079, 15.21, 2.49, -.3, 23.063, 28.08, 2.42, .9, 21.31, 62.59, 2.51, 0, 20.77, 33.97, 2.46, .6, 14.75, 27.07, 2.37, .6, 3.038, 4.09, 2.53, 1, 10.333, 19.84, 2.08, .6, 11.235, 20.52, 2.56, 0, 1.43, 60.24, 2.68, 0, 1.911, 20.81, 2.64, 0, 18.921, -26.3, 2.05, -.6, 18.403, -34.38, 1.85, -.3, 15.283, -9.38, 2.61, -.6, 14.848, -16.04, 2.75, 0, 3.791, 24.11, 2.87, -.7, 3.819, 24.05, 3.63, -.6, 3.747, 24.11, 3.7, -.6, 3.763, 24.37, 3.87, -.6, 3.772, 23.95, 4.18, -.6, 4.33, 15.63, 3.65, .6, 4.477, 15.87, 3.4, 0, 4.477, 19.18, 3.53, .6, 5.627, 21.14, 3, -.6, 4.95, 33.17, 2.69, .9, 5.109, 41.23, 3.18, -.6, 3.964, 40.01, 2.89, -.6, 3.902, 31.88, 2.85, -.6, 3.715, 47.79, 3.01, -.6, 1.907, 63.67, 3.38, -.6, 12.257, 57.03, 3.31, 0, 15.345, 71.83, 3.05, 0, 19.512, 27.96, 3.08, .8, 19.749, 45.13, 2.87, -.4, 19.771, 10.61, 2.72, 1, 18.835, 33.36, 3.45, -.4, 18.982, 32.69, 3.24, -.4, 5.919, 37.21, 2.62, 0, 6.383, 22.51, 2.88, .9, 7.335, 21.98, 3.53, 0, 7.45, 8.29, 2.9, -.6, 6.732, 25.13, 2.98, .7, 9.764, 23.77, 2.98, .3, 10.122, 16.76, 3.52, 0, 12.694, -1.45, 2.74, 0, 13.036, 10.96, 2.83, .6, 16.503, 21.49, 2.77, .6, 16.688, 31.6, 2.81, .3, 17.244, 24.84, 3.14, 0, 16.005, -22.62, 2.32, -.8, 16.091, -19.81, 2.62, -.8, 5.585, 9.93, 3.4, -.8, 5.588, -5.91, 2.77, -.8];
+
+export class Stars {
+  constructor(sky, clouds) {
+    const n = S.length / 4, N = n + 520, p = new Float32Array(N * 3), m = new Float32Array(N * 2); let z = 7; const rnd = () => (z = z * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < N; i++) { let a, d, g, c; if (i < n) { [a, d, g, c] = S.slice(i * 4, i * 4 + 4); a *= Math.PI / 12; d *= Math.PI / 180; } else { a = rnd() * 2 * Math.PI; d = Math.asin(rnd() * 2 - 1); g = 5.3 - 1.9 * rnd() ** 3; c = rnd() * 1.4 - .8; } p.set([Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)], i * 3); m.set([g, c], i * 2); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('m', new T.BufferAttribute(m, 2));
+    this.u = {rot: {value: new T.Matrix3()}, k: {value: 0}, md: sky.md, off: sky.off, cloud: sky.cloud, fz: sky.fz, tCl: sky.tCl, pr: {value: 1}};
+    // bez hloubky a hned po obloze, město je tak překreslí; alfu nechat, nese značku pro odrazy
+    this.mesh = new T.Points(g, new T.ShaderMaterial({uniforms: this.u, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
+      vertexShader: `uniform mat3 rot;uniform float k,cloud,fz,pr;uniform vec3 md;uniform vec2 off;attribute vec2 m;varying vec3 c;${clouds}
+      void main(){vec3 v=rot*position;float y=max(v.y,.001),f=pow(2.512,-m.x)*k*exp(-(.25+fz*1.5)/(y+.04))*step(.01,v.y)*step(dot(v,md),.99995);vec2 q=v.xz/(y+.12)*1.5;f*=1.-min(1.,(cov(q+off)+cov(q*1.05+off)+cov(q*1.11+off))*3.);
+       c=mix(vec3(1.),m.y>0.?vec3(1.15,.86,.6):vec3(.75,.9,1.25),abs(m.y))*min(pow(f,.62)*1.9,3.2);gl_PointSize=pr*(1.6+2.2*smoothstep(3.,-1.,m.x));gl_Position=f<1e-4?vec4(2.,2.,2.,1.):projectionMatrix*mat4(mat3(viewMatrix))*vec4(v*50.,1.);}`,
+      fragmentShader: 'varying vec3 c;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(c*smoothstep(1.,.25,r),1.);}'}));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = -.9; this.mesh.onBeforeRender = r => { this.u.pr.value = r.getPixelRatio(); };
+  }
+  // hvězdný čas a zeměpisná šířka města, x východ, y nahoru, z jih
+  set(ms, alt, cloud, md) {
+    const t = Math.min(1, Math.max(0, (-.1 - alt) / .17)); this.mesh.visible = t > 0 && cloud < .97; if (!this.mesh.visible) return; this.u.k.value = t * t * (1 - .45 * Math.max(0, md.y));
+    const l = ((280.46062 + 360.98564737 * (ms / 864e5 + 2440587.5 - 2451545) + 14.4741) % 360) * Math.PI / 180, f = 48.97475 * Math.PI / 180, s = Math.sin(l), c = Math.cos(l), F = Math.sin(f), G = Math.cos(f);
+    this.u.rot.value.set(-s, c, 0, G * c, G * s, F, F * c, F * s, -G);
+  }
+}

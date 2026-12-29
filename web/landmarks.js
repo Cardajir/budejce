@@ -1,5 +1,6 @@
 // Známé domy mimo náměstí, vymodelované podle fotografií. Stejná stavebnice (Kit) a materiály jako square.js.
 // Místo a půdorys jsou z mapy, výšky z ČÚZK a z fotografií, drobná výzdoba odhadem od oka.
+import {pause} from './pace.js';
 import {Kit, M, hex, mix, arch, rect, statue, text, face, trim, bands, slope, urn, obelisk, xy, site, balustrade, crest, finial, cols, along, frustum, hip} from './kit.js';
 import {Lods} from './lod.js';
 import jirsik from './lm/jirsik.js';
@@ -281,8 +282,11 @@ function waterTower(K, z) {
 const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], ...[jirsik, lannova3, lannova45, lannova57, lannova55, prior, solnice, masnekramy, klaster, divadlo, slavie, justice, kohinoor, arena, stadion, mercury, zelena, husova, resslova, lannuv, skuherskeho, rijna, matice, fara, vtp, campus, zsf, sumava, vltava, prazske, elektrarna, cevak, senovazne, teplarna, poliklinika, sochy, lidicka].flat()];
 export class Landmarks {
   constructor(o) {
-    Object.assign(this, o); const b = this.bld.b; this.solids = [];
-    for (const [{A, u: [ux, uy], box: [u0, u1, d0, d1], solid, flat = [], gone = []}] of SITES) {
+    Object.assign(this, o); this.solids = [];
+  }
+  async find() {
+    const b = this.bld.b; for (const [{A, u: [ux, uy], box: [u0, u1, d0, d1], solid, flat = [], gone = []}] of SITES) {
+      await pause();
       for (let i = 0; i < b.st.length; i++) { const x = b.c[i * 2] / 100 - A[0], y = b.c[i * 2 + 1] / 100 - A[1], u = x * ux + y * uy, d = x * uy - y * ux; if (u > u0 && u < u1 && d > d0 && d < d1) { this.bld.own.add(i); (this.bld.lm ??= new Set()).add(i); } }
       // přístavek, kterému výškopis přičetl výšku věže: nejbližší dům k [x, y] dostane výšku h a rovnou střechu
       for (const [x, y, h, deck] of flat) { let m = 9, k = -1; for (let i = 0; i < b.st.length; i++) { const d = Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y); if (d < m && !this.bld.own.has(i)) { m = d; k = i; } } if (k >= 0) { if (deck) (this.bld.deck ??= new Set()).add(k); b.eave[k] = b.base[k] + h * 100; b.st[k] = 16; for (let v = this.bld.VI[k]; v < this.bld.VI[k] + b.nv[k]; v++) b.rv[v * 3 + 2] = 0; } }
@@ -294,6 +298,6 @@ export class Landmarks {
   }
   *near(x, y) { for (const q of this.solids) if (Math.abs(q[0] - x) + Math.abs(q[1] - y) < 30) yield q; }
   // z dálky stojí jen hmota domů, celý dům se postaví, až je kamera na dohled (lod.js)
-  build() { this.lod = new Lods(this.world, this.sqr.mats, 280); for (const [S, make] of SITES) this.lod.add(make, Math.min(...S.at.map(u => this.zat(...xy(S, u, 5)))) + .12); }
+  async build() { this.lod = new Lods(this.world, this.sqr.mats, 280); for (const [S, make] of SITES) await pause(), this.lod.add(make, Math.min(...S.at.map(u => this.zat(...xy(S, u, 5)))) + .12); }
   update(cam, reach, force) { return this.lod.update(cam, reach, force); }
 }

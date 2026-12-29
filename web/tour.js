@@ -1,9 +1,10 @@
 // Automatická prohlídka: pomalé záběry na skutečná místa s tím, co se tam podle času právě děje.
 import * as T from 'three';
+import {shot} from './sights.js';
 const mk = (t, s, c) => { const e = document.createElement(t); if (s != null) e.textContent = s; if (c) e.className = c; return e; }, pl = (n, a, b, c) => n + ' ' + (n == 1 ? a : n > 1 && n < 5 ? b : c), D = Math.PI / 180;
 
 export class Tour {
-  constructor(o) { Object.assign(this, o); this.on = false; this.el = document.getElementById('cap'); this.veil = document.getElementById('veil'); }
+  constructor(o) { Object.assign(this, o); this.on = false; this.el = document.getElementById('cap'); this.veil = document.getElementById('veil'); document.getElementById('nextt').onclick = () => { if (this.on && !(this.wait > 0)) this.next(); }; }
   // [název, text, cíl x, y, výška cíle, azimut od, do, vzdálenost od, do, výška kamery od, do, délka]
   shots() {
     const p = this.now(), bus = this.live().filter(b => !b.stand).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0], tr = this.rail.live.filter(b => Math.hypot(b.x - 1060, b.y) < 3500).sort((a, b) => a.stand - b.stand)[0], S = this.places.list, op = S.filter(s => this.places.state(s, p).open).length, nx = this.rail.next(p, 1)[0], hm = t => `${(t / 60 | 0) % 24}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -12,11 +13,15 @@ export class Tour {
       ['České Budějovice', `Podle jízdních řádů jede právě ${pl(this.live().length, 'vůz', 'vozy', 'vozů')} MHD${(n => n ? ' a ' + pl(n, 'vlak', 'vlaky', 'vlaků') : '')(this.rail.live.filter(b => !b.stand).length)}.`, 60, 40, 10, 215, 250, 900, 620, 420, 250, 13],
       ['Náměstí Přemysla Otakara II.', 'Čtvercové náměstí má stranu 133 metrů a uprostřed Samsonovu kašnu.', 16, -22, 5, 150, 205, 118, 96, 44, 34, 13],
       ['Černá věž', 'Věž je vysoká 72 metrů. Hodiny ukazují aktuální čas modelu.', 117, 86, 44, 255, 300, 105, 88, 62, 52, 11],
+      shot('Bílá věž a klášterní kostel'),
       bus && ['Linka ' + bus.l.line, `Jede ve směru ${bus.l.to}. Poloha je podle jízdního řádu.`, bus, 12],
       ['Obchody a podniky', `Otevřeno má podle údajů v mapě právě ${pl(op, 'podnik', 'podniky', 'podniků')} z ${S.filter(s => s.h).length}, u kterých otevírací dobu známe.`, 420, 20, 6, 262, 285, 150, 90, 42, 30, 11],
-      ['Hlavní nádraží', nx ? `Další vlak odjíždí v ${hm(nx[0])}: ${nx[1][1]} ${nx[1][0]}, ${nx[1][4]}. ${line('Nádraží')}` : line('Nádraží'), 1055, -50, 8, 60, 100, 190, 120, 58, 36, 13],
+      shot('Jirsíkův národní dům'),
+      ['Hlavní nádraží', nx ? `Další vlak odjíždí v ${hm(nx[0])}: ${nx[1][1]} ${nx[1][0]}, ${nx[1][4].replace(/\.$/, '')}. ${line('Nádraží')}` : line('Nádraží'), 1055, -50, 8, 60, 100, 190, 120, 58, 36, 13],
       tr && [`${tr.t[1]} ${tr.t[0]}`, `${tr.t[3]} – ${tr.t[4]}, podle ročního jízdního řádu.`, tr, 12],
+      shot('Jihočeské muzeum'), shot('Jihočeské divadlo'),
       ['Soutok Malše a Vltavy', 'Tady se Malše vlévá do Vltavy.', -150, -330, 3, -60, -15, 210, 160, 70, 44, 12],
+      shot('Budvar aréna'), shot('Fotbalový stadion'), shot('Dlouhý most'), shot('Vodní elektrárna'),
       ['Sídliště Máj', 'Výšky domů jsou z laserového měření ČÚZK.', -2750, 1150, 12, 300, 340, 420, 330, 190, 130, 12],
     ].filter(Boolean);
   }

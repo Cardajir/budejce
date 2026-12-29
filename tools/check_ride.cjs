@@ -5,7 +5,7 @@ const mt = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'applicatio
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(new URL(q.url, 'http://x').pathname); try { const f = path.join(root, u == '/' ? 'index.html' : u), b = fs.readFileSync(f); r.writeHead(200, {'content-type': mt[path.extname(f)] || 'application/octet-stream'}); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0, async () => {
   const b = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), p = await b.newPage({viewport: {width: 300, height: 200}}); p.on('pageerror', e => console.log('CHYBA', e.message));
   await p.route('https://cdn.jsdelivr.net/npm/three@0.186.0/**', r => r.fulfill({path: r.request().url().replace('https://cdn.jsdelivr.net/npm/three@0.186.0', three), contentType: 'text/javascript'})); await p.route('https://fonts.g*/**', r => r.abort());
-  await p.goto(`http://localhost:${srv.address().port}/?test&nopost`); await p.waitForFunction('window.city', {timeout: 90000});
+  await p.goto(`http://localhost:${srv.address().port}/?test&nopost`); await p.waitForFunction('window.city', null, {timeout: 240000});
   const o = await p.evaluate(([part, parts, R]) => {
     const c = city, w = c.walk; c.ren.setAnimationLoop(null); w.enter(0, 0); c.tr.cars.length = 0; w.live = () => []; const bad = []; let km = 0, roads = 0, spots = 0; const traps = [];
     c.NET.roads.forEach((r, i) => {

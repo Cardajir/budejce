@@ -1,5 +1,6 @@
 // Vozidla: skutečné typy MHD Českých Budějovic a 30 nejprodávanějších osobních aut v Česku (2025).
 // Osa z míří dopředu, pravý bok vozu je na straně -x. Rozměry jsou v metrech.
+import {pause} from './pace.js';
 import {freeTex, part} from './mem.js';
 import * as T from 'three';
 import {mergeGeometries, mergeVertices, toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -34,7 +35,7 @@ export function busType(line, kind, seed) {
 }
 
 export const POLE = 6.3;   // délka sběrače
-const RED = '#d3202b', DARK = '#15171a', WHITE = '#eceae4';
+const RED = '#bb1d27', DARK = '#15171a', WHITE = '#eceae4';
 const W = 2.55, H = 3.05;
 // písmeno Q se na českých značkách nepoužívá, číslo proto nepatří žádnému skutečnému vozu
 const plate = b => '5CQ ' + (2100 + BUS.indexOf(b) * 137);
@@ -154,20 +155,20 @@ function busSkin(b, k) {
     const slats = (x0, x1, y0, y1, c) => { for (let y = y0; y < y1; y += .075) rr(c, x0, x1, y, y + .035, .01); };
     if (cit) {
       rr(GL, .24, W - .24, 2.3, 2.86, .06, 130); poly('rgba(0,0,0,.1)', [[.28, .8], [W - .28, .8], [W - .28, 2.25], [.28, 2.25]]); slats(1.45, 2.15, 1.5, 2.1, '#26292b'); slats(.4, 1.1, 1.72, 2.1, '#26292b'); rr('rgba(0,0,0,.28)', .95, 1.6, 1.0, 1.24, .1);
-      pair(x => { for (const [u, c] of [[.16, '#ff8a10'], [.31, '#e80d0d'], [.46, '#e80d0d']]) { both('#2a0c0d', 200, q => q.arc(x(u), .64, .068, 0, 7)); lamp(x(u), .64, .054, c); } both('#d9dcde', 200, q => q.arc(x(.61), .64, .05, 0, 7)); });
+      pair(x => { for (const [u, c] of [[.16, '#ff8a10'], [.31, '#e80d0d'], [.46, '#e80d0d']]) { both('#2a0c0d', 0, q => q.arc(x(u), .64, .068, 0, 7)); lamp(x(u), .64, .054, c); } both('#d9dcde', 200, q => q.arc(x(.61), .64, .05, 0, 7)); });
       seam([[.05, .76], [W - .05, .76], [W - .05, .775], [.05, .775]]);
     } else {
       const top = sor || s4 || uw ? 1.5 : 1.62; poly(DARK, sor ? [[0, 1.5], [.3, 1.36], [W / 2, 1.22], [W - .3, 1.36], [W, 1.5], [W, 2.86], [0, 2.86]] : [[.04, top - .06], [W - .04, top - .06], [W - .04, s4 ? 2.86 : 2.66], [.04, s4 ? 2.86 : 2.66]]);
       if (uw) { rr(GL, .24, W - .24, 2.28, 2.82, .06, 130); slats(.35, W - .35, 1.6, 2.2, '#2a2d30'); } else rr(GL, .24, W - .24, top + .08, 2.58, .08, 130);
-      if (s3 || cle) pair(x => { for (const [y, c] of [[.62, '#e80d0d'], [.79, '#ff8a10'], [.96, '#e80d0d'], [1.13, '#d9dcde']]) { both('#2a0c0d', 200, q => q.arc(x(.16), y, .078, 0, 7)); c[1] == 'd' ? both(c, 200, q => q.arc(x(.16), y, .06, 0, 7)) : lamp(x(.16), y, .062, c); } });
-      else pair(x => { poly('#160a0b', [[x(.05), .7], [x(.21), .7], [x(.21), 1.42], [x(.05), 1.42]], 200); poly('#e80d0d', [[x(.08), .98], [x(.12), .98], [x(.12), 1.38], [x(.08), 1.38]], 0); poly('#e80d0d', [[x(.15), 1.18], [x(.18), 1.18], [x(.18), 1.38], [x(.15), 1.38]], 0); poly('#ff8a10', [[x(.08), .84], [x(.18), .84], [x(.18), .94], [x(.08), .94]], 0); poly('#d9dcde', [[x(.08), .74], [x(.18), .74], [x(.18), .8], [x(.08), .8]], 200); });
+      if (s3 || cle) pair(x => { for (const [y, c] of [[.62, '#e80d0d'], [.79, '#ff8a10'], [.96, '#e80d0d'], [1.13, '#d9dcde']]) { both('#2a0c0d', 0, q => q.arc(x(.16), y, .078, 0, 7)); c[1] == 'd' ? both(c, 200, q => q.arc(x(.16), y, .06, 0, 7)) : lamp(x(.16), y, .062, c); } });
+      else pair(x => { poly('#160a0b', [[x(.05), .7], [x(.21), .7], [x(.21), 1.42], [x(.05), 1.42]], 0); poly('#e80d0d', [[x(.07), .98], [x(.125), .98], [x(.125), 1.39], [x(.07), 1.39]], 0); poly('#e80d0d', [[x(.145), 1.16], [x(.19), 1.16], [x(.19), 1.39], [x(.145), 1.39]], 0); poly('#ff8a10', [[x(.08), .84], [x(.18), .84], [x(.18), .94], [x(.08), .94]], 0); poly('#d9dcde', [[x(.08), .74], [x(.18), .74], [x(.18), .8], [x(.08), .8]], 200); });
       if (!b.trolley && b.id != '29BB') slats(.6, W - .6, .72, 1.05, '#4a0b0f');
       seam([[.3, .56], [W - .3, .56], [W - .3, .57], [.3, .57]]); seam([[.3, .56], [.312, .56], [.312, 1.4], [.3, 1.4]]); seam([[W - .3, .56], [W - .312, .56], [W - .312, 1.4], [W - .3, 1.4]]);
     }
     pair(x => lamp(x(.24), 2.92, .035, '#e80d0d')); text(b.no, W * .72, cit ? .47 : 1.22, .13, b.white ? '#a8860a' : '#e3c22e'); pic(.62, cit ? 1.35 : 1.2, .16, b.white ? RED : '#fff'); badge(W / 2, cit ? .5 : .46);
   });
-  g.fillStyle = b.white ? '#d9d7d0' : '#bd1f29'; g.fillRect(768, 660, 200, 364);   // střecha
-  g.fillStyle = b.white ? '#dcdad3' : '#cb222d'; g.fillRect(968, 660, 120, 364);
+  g.fillStyle = b.white ? '#cfcdc6' : '#a81b24'; g.fillRect(768, 660, 200, 364);   // střecha
+  g.fillStyle = b.white ? '#d2d0c9' : '#b41e28'; g.fillRect(968, 660, 120, 364);
   g.fillStyle = '#17191b'; g.fillRect(1088, 660, 120, 364); g.fillStyle = '#6f7377'; g.fillRect(1208, 660, 60, 364); g.fillStyle = '#b4b8bc'; g.fillRect(1268, 660, 60, 364);
   { const q = g.createLinearGradient(1360, 0, 1460, 0); q.addColorStop(0, '#9a9da0'); q.addColorStop(1, '#2b2e31'); g.fillStyle = q; g.fillRect(1328, 660, 160, 364); g.fillStyle = '#26292c'; g.fillRect(1488, 660, 120, 364); }   // měch, kapota nad čelním sklem
   const w = g.canvas.width, h = g.canvas.height, a = g.getImageData(0, 0, w, h), q = m.getImageData(0, 0, w, h).data;
@@ -271,6 +272,9 @@ function busSection(b, f0, f1, front, rear, far = false) {
   g.setAttribute('normal', new T.BufferAttribute(nr, 4, true)); g.setAttribute('buv', new T.BufferAttribute(Uint16Array.from(v.buv.array, q => Math.round(Math.min(1, Math.max(0, q)) * 65535)), 2, true)); return g;
 }
 
+// odraz okolí: nad obzorem nízký pás domů, pod ním vozovka; zespodu světla ubývá
+const SHINE = `{vec3 rw=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);float az=atan(rw.x,rw.z)*4.+vW.x*.04,hh=.1+.16*h1(vec2(floor(az),4.))*smoothstep(.5,.42,abs(fract(az)-.5)),e=.02+xR*.25;reflectedLight.indirectSpecular*=mix(1.05,mix(.3,.45,smoothstep(-.02,-.5,rw.y)),smoothstep(hh+e,hh-e,rw.y));reflectedLight.indirectDiffuse*=mix(.68,1.12,smoothstep(-.6,1.,inverseTransformDirection(normal,viewMatrix).y));}`;
+
 export class BusFleet {
   constructor(patch, std, U, lines, mobile, cap = 90, dest = []) {
     this.near = mobile ? 45 : 75; this.half = mobile ? .5 : 1; this.eye = new T.Vector3(1e9);
@@ -287,23 +291,23 @@ export class BusFleet {
     });
     const px = c.getImageData(0, 0, 1024, 3072).data, on = new Uint8Array(1024 * 3072); for (let i = 0; i < on.length; i++) on[i] = px[i * 4];
     const disp = freeTex(new T.DataTexture(on, 1024, 3072, T.RedFormat)); disp.generateMipmaps = true; disp.minFilter = T.LinearMipmapLinearFilter; disp.magFilter = T.LinearFilter; disp.anisotropy = 4; disp.needsUpdate = true; cv.width = 1;
-    this.types = BUS.map(b => {
+    this.types = []; this.todo = BUS.map(b => () => {
       const skin = {value: null}, mat = patch(std({}), {
-        k: 'bus', u2: {tSkin: skin, tDisp: {value: disp}, uB: {value: new T.Vector4(b.L, ...b.ax, ...(b.ax[2] ? [] : [-99]))}, uD: {value: new T.Vector4(...[0, 1, 2, 3].map(i => b.doors[i] ?? -99))}, uC: {value: new T.Vector4(...b.led, b.body == 'sor' ? 2.33 : 2.56)}, uJ: {value: new T.Vector2(b.joint ? -b.joint[1] / 2 : 0, b.joint ? (b.joint[1] - b.joint[0]) / 2 : 1)}}, vd: 'attribute vec2 buv;attribute float em;attribute vec4 inst,sway;uniform vec2 uJ;flat varying float vO;varying vec2 vU;varying vec3 vP;flat varying float vE;flat varying vec4 vI;flat varying vec3 vC;',
+        k: 'bus', u2: {tSkin: skin, tDisp: {value: disp}, uB: {value: new T.Vector4(b.L, ...b.ax, ...(b.ax[2] ? [] : [-99]))}, uD: {value: new T.Vector4(...[0, 1, 2, 3].map(i => b.doors[i] ?? -99))}, uC: {value: new T.Vector4(...b.led, b.body == 'sor' ? 2.33 : 2.56)}, uS: {value: new T.Color(...(b.body == 'sor' ? [.36, .012, .03] : [.05, .09, .2]))}, uJ: {value: new T.Vector2(b.joint ? -b.joint[1] / 2 : 0, b.joint ? (b.joint[1] - b.joint[0]) / 2 : 1)}}, vd: 'attribute vec2 buv;attribute float em;attribute vec4 inst,sway;uniform vec2 uJ;flat varying float vO;varying vec2 vU;varying vec3 vP;flat varying float vE;flat varying vec4 vI;flat varying vec3 vC;',
         v: 'vU=buv;vE=em;vI=inst;if(em>3.){float a=inst.w/.48,c=cos(a),s=sin(a);vec2 q=transformed.yz-vec2(.48,em-14.);transformed.yz=vec2(.48,em-14.)+vec2(q.x*c-q.y*s,q.x*s+q.y*c);}vP=transformed;vO=sway.w;if(em<-.5){float t=-em-1.,d=sway.z,a=d*t,x=transformed.x;vec2 q=vec2(0.,uJ.x+uJ.y)*(1.-t)*(1.-t)+vec2(0.,uJ.x)*2.*t*(1.-t)+vec2(-sin(d)*uJ.y,uJ.x-cos(d)*uJ.y)*t*t;transformed.x=q.x+x*cos(a);transformed.z=q.y-x*sin(a);}if(em<3.){transformed.y+=sway.x*transformed.z+sway.y*transformed.x;transformed.x-=sway.y*(transformed.y-.5);}\n#ifdef USE_INSTANCING\nvC=transpose(mat3(instanceMatrix))*(cameraPosition-instanceMatrix[3].xyz);\n#endif\n',
-        fd: `varying vec2 vU;varying vec3 vP;flat varying float vE;flat varying vec4 vI;flat varying vec3 vC;flat varying float vO;uniform sampler2D tSkin,tDisp;uniform vec4 uB,uD,uC;
+        fd: `varying vec2 vU;varying vec3 vP;flat varying float vE;flat varying vec4 vI;flat varying vec3 vC;flat varying float vO;uniform sampler2D tSkin,tDisp;uniform vec4 uB,uD,uC;uniform vec3 uS;
          // displej: vlevo číslo linky, vpravo cíl
          vec3 disp(vec2 u,float only){float n=only>.5?1.:.24;if(u.x<n){vec2 q=vec2((mod(vI.x,4.)+clamp(only>.5?u.x*.56+.22:u.x/n*.4+.3,0.,1.))/4.,(floor(vI.x/4.)+1.-u.y)/48.);return texture2D(tDisp,q).r*uC.rgb;}
           vec2 q=vec2((mod(vI.z,2.)+(u.x-n)/(1.-n))/2.,1./6.+(floor(vI.z/2.)+1.-u.y)*.0347222);return texture2D(tDisp,q).r*uC.rgb;}
          // jeden sloupec sedadel ve vzdálenosti x: opěradlo, sedák, cestující; w = krytí
-         vec4 seat(vec3 h,float r){float k=floor(h.z/.82),u=(h.z/.82-k)*.82,e=h1(vec2(k,r+vI.x)),y=h.y;vec4 o=vec4(0.);
-          if(u>.06+(y-.8)*-.12&&u<.15+(y-.8)*-.12&&y>.8&&y<1.42||u>.08&&u<.5&&y>.78&&y<.88)o=vec4(.05,.09,.2,1.);else if(u>.2&&u<.28&&y<.8)o=vec4(.1,.1,.11,1.);
-          if(e>.62){vec3 cl=mix(vec3(.12,.13,.17),mix(vec3(.4,.1,.09),vec3(.13,.22,.33),h1(vec2(k,r+3.))),h1(vec2(k,r+5.)));if(length(vec2(u-.27,(y-1.58)*.85))<.095)o=vec4(y>1.62?vec3(.12,.08,.05):vec3(.5,.34,.26),1.);else if(u>.13&&u<.4-(y-.88)*.12&&y>.88&&y<1.47)o=vec4(cl,1.);else if(u>.2&&u<.62&&y>.86&&y<1.)o=vec4(cl*.5,1.);}
+         vec4 seat(vec3 h,float r,float px){float k=floor(h.z/.82),u=(h.z/.82-k)*.82,e=h1(vec2(k,r+vI.x)),y=h.y;vec4 o=vec4(0.);
+          if(u>.06+(y-.8)*-.12&&u<.15+(y-.8)*-.12&&y>.8&&y<1.42||u>.08&&u<.5&&y>.78&&y<.88)o=vec4(uS*(.6+.5*smoothstep(.8,1.4,y)),1.);else if(u>.2&&u<.28&&y<.8)o=vec4(.1,.1,.11,1.);
+          if(e>.62){vec3 cl=mix(vec3(.12,.13,.17),mix(vec3(.4,.1,.09),vec3(.13,.22,.33),h1(vec2(k,r+3.))),h1(vec2(k,r+5.)));float hd=length(vec2(u-.27,(y-1.58)*.85));if(hd<.095+px)o=vec4(mix(vec3(.5,.34,.26),vec3(.12,.08,.05),smoothstep(-px,px,y-1.62+(u-.27)*.5)),smoothstep(.095+px,.095-px,hd));else if(u>.13&&u<.4-(y-.88)*.12&&y>.88&&y<1.47)o=vec4(cl,1.);else if(u>.2&&u<.62&&y>.86&&y<1.)o=vec4(cl*.5,1.);}
           return o;}
          // pohled skrz sklo do vozu
-         vec3 cabin(vec3 p,vec3 d,float fr,float hole){float s=sign(p.x);vec3 c;vec3 e=vec3(d.x>0.?1.2:-1.2,d.y>0.?2.42:.38,0.);float tx=(e.x-p.x)/(abs(d.x)<1e-4?1e-4:d.x),ty=(e.y-p.y)/(abs(d.y)<1e-4?1e-4:d.y),tz=fr>.5?9./max(abs(d.z),.01):1e3,t=min(min(tx,ty),tz);vec3 h=p+d*t;
-          if(t==ty)c=d.y>0.?mix(vec3(.5),vec3(1.4,1.36,1.25),step(abs(abs(h.x)-.55),.07)):vec3(.12,.125,.13);else if(t==tz)c=vec3(.16);else{float w=step(1.2,h.y)*step(h.y,2.45)*step(.07,abs(fract(h.z/1.42)-.5));c=mix(vec3(.34,.35,.36),mix(vec3(.95,1.05,1.15),vec3(.02,.025,.04),night),w);}
-          if(fr<.5){for(int i=3;i>=0;i--){float x=s*(i==0?.92:i==1?.48:i==2?-.48:-.92),q=(x-p.x)/d.x;if(q>0.&&q<t&&(i>0||hole<.5)){vec3 g=p+d*q;if(i==1||i==2){vec3 g2=p+d*((s*(i==1?.24:-.24)-p.x)/d.x);if(abs(fract(g2.z/1.64)-.5)<.012)c=vec3(.75,.55,.05);}vec4 o=seat(g,float(i)*7.);c=mix(c,o.rgb*(i==0?1.25:.9),o.w);}}}
+         vec3 cabin(vec3 p,vec3 d,float fr,float hole){float s=sign(p.x),px=distance(vW,cameraPosition)*.0014+.002;vec3 c;vec3 e=vec3(d.x>0.?1.2:-1.2,d.y>0.?2.42:.38,0.);float tx=(e.x-p.x)/(abs(d.x)<1e-4?1e-4:d.x),ty=(e.y-p.y)/(abs(d.y)<1e-4?1e-4:d.y),tz=fr>.5?9./max(abs(d.z),.01):1e3,t=min(min(tx,ty),tz);vec3 h=p+d*t;
+          if(t==ty)c=d.y>0.?mix(vec3(.5)*mix(1.,.42+.2*exp(-abs(h.z-p.z)*.3),night),vec3(1.4,1.36,1.25),smoothstep(.07+px,.07-px,abs(abs(h.x)-.55))):vec3(.09,.092,.095);else if(t==tz)c=vec3(.16);else{float w=smoothstep(1.2-px,1.2+px,h.y)*smoothstep(2.42+px,2.42-px,h.y)*smoothstep(.05-px,.05+px,.5-abs(fract(h.z/1.42)-.5));c=mix(vec3(.2,.205,.21)*(h.y>1.2?1.:.35+.5*max(h.y,0.)),mix(vec3(.95,1.05,1.15),vec3(.012,.014,.02),smoothstep(0.,.25,night)),w);}
+          if(fr<.5){for(int i=3;i>=0;i--){float x=s*(i==0?.92:i==1?.48:i==2?-.48:-.92),q=(x-p.x)/d.x;if(q>0.&&q<t&&(i>0||hole<.5)){vec3 g=p+d*q;if(i==1||i==2){vec3 g2=p+d*((s*(i==1?.24:-.24)-p.x)/d.x);if(abs(fract(g2.z/1.64)-.5)<.012)c=vec3(.75,.55,.05);}vec4 o=seat(g,float(i)*7.,px);c=mix(c,o.rgb*(i==0?1.25:.9)*mix(vec3(1.),vec3(.62,.54,.46)*(.4+.35*g.y),night),o.w);}}}
           else{float q=.85/max(abs(d.z),.05);vec3 g=p+d*q;if(d.z<0.&&q<t){vec2 b=vec2(g.x-.62,g.y);if(length((b-vec2(0.,1.78))*vec2(1.,.85))<.105)c=b.y>1.83?vec3(.1,.07,.05):vec3(.5,.35,.27);else if(abs(b.x)<.24-(b.y-1.3)*.08&&b.y<1.64)c=vec3(.1,.13,.2);else if(abs(b.x)<.17&&b.y>1.6&&b.y<1.95)c=vec3(.03);if(g.x<.18&&g.x>.14)c=vec3(.75,.55,.05);}
            q=.35/max(abs(d.z),.05);g=p+d*q;if(d.z<0.){if(g.y<1.2)c=vec3(.03);if(abs(length((g.xy-vec2(.62,1.24))*vec2(1.,1.7))-.22)<.016)c=vec3(.015);}}
           return c;}`,
@@ -315,17 +319,21 @@ export class BusFleet {
           else xR=.5;float f=(1.-uv.x)*uB.x;if(side>.5&&abs(vP.x)>1.1){vec3 a=abs(vec3(f)-uB.yzw);float m=min(a.x,min(a.y,a.z));if(length(vec2(m,vP.y-.48))<.6)discard;}
           float gl=smoothstep(.12,.42,t.a)*smoothstep(.78,.6,t.a)*sh,li=smoothstep(.2,.08,t.a);vec3 c=t.rgb;xE=vec3(0.);
           // špína od kol a prach dole na boku
-          float mud=sh*smoothstep(1.15,.35,vP.y+ns(vP.zy*vec2(3.,5.))*.35)*(.22+.2*ns(vP.zy*vec2(1.3,7.)+vI.x*5.));c=mix(c,vec3(.2,.18,.155),mud*(1.-gl));if(sh>.5){xR=mix(.24,.6,mud);xS=.055*(1.-mud);}
-          if(gl>.01){vec3 d=normalize(vP-vC);float fr=face;vec3 p=vP;if(fr<.5)p.x=sign(vP.x)*1.22;vec3 i=cabin(p,d,fr,hole);float nr=smoothstep(110.,45.,distance(vW,cameraPosition));i=mix(vec3(.17),i,nr);c=mix(c,i*mix(mix(.045,.15,hole),.02,night),gl);xE+=gl*i*vec3(1.,.95,.84)*night*mix(.55,.16,fr);xR=mix(xR,mix(.04,.7,hole),gl);xS=mix(xS,mix(.075,.02,hole),gl);}
+          float bk=face*step(vP.z,0.),dr=1.+.4*wet+.5*zima.z+.2*zima.x;vec2 mq=mix(vP.zy,vP.xy,face);float mud=sh*dr*(smoothstep(mix(1.15,1.7,bk),.35,vP.y+ns(mq*vec2(3.,5.))*.35)*(.22+.2*ns(mq*vec2(1.3,7.)+vI.x*5.))+.1*bk+.09*ns(vec2(mq.x*17.+vI.x*3.,mq.y*.8))*smoothstep(3.,1.,vP.y));mud=min(mud,.75);c=mix(c,mix(vec3(.17,.155,.135),vec3(.2,.195,.185),zima.z),mud*(1.-gl*.75)*(1.-li));if(sh>.5){xR=mix(.15,.62,mud);xS=.06*(1.-mud);}
+          if(gl>.01){vec3 d=normalize(vP-vC);float fr=face;vec3 p=vP;if(fr<.5)p.x=sign(vP.x)*1.22;vec3 i=cabin(p,d,fr,hole);float nr=smoothstep(110.,45.,distance(vW,cameraPosition));i=mix(vec3(.17),i,nr);c=mix(c,i*mix(mix(.045,.15,hole),.02,night),gl);xE+=gl*i*vec3(1.,.95,.84)*night*mix(.42,.16,fr);xR=mix(xR,mix(.04,.7,hole),gl);xS=mix(xS,mix(.075,.02,hole),gl);}
           if(face>.5&&sh>.5&&vP.z>0.&&vU.x<.187){vec2 q=(vP.xy-vec2(-.95,uC.w))/vec2(1.9,.3);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec3 d=disp(q,0.);c=d*.2+vec3(.005);xE=d*1.5;xR=.6;xS=.02;}}
           if(vE<.1&&vE>-.5&&vP.y>2.9){float g=ns(vP.xz*9.);c*=.85+.2*g;xR=.5;}
           c=mix(c,vec3(.86,.89,.93),snow*smoothstep(.75,.95,normalize(cross(dFdx(vW),dFdy(vW))).y)*.85*step(2.8,vP.y));
-          diffuseColor.rgb=c;xE+=c*lampL(1.)*.75*(1.-gl)+li*t.rgb*(t.b<.1&&t.g>.1?.05+night*.12:t.b<.3&&t.g<.1?night*.7+vI.y*1.5:.8+night*1.9);}`
+          diffuseColor.rgb=c;xE+=c*lampL(1.)*.75*(1.-gl)+li*t.rgb*(t.b<.1&&t.g>.1?.05+night*.12:t.b<.3&&t.g<.1?night*.95+vI.y*.8:.8+night*1.9);}`,
+        // každý plech a sklo sedí o chlup jinak, proto se v nich obloha a domy lámou
+        n: `if(vE>.1&&vE<.5&&vU.y>.355){float q=(1.-vU.x)*uB.x/1.42,k=floor(q);vec2 w=(vec2(h1(vec2(k,vI.x+3.)),h1(vec2(k,vI.x+8.)))-.5)*.03+(vec2(ns(vP.zy*vec2(1.6,2.3)),ns(vP.yz*vec2(2.1,1.4)+9.))-.5)*.035;normal=normalize(normal+(viewMatrix*vec4(0.,w.x,0.,0.)).xyz+cross(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)*w.y);}`,
+        l: SHINE
       });
+      { const f = mat.onBeforeCompile; mat.onBeforeCompile = s => { f(s); s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', T.ShaderChunk.shadowmap_vertex.replace(/directionalLightShadows\[ i \]\.shadowNormalBias/g, '(directionalLightShadows[i].shadowNormalBias+.3)')); }; }   // stín na vlastní karoserii se čte kus nad ní, jinak dělá pruhy
       const ends = b.joint ? [[0, b.joint[0], true, false], [b.joint[1], b.L, false, true]] : [[0, b.L, true, true]];
       const make = (e, far) => {
         const m = new T.InstancedMesh(busSection(b, ...e, far), mat, cap), [a, w] = [0, 1].map(() => new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(T.DynamicDrawUsage));
-        m.geometry.setAttribute('inst', a); m.geometry.setAttribute('sway', w); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = true; m.count = 0; this.group.add(m); return {m, a, w, c: (e[0] + e[1]) / 2, l: e[1] - e[0]};
+        m.geometry.setAttribute('inst', a); m.geometry.setAttribute('sway', w); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; this.group.add(m); return {m, a, w, c: (e[0] + e[1]) / 2, l: e[1] - e[0]};
       };
       return {b, skin, parts: ends.map(e => make(e, false)), far: ends.map(e => make(e, true))};
     });
@@ -335,9 +343,11 @@ export class BusFleet {
     const pole = mergeGeometries([tint(new T.TubeGeometry(bent, 14, .03, 6), z => z > -L * .42 ? '#b01c24' : '#d9b62a'), tint(new T.BoxGeometry(.05, .05, .24).translate(0, -.035, -L), () => '#1b1c1e'), tint(new T.BoxGeometry(.025, .06, .1).translate(0, -.06, -L + .09), () => '#8d6a35')]);
     this.poles = new T.InstancedMesh(pole, std({vertexColors: true, roughness: .5}), cap * 2); this.poles.frustumCulled = false; this.poles.castShadow = true; this.poles.count = 0; this.group.add(this.poles);
   }
+  async build() { for (const f of this.todo) { this.types.push(f()); await pause(); } this.todo = null; }   // typy po jednom, viz pace.js
+  dress(ty) { const s = this.types[ty].skin; s.value ??= busSkin(BUS[ty], this.half); }   // polep se kreslí, až když vůz vyjede
   begin(eye) { if (eye) this.eye.copy(eye); for (const t of this.types) for (const p of [...t.parts, ...t.far]) p.m.count = 0; this.poles.count = 0; }
   put(ty, part, M, line, brake, to = '', roll = 0, sway = [0, 0, 0, 0]) {
-    if (!this.types[ty].skin.value) this.types[ty].skin.value = busSkin(BUS[ty], this.half);   // polep se kreslí, až když vůz vyjede
+    this.dress(ty);
     const e = M.elements, v = this.eye, t = this.types[ty], p = (Math.hypot(e[12] - v.x, e[13] - v.y, e[14] - v.z) < this.near ? t.parts : t.far)[part], i = p.m.count; if (i >= this.cap) return; p.m.setMatrixAt(i, M); p.a.setXYZW(i, this.lines[line] ?? 0, brake, this.dest[to] ?? 47, roll % 3.01593); p.w.setXYZW(i, ...sway); p.m.count++;
   }
   pole(M) { const m = this.poles; if (m.count < this.cap * 2) m.setMatrixAt(m.count++, M); }

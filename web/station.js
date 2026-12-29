@@ -4,6 +4,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {tiled, box, cyl, thin} from './street.js';
 import {freeGeo} from './mem.js';
+import {STONE} from './railside.js';
 
 // střechy nástupišť z mapy domů, které nahrazuje zastřešení odsud: [číslo domu, osa střechy ax, ay, bx, by, šířka]
 export const ROOFS = [[30240, 1018, 18.4, 1056.3, -109.3, 6.4], [30241, 1033.4, 23.1, 1071.3, -105, 8], [30244, 1049.5, 28.2, 1087.3, -100.4, 8], [30246, 1065.8, 34.3, 1104.1, -95.2, 7.6]];
@@ -115,8 +116,8 @@ export class Station {
     let o = 0; for (let q = 0; q < R.n.length; q++) { const n = R.n[q]; if (R.c[q] == 16) { const p = []; for (let i = 0; i < n; i++) p.push([R.p[(o + i) * 2] / 100, R.p[(o + i) * 2 + 1] / 100]); const d = [p[0]]; for (let i = 1; i < n; i++) { const a = p[i - 1], b = p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); let e = R.fine(...a) || R.fine(...b); for (let k = 10; k < L && !e; k += 10) e = R.fine(a[0] + (b[0] - a[0]) * k / L, a[1] + (b[1] - a[1]) * k / L); const s = Math.ceil(L / (e ? 4 : 12)); for (let k = 1; k <= s; k++) d.push([a[0] + (b[0] - a[0]) * k / s, a[1] + (b[1] - a[1]) * k / s]); }
       for (let i = 1; i < d.length; i++) { const k = Math.floor((d[i][0] + d[i - 1][0]) / 2 / S) + ',' + Math.floor((d[i][1] + d[i - 1][1]) / 2 / S); (Z.get(k) || Z.set(k, []).get(k)).push([d[i - 1], d[i], d[Math.max(0, i - 2)], d[Math.min(d.length - 1, i + 1)]]); } } o += n; }
     this.Z = Z; this.S = S;
-    const mat = this.patch(this.std({side: T.DoubleSide}), {k: 'str', vd: 'attribute vec3 ru;varying vec3 vU;', v: 'vU=ru;', fd: 'varying vec3 vU;', c: `
-      vec3 c;if(vU.z>.5){vec2 q=vW.xz;float n=ns(q*19.),g=ns(q*7.),nr=smoothstep(.09,.025,length(fwidth(q)));vec2 gq=mat2(.8,.6,-.6,.8)*q*19.+vec2(ns(q*11.),ns(q*11.+7.))*2.4;float g1=h1(mod(floor(gq),289.));c=mix(vec3(.165,.145,.122),vec3(.125,.112,.085),smoothstep(.2,1.,vU.x))*(.86+.28*ns(q*.45))*(1.+((g1-.5)*.95+(g-.5)*.45)*nr);xR=.95;}
+    const mat = this.patch(this.std({side: T.DoubleSide}), {k: 'str', vd: 'attribute vec3 ru;varying vec3 vU;', v: 'vU=ru;', fd: STONE + 'varying vec3 vU;', c: `
+      vec3 c;if(vU.z>.5){vec2 q=vW.xz;float n=ns(q*19.),g=ns(q*7.),nr=smoothstep(.09,.025,length(fwidth(q)));vec2 sq=nr>0.?stone(mod(q,512.)*24.+(vec2(ns(q*31.),ns(q*31.+9.))-.5)*.9):vec2(.5,.3);float g1=.14+.72*sq.x-.5*(1.-smoothstep(0.,.45,sq.y));c=mix(vec3(.165,.145,.122),vec3(.125,.112,.085),smoothstep(.2,1.,vU.x))*(.86+.28*ns(q*.45))*(1.+((g1-.5)*.95+(g-.5)*.45)*nr);xR=.95;}
       else{float y=vU.y,h=smoothstep(.103,.112,y);c=mix(vec3(.14,.078,.045)*(.8+.45*ns(vec2(vU.x*3.,y*30.))),vec3(.42,.415,.41),h);xR=mix(.85,.22,h);xS=.3*h;
         // upevnění na pražci
         float t=abs(fract(vU.x/.6-.215)-.5);c*=mix(1.,.62,step(t,.12)*step(y,.05));}

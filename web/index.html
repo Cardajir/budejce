@@ -3,76 +3,85 @@
 <title>České Budějovice ve 3D</title>
 <meta name="claude:search" content="Interaktivní 3D model Českých Budějovic v prohlížeči. Město jde procházet, měnit denní dobu, sledovat trolejbusy a autobusy podle jízdního řádu a zobrazit odjezdy ze zastávek. Digitální dvojče města, 3D mapa, simulace MHD.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<meta name="description" content="Interaktivní 3D model Českých Budějovic se skutečným časem, počasím z předpovědi a MHD podle jízdního řádu.">
+<meta name="theme-color" content="#1b1413">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" id="ff" media="print" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
-:root{color-scheme:dark;--glass:rgba(27,20,19,.78);--ink:#fff8f1;--mut:#d3c5bb;--red:#d63426;--line:rgba(255,248,241,.16);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--vh:100vh}@supports(height:100dvh){:root{--vh:100dvh}}
+:root{color-scheme:dark;--on:#fff8f1;--inv:#241a18;--sol:#2b201e;--hov:rgba(58,43,40,.9);--ok:#8fdc9a;--no:#ff9c8f;--glass:rgba(27,20,19,.78);--ink:#fff8f1;--mut:#d3c5bb;--red:#d63426;--line:rgba(255,248,241,.16);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--vh:100vh}@supports(height:100dvh){:root{--vh:100dvh}}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--glass:rgba(255,250,245,.88);--ink:#241a18;--mut:#5c4a42;--line:rgba(36,26,24,.14);--inv:#fff8f1;--sol:#fff6ee;--hov:#fff;--ok:#1d6b32;--no:#a3271b}}@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){:root{--glass:var(--sol)}}@media(prefers-reduced-motion:reduce){#veil,#load{transition:none!important}}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#1b1413;color:var(--ink);font:16px/1.4 Overpass,system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1413;color:var(--on);font:16px/1.4 Overpass,system-ui,sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 button,summary,#stick{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}button,summary{touch-action:manipulation}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px;padding:0 14px;border-radius:10px}
-button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--on);outline-offset:1px;box-shadow:0 0 0 6px var(--red)}#places :focus-visible,#info :focus-visible,#wxp :focus-visible,#card :focus-visible{outline:3px solid var(--red);outline-offset:-2px;box-shadow:none}
 [hidden]{display:none!important}
-.g{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:14px}
+.g{color:var(--ink);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:14px}
 #head::before{content:"";position:fixed;left:0;right:0;top:0;height:calc(150px + var(--t));background:linear-gradient(rgba(16,11,10,.62),rgba(16,11,10,.4) 45%,transparent);z-index:-1}#head{z-index:0;position:fixed;left:calc(16px + var(--l));top:calc(14px + var(--t));text-shadow:0 1px 12px rgba(0,0,0,.65),0 0 3px rgba(0,0,0,.55);pointer-events:none}
 #head h1{margin:0;font-size:clamp(21px,3.4vw,32px);font-weight:800;line-height:1.05}
 #clock{font-size:clamp(38px,7vw,66px);font-weight:800;line-height:1.02;font-variant-numeric:tabular-nums}
 #sub{font-size:15px;max-width:calc(100vw - 170px)}
 #tools{position:fixed;right:calc(12px + var(--r));top:calc(12px + var(--t));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #places,#info{padding:6px;display:grid;width:min(300px,78vw)}
-#pl,#found{display:grid}#found button{line-height:1.3;padding-block:9px}#found small{display:block;margin:1px 0 0!important}.ok{color:#8fdc9a!important}.no{color:#ff9c8f!important}#conn{border-bottom:1px solid var(--line);margin-bottom:4px}#conn summary{padding:0 14px}#conn>div{position:relative;margin:0 6px 6px}#conn input{font:inherit;color:inherit;background:var(--line);border:0;border-radius:10px;padding:0 12px;height:44px;width:100%}#conn input::placeholder{color:var(--mut)}.row{display:flex;gap:6px}.row button:first-child{flex:1;background:var(--red);font-weight:700;text-align:center!important}.sug{position:absolute;left:0;right:0;top:46px;background:#2b201e;border-radius:10px;z-index:4;display:grid;box-shadow:0 8px 24px rgba(0,0,0,.5)}.trip{display:block;width:100%;padding:9px 10px;border-top:1px solid var(--line);border-radius:0;font-size:14px;line-height:1.35}.trip b{font-size:16px}.trip b span{font-weight:400;color:var(--mut);font-size:14px}.trip div{margin-top:5px}.trip .n{font-size:13px}.n.w{background:none}#cres p{margin:6px 10px;color:var(--mut);font-size:13px}#cx{position:fixed;left:50%;white-space:nowrap;transform:translateX(-50%);bottom:calc(84px + var(--b))}#snd[aria-pressed=true]{color:#8fdc9a}#shop{display:none}.walk #shop{display:block;font-size:14px;line-height:1.3}#found p{margin:8px 14px}#found small{color:var(--mut);margin-left:8px;font-size:13px}#q{font:inherit;color:inherit;background:var(--line);border:0;border-radius:10px;padding:0 12px;height:44px;margin-bottom:4px;width:100%}#q::placeholder{color:var(--mut)}#places{max-height:min(70vh,560px);overflow:auto}#places button{text-align:left}#places button:hover{background:var(--line)}
+#pl,#found{display:grid}#found button{line-height:1.3;padding-block:9px}#found small{display:block;margin:1px 0 0!important}.ok{color:var(--ok)!important}.no{color:var(--no)!important}#conn{border-bottom:1px solid var(--line);margin-bottom:4px}#conn summary{padding:0 14px}#conn>div{position:relative;margin:0 6px 6px}#conn input{font:inherit;color:inherit;background:var(--line);border:0;border-radius:10px;padding:0 12px;height:44px;width:100%}#conn input::placeholder{color:var(--mut)}.row{display:flex;gap:6px}.row button:first-child{flex:1;color:var(--on);background:var(--red)!important;font-weight:700;text-align:center!important}.sug{margin-top:4px;background:var(--sol);border-radius:10px;z-index:4;display:grid;box-shadow:0 8px 24px rgba(0,0,0,.5)}.trip{display:block;width:100%;padding:9px 10px;border-top:1px solid var(--line);border-radius:0;font-size:14px;line-height:1.35}.trip b{font-size:16px}.trip b span{font-weight:400;color:var(--mut);font-size:14px}.trip div{margin-top:5px}.trip .n{font-size:13px}.n.w{color:inherit;background:none}#cres p{margin:6px 10px;color:var(--mut);font-size:13px}#cx{position:fixed;left:50%;white-space:nowrap;transform:translateX(-50%);bottom:calc(84px + var(--b))}#snd[aria-pressed=true]{color:var(--ok)}#shop{display:none}.walk #shop{display:block;font-size:14px;line-height:1.3}#found p{margin:8px 14px}#found small{color:var(--mut);margin-left:8px;font-size:13px}#q{font:inherit;color:inherit;background:var(--line);border:0;border-radius:10px;padding:0 12px;height:44px;margin-bottom:4px;width:100%}#q::placeholder{color:var(--mut)}#places{max-height:min(70vh,560px);overflow:auto}#places button{text-align:left}#places button:hover{background:var(--line)}
 #bar{position:fixed;left:50%;bottom:calc(12px + var(--b));transform:translateX(-50%);width:min(780px,calc(100vw - 20px - var(--l) - var(--r)));padding:6px 8px;display:flex;align-items:center;gap:6px}
 #bar input{flex:1;accent-color:var(--red);height:44px;margin:0}
-#now.on{background:var(--red);font-weight:600}
+#now.on{color:var(--on);background:var(--red);font-weight:600}
 #card{position:fixed;left:calc(12px + var(--l));bottom:calc(84px + var(--b));width:min(340px,calc(100vw - 24px));padding:14px 16px;max-height:46vh;overflow:auto}
 #card h2{margin:0 40px 2px 0;font-size:20px;line-height:1.15}#card p{margin:4px 0;color:var(--mut);font-size:15px}
 #card ul{list-style:none;margin:8px 0 0;padding:0}#card li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
-#card li span:nth-child(2){flex:1}#card li b:last-child{font-variant-numeric:tabular-nums}
+#card li span:nth-child(2){flex:1}#card li b:last-child{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}#card li small{font-weight:400;color:var(--mut);font-size:14px;margin-right:8px}
 #x{position:absolute;right:6px;top:6px}
-.n{display:inline-block;background:var(--red);font-weight:800;min-width:28px;text-align:center;border-radius:6px;padding:2px 6px}
+.n{display:inline-block;color:var(--on);background:var(--red);font-weight:800;min-width:28px;text-align:center;border-radius:6px;padding:2px 6px}
 #lab{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 #lab>*{position:absolute;left:0;top:0;will-change:transform;white-space:nowrap}
 .bus{pointer-events:auto;min-height:0;min-width:0;padding:7px;border-radius:9px}.bus i{display:block;font-style:normal;background:var(--red);font-weight:800;font-size:15px;line-height:1;padding:6px 8px 4px;border-radius:7px;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .stop{pointer-events:auto;min-height:0;padding:8px;font-size:13px}.stop i{display:block;font-style:normal;background:#fff8f1;color:#241a18;font-weight:600;padding:3px 7px 1px;border-radius:5px}
 .stop small{display:block;font-weight:400;font-size:11px;line-height:1.25;max-width:190px;overflow:hidden;text-overflow:ellipsis}
 .n.a{background:#2f6fb5}.n.v,.train i{background:#1d5c46!important}.n.v{white-space:nowrap}button.place{pointer-events:auto;text-decoration:underline;text-underline-offset:3px;min-height:0;padding:6px}#tools:has(#places:not([hidden]),#info:not([hidden]),#wxp:not([hidden]))~:is(#walk,#help,#ask2){display:none!important}#tools:has(#places:not([hidden]))>button:not(#bp),#tools:has(#info:not([hidden]))>button:not(#bi),#tools:has(#wxp:not([hidden]))>button:not(#bw){display:none}#card li.go{cursor:pointer}#card li.go:hover{background:var(--line)}
-.dirs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.dirs button{min-height:40px;padding:4px 10px;font-size:14px;border:1px solid var(--line);text-align:left}.dirs [aria-pressed=true]{background:var(--ink);color:#241a18}
+.dirs{display:flex;overflow-x:auto;gap:6px;margin:8px -16px 2px;padding:2px 16px 4px;scrollbar-width:thin}.dirs button{flex:none;max-width:250px;padding:4px 10px;font-size:14px;border:1px solid var(--line);text-align:left}.dirs [aria-pressed=true]{background:var(--ink);color:var(--inv)}
 .place{font-weight:800;font-size:15px;text-shadow:0 0 6px #000,0 1px 3px #000}
 #load{position:fixed;inset:0;background:#8f2a20;display:grid;place-content:center;padding:calc(28px + var(--t)) calc(28px + var(--r)) calc(28px + var(--b)) calc(28px + var(--l));transition:opacity .7s;z-index:9}
 #load h1{font-size:clamp(36px,9vw,76px);line-height:1;margin:0 0 14px;font-weight:800}#load p{margin:0 0 18px;max-width:34em}#load button{background:#fff8f1;color:#8f2a20;font-weight:700;justify-self:start;margin-top:4px}
-#load div{height:8px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}#load i{display:block;height:100%;width:0;transition:width .3s;background:#fff8f1}
-#info,#wxp,#places,#card{overscroll-behavior:contain}#info{padding:12px 16px;width:min(360px,calc(100vw - 24px));font-size:15px;line-height:1.45;max-height:60vh;overflow:auto}#info p{margin:2px 0 10px}#info a{color:inherit;text-underline-offset:3px}#info details{border-top:1px solid var(--line)}#info summary,#conn summary{list-style:none;display:flex;align-items:center;min-height:44px;font-weight:600;cursor:pointer}summary::-webkit-details-marker{display:none}#info summary::after,#conn summary::after{content:"";margin-left:auto;margin-right:4px;width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}#info [open]>summary::after,#conn[open]>summary::after{transform:translateY(2px) rotate(225deg)}#info ul{list-style:none;margin:0 0 12px;padding:0}#info li{margin:0 0 8px;color:var(--mut)}#info li b,#info li a{color:var(--ink)}#full{background:var(--line);margin-top:6px}
-#walk{position:fixed;right:calc(12px + var(--r));bottom:calc(84px + var(--b));background:var(--red);font-weight:700;padding:3px 18px 0}
-#leave,#bike,#view,#stick,#street,#endt{display:none}
-#wxp{padding:14px 16px;width:min(330px,82vw);font-size:14px;max-height:60vh;overflow:auto}#wxp>b{font-size:20px}#wxp p{margin:4px 0 10px}#wxp button{border-radius:10px;padding:8px 12px;background:rgba(255,248,241,.12)}#wxp .hrs{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px 4px}#wxp .hrs button{flex:none;display:grid;justify-items:center;gap:2px;font-size:12px}#wxp .hrs b{font-size:17px}#wxp small{font-size:11px;max-width:74px;line-height:1.2;text-align:center}#wxp .sims{display:flex;flex-wrap:wrap;gap:6px}#wxp [aria-pressed=true]{background:var(--ink);color:#241a18;font-weight:700}
+#load div{height:8px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}#load i{display:block;height:100%;transform:scaleX(0);transform-origin:0 0;transition:transform .3s;background:#fff8f1}#ln{float:right;font-variant-numeric:tabular-nums}#load{grid-template-columns:min(100%,34em)}
+#info,#wxp,#places,#card{overscroll-behavior:contain}#info{padding:12px 16px;width:min(360px,calc(100vw - 24px));font-size:15px;line-height:1.45;max-height:60vh;overflow:auto}#info p{margin:2px 0 10px}#info a{color:inherit;text-underline-offset:3px}#info details{border-top:1px solid var(--line)}#info summary,#conn summary,#more summary{list-style:none;display:flex;align-items:center;min-height:44px;font-weight:600;cursor:pointer}summary::-webkit-details-marker{display:none}#info summary::after,#conn summary::after,#more summary::after{content:"";margin-left:auto;margin-right:4px;width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}#info [open]>summary::after,#conn[open]>summary::after,#more[open]>summary::after{transform:translateY(2px) rotate(225deg)}#info ul{list-style:none;margin:0 0 12px;padding:0}#info li{margin:0 0 8px;color:var(--mut)}#info li b,#info li a{color:var(--ink)}#full{background:var(--line);margin-top:6px}
+#more{border-top:1px solid var(--line)}#more summary{padding:0 14px}#more button{display:block;width:100%;line-height:1.3;padding-block:9px}#more small{display:block;color:var(--mut);font-size:13px}#tools>[aria-expanded=true]::after{content:"✕";content:"✕"/"";margin-left:10px;font-weight:600}#sub span{display:inline-block;margin-right:.3em}#sub span:not(:last-child)::after{content:","}.walk #sub .st::after{content:none!important}
+#walk,#bike{color:var(--on)!important}#walk{position:fixed;right:calc(12px + var(--r));bottom:calc(84px + var(--b));background:var(--red);font-weight:700;padding:3px 18px 0}
+#leave,#bike,#view,#stick,#street,#endt,#nextt{display:none}
+#wxp{padding:14px 16px;width:min(330px,82vw);font-size:14px;max-height:60vh;overflow:auto}#wxp>b{font-size:20px}#wxp p{margin:4px 0 10px}#wxp button{border-radius:10px;padding:8px 12px;background:var(--line)}#wxp .hrs{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px 4px}#wxp .hrs button{flex:none;display:grid;justify-items:center;gap:2px;font-size:12px}#wxp .hrs b{font-size:17px}#wxp small{font-size:12px;max-width:74px;line-height:1.2;text-align:center}#wxp .sims{display:flex;flex-wrap:wrap;gap:6px}#wxp [aria-pressed=true]{background:var(--ink);color:var(--inv);font-weight:700}
 #sh{border-top:1px solid var(--line)!important;width:100%}
-#veil{position:fixed;inset:0;background:#0c0908;opacity:0;pointer-events:none;transition:opacity .5s;z-index:1}#cap{position:fixed;left:24px;right:24px;bottom:calc(84px + var(--b));display:none;text-shadow:0 0 10px #000,0 1px 4px #000;z-index:2;pointer-events:none}#cap b{display:block;font-size:clamp(26px,5vw,44px);line-height:1.1;margin-bottom:6px}#cap span{display:block;max-width:560px;font-size:17px;line-height:1.4}
-.tour #tools,.tour #bar,.tour #walk,.tour #lab,.tour #card{display:none!important}.tour #cap{display:block}.tour #endt{display:block;position:fixed;right:calc(12px + var(--r));bottom:calc(16px + var(--b));z-index:3}
-.walk #walk,.walk #sub{display:none}@media(max-width:700px){.walk #bi,.walk #bt{display:none}}.walk #bike{display:block;position:fixed;right:calc(12px + var(--r));bottom:calc(138px + var(--b));background:var(--red);font-weight:700}body.ride #view{display:block;position:fixed;right:calc(12px + var(--r));bottom:calc(192px + var(--b))}.walk #leave{display:block;position:fixed;right:calc(12px + var(--r));bottom:calc(84px + var(--b))}
+#veil{position:fixed;inset:0;background:#0c0908;opacity:0;pointer-events:none;transition:opacity .5s;z-index:1}#cap{position:fixed;left:24px;right:24px;bottom:calc(84px + var(--b));display:none;text-shadow:0 0 10px #000,0 1px 4px #000;z-index:2;pointer-events:none}#cap::before{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(300px + var(--b));background:linear-gradient(transparent,rgba(16,11,10,.58) 60%);z-index:-1}#cap b{display:block;font-size:clamp(26px,5vw,44px);line-height:1.1;margin-bottom:6px}#cap span{display:block;max-width:560px;font-size:17px;line-height:1.4}
+.tour #tools,.tour #bar,.tour #walk,.tour #lab,.tour #card{display:none!important}.tour #cap{display:block}.tour #nextt{display:block;position:fixed;right:calc(182px + var(--r));bottom:calc(16px + var(--b));z-index:3}#nextt,#endt{font-weight:600}.tour #endt{display:block;position:fixed;right:calc(12px + var(--r));bottom:calc(16px + var(--b));z-index:3}
+.walk #walk,.walk #sub span:not(.st){display:none}.walk #sub{position:absolute;left:112px;top:3px;font-size:13px;font-weight:600;line-height:1.15;width:max-content;max-width:min(300px,calc(100vw - 268px))}.walk #sub .st{display:block}.walk:has(#sub .st) #where{top:calc(62px + var(--t))}@media(max-width:700px){.walk #bi,.walk #bt{display:none}}.walk #bike{display:block;position:fixed;right:calc(12px + var(--r));bottom:calc(138px + var(--b));background:var(--red);font-weight:700}body.ride #view{display:block;position:fixed;right:calc(12px + var(--r));bottom:calc(192px + var(--b))}.walk #leave{display:block;position:fixed;right:calc(12px + var(--r));bottom:calc(84px + var(--b))}
 #where{position:fixed;left:calc(17px + var(--l));top:calc(48px + var(--t));max-width:calc(100vw - 200px - var(--l) - var(--r));text-shadow:0 0 6px #000,0 1px 3px #000;pointer-events:none}.walk #street{display:block;font-weight:800;font-size:17px;line-height:1.15}
-#board{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(118px + var(--b));background:var(--ink);color:#241a18;font-weight:700;padding:3px 20px 0;width:max-content;max-width:calc(100vw - 32px);z-index:3}
-#pad,#help,#ask2{display:none}.fine #pad{position:fixed;right:calc(12px + var(--r));bottom:calc(142px + var(--b));display:grid;grid-template-columns:62px 48px 48px;gap:6px}#pad button{padding:3px 0 0;font-size:22px;font-weight:600;user-select:none;touch-action:none}#pad #tilt{font-size:15px}#spin{grid-column:1/4;height:44px;display:grid;place-items:center;padding-top:3px;font-size:15px;font-weight:600;cursor:grab;user-select:none;touch-action:none;border-radius:10px}#spin:active{cursor:grabbing;background:var(--red)}.g:hover:is(button){background:rgba(58,43,40,.9)}
+#board{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(118px + var(--b));background:var(--on);color:#241a18;font-weight:700;padding:3px 20px 0;width:max-content;max-width:calc(100vw - 32px);z-index:3}
+#pad,#help,#ask2{display:none}.fine #pad{position:fixed;right:calc(12px + var(--r));bottom:calc(142px + var(--b));display:grid;grid-template-columns:62px 48px 48px;gap:6px}#pad button{padding:3px 0 0;font-size:22px;font-weight:600;user-select:none;touch-action:none}#pad #tilt{font-size:15px}#spin{grid-column:1/4;height:44px;display:grid;place-items:center;padding-top:3px;font-size:15px;font-weight:600;cursor:grab;user-select:none;touch-action:none;border-radius:10px}#spin:active{cursor:grabbing;color:var(--on);background:var(--red)}.g:hover:is(button){background:var(--hov)}
 .fine #help{display:block;position:fixed;left:calc(12px + var(--l));bottom:calc(84px + var(--b));width:min(390px,calc(100vw - 220px));padding:12px 16px}#help h2{margin:0 36px 8px 0;font-size:17px;line-height:1.2}#hx{position:absolute;right:4px;top:2px}#help dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:5px 12px;font-size:14px;line-height:1.3}#help dt{font-weight:700}#help dd{margin:0;color:var(--mut)}
 .fine #ask2{display:block;position:fixed;left:12px;bottom:calc(84px + var(--b))}#card:not([hidden])~#help,#card:not([hidden])~#ask2,.tour #help,.tour #ask2,.tour #pad,.walk #pad{display:none!important}.walk #card:not([hidden])~#help:not([hidden]),.walk #card:not([hidden])~#ask2:not([hidden]){display:block!important}
 #tools:has(#places:not([hidden]),#info:not([hidden]),#wxp:not([hidden]))~#pad{display:none!important}.fine canvas{cursor:grab}.fine canvas:active{cursor:grabbing}.fine.walk canvas{cursor:crosshair}
 #hint{position:fixed;left:50%;top:38%;transform:translateX(-50%);margin:0;padding:14px 18px;width:min(420px,86vw);text-align:center;pointer-events:none}
 .walk #head h1{display:none}.walk #clock{font-size:34px}
-.walk #card li:nth-child(n+6){display:none}.walk #card{top:calc(98px + var(--t));bottom:auto;width:min(300px,calc(100vw - 190px));padding:10px 12px;max-height:44vh;font-size:14px}.walk #card h2{font-size:17px}.walk #card p{font-size:12px}.walk #card li{padding:4px 0;gap:8px}.walk #card .dirs{display:none}
+.walk #card li:nth-child(n+6){display:none}.walk #card{top:calc(98px + var(--t));bottom:auto;width:min(300px,calc(100vw - 190px));padding:10px 12px;max-height:44vh;font-size:14px}.walk #card h2{font-size:17px}.walk #card p{font-size:13px}.walk #card li{padding:4px 0;gap:8px}.walk #card .dirs{display:none}
 @media(pointer:coarse){.walk #stick{display:block;position:fixed;left:22px;bottom:calc(96px + var(--b));width:124px;height:124px;border-radius:50%;background:rgba(27,20,19,.38);border:2px solid rgba(255,248,241,.4);touch-action:none}#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,248,241,.8)}}
 @media(max-width:600px){#speed{padding:0 8px}#bar button{padding:0 10px}}
 @media(max-width:700px),(max-height:480px){#tools:has(#places:not([hidden]),#info:not([hidden]),#wxp:not([hidden]))~:is(#card,#bike,#view,#leave,#board,#cx,#hint,#stick,#help){display:none!important}}
 /* telefon: otevřený panel má celou šířku pod hodinami, ostatní tlačítka počkají; karta neleze pod „Projít se městem“ */
-@media(max-width:700px){#head h1{max-width:calc(100vw - 190px);white-space:nowrap}#places,#info,#wxp{width:calc(100vw - 24px - var(--l) - var(--r));max-height:calc(var(--vh) - 204px - var(--t) - var(--b))}#tools>#places,#tools>#info,#tools>#wxp{margin-top:40px}#card{bottom:calc(140px + var(--b))}#cx{left:calc(12px + var(--l));transform:none}
+@media(max-width:700px){#head h1{max-width:calc(100vw - 190px);white-space:nowrap}#places,#info,#wxp{width:calc(100vw - 24px - var(--l) - var(--r));max-height:calc(var(--vh) - 226px - var(--t) - var(--b))}#tools>#places,#tools>#info,#tools>#wxp{margin-top:62px}#card{bottom:calc(140px + var(--b))}#cx{left:calc(12px + var(--l));transform:none}
 .walk #card{top:calc(118px + var(--t));width:min(300px,calc(100vw - 112px));max-height:max(150px,min(44vh,calc(var(--vh) - 440px)))}}
 @media(pointer:coarse){.dirs button{min-height:44px}#hint{top:auto;bottom:calc(244px + var(--b));z-index:3}#board{bottom:calc(248px + var(--b))}.walk #cx{left:22px;bottom:calc(244px + var(--b));transform:none}.walk #cx:not([hidden])~:is(#board,#hint){bottom:calc(300px + var(--b))}#board:not([hidden])~#hint{display:none}
 .walk #ask2:not([hidden]){display:block;position:fixed;left:auto;right:calc(12px + var(--r));top:calc(168px + var(--t));bottom:auto;font-weight:700}.walk #help{display:block;position:fixed;left:calc(12px + var(--l));right:calc(12px + var(--r));bottom:calc(244px + var(--b));max-width:420px;padding:12px 16px;z-index:4}#hint:has(~#help:not([hidden])){display:none}#stick{left:calc(22px + var(--l))!important}}
 @media(pointer:coarse) and (min-width:701px) and (min-height:481px){.walk #ask2:not([hidden]){top:calc(272px + var(--t))}}
 /* telefon na šířku: tlačítka v řadě, aby nekryla ovládání při chůzi */
-@media(max-height:480px){#tools{flex-flow:row wrap;justify-content:flex-end;max-width:calc(100vw - 230px - var(--l) - var(--r))}#places,#info,#wxp{order:9;width:100%;max-height:calc(var(--vh) - 146px - var(--t) - var(--b))}#head h1{font-size:20px}#clock{font-size:34px}#sub{font-size:14px;max-width:210px}.walk #ask2:not([hidden]){top:calc(60px + var(--t))}#board,.walk #cx:not([hidden])~#board,#hint{bottom:calc(84px + var(--b));max-width:calc(100vw - 370px)}#cx{left:62%}#where{max-width:145px}.walk #cx{left:auto;right:calc(64px + var(--r));top:calc(64px + var(--t));bottom:auto}.walk #card{left:calc(165px + var(--l));top:calc(64px + var(--t));width:260px;max-height:calc(var(--vh) - 206px)}#card{max-height:calc(var(--vh) - 196px)}.walk #help{max-height:calc(var(--vh) - 156px);overflow:auto;bottom:calc(84px + var(--b));left:calc(160px + var(--l));right:auto}}
+@media(max-height:480px){#tools{flex-flow:row wrap;justify-content:flex-end;max-width:calc(100vw - 230px - var(--l) - var(--r))}#places,#info,#wxp{order:9;width:100%;max-height:calc(var(--vh) - 146px - var(--t) - var(--b))}#head h1{font-size:20px}#clock{font-size:34px}#sub{font-size:14px;max-width:210px}.walk #sub{font-size:12px;max-width:108px}.walk #ask2:not([hidden]){top:calc(60px + var(--t))}#board,.walk #cx:not([hidden])~#board,#hint{bottom:calc(84px + var(--b));max-width:calc(100vw - 370px)}#cx{left:62%}#where{max-width:145px}.walk #cx{left:auto;right:calc(64px + var(--r));top:calc(64px + var(--t));bottom:auto}.walk #card{left:calc(165px + var(--l));top:calc(64px + var(--t));width:260px;max-height:calc(var(--vh) - 206px)}#card{max-height:calc(var(--vh) - 196px)}.walk #help{max-height:calc(var(--vh) - 156px);overflow:auto;bottom:calc(84px + var(--b));left:calc(160px + var(--l));right:auto}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"}}</script>
 <!-- stahování začne hned a naráz, jinak by data čekala na moduly -->
+<link rel="modulepreload" href="pace.js">
+<link rel="modulepreload" href="unpack.js">
 <link rel="modulepreload" href="water.js">
+<link rel="modulepreload" href="reeds.js">
+<link rel="modulepreload" href="weather.js">
 <link rel="modulepreload" href="plots.js">
+<link rel="modulepreload" href="railside.js">
 <link rel="modulepreload" href="lawn.js">
 <link rel="modulepreload" href="beds.js">
 <link rel="modulepreload" href="garages.js">
@@ -85,13 +94,15 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/controls/OrbitControls.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="air.js">
+<link rel="modulepreload" href="stars.js">
 <link rel="modulepreload" href="bike.js">
-<link rel="modulepreload" href="bridges.js">
+<link rel="modulepreload" href="bridges.js"><link rel="modulepreload" href="rails.js">
 <link rel="modulepreload" href="buildings.js">
 <link rel="modulepreload" href="roofs.js">
 <link rel="modulepreload" href="cars.js">
 <link rel="modulepreload" href="cockpit.js">
 <link rel="modulepreload" href="controls.js">
+<link rel="modulepreload" href="cyclists.js">
 <link rel="modulepreload" href="dogs.js">
 <link rel="modulepreload" href="figures.js">
 <link rel="modulepreload" href="grass.js">
@@ -99,7 +110,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <link rel="modulepreload" href="halls.js">
 <link rel="modulepreload" href="retail.js">
 <link rel="modulepreload" href="civic.js">
-<link rel="modulepreload" href="horizon.js">
+<link rel="modulepreload" href="horizon.js"><link rel="modulepreload" href="fields.js">
 <link rel="modulepreload" href="lanes.js">
 <link rel="modulepreload" href="main.js">
 <link rel="modulepreload" href="mem.js">
@@ -118,10 +129,12 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <link rel="modulepreload" href="panes.js">
 <link rel="modulepreload" href="door.js">
 <link rel="modulepreload" href="sound.js">
+<link rel="modulepreload" href="ears.js">
 <link rel="modulepreload" href="square.js">
 <link rel="modulepreload" href="landmarks.js"><link rel="modulepreload" href="kit.js"><link rel="modulepreload" href="lod.js">
 <link rel="modulepreload" href="street.js">
 <link rel="modulepreload" href="tour.js">
+<link rel="modulepreload" href="sights.js">
 <link rel="modulepreload" href="traffic.js">
 <link rel="modulepreload" href="trains.js">
 <link rel="modulepreload" href="station.js">
@@ -133,6 +146,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <link rel="modulepreload" href="walk.js">
 <link rel="modulepreload" href="wall.js">
 <link rel="modulepreload" href="yard.js">
+<link rel="modulepreload" href="clutter.js">
 <link rel="modulepreload" href="lm/mercury.js">
 <link rel="modulepreload" href="lm/zelena.js">
 <link rel="modulepreload" href="lm/husova.js">
@@ -167,6 +181,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <link rel="modulepreload" href="lm/lannova57.js">
 <link rel="modulepreload" href="lm/masnekramy.js">
 <link rel="modulepreload" href="lm/prior.js">
+<link rel="modulepreload" href="lean.js">
 <link rel="modulepreload" href="lm/slavie.js">
 <link rel="modulepreload" href="lm/solnice.js">
 <link rel="modulepreload" href="lm/stadion.js">
@@ -177,18 +192,25 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <link rel="preload" as="fetch" crossorigin href="data/water.bin.gz">
 <link rel="preload" as="fetch" crossorigin href="data/lamps.bin.gz">
 <link rel="preload" as="fetch" crossorigin href="data/terrain.bin.gz">
-<link rel="preload" as="fetch" crossorigin href="data/detail.json">
+<link rel="preload" as="fetch" crossorigin href="data/detail.json.gz">
 <link rel="preload" as="fetch" crossorigin href="data/detail.bin.gz">
 <link rel="preload" as="fetch" crossorigin href="data/fine.bin.gz">
-<link rel="preload" as="fetch" crossorigin href="data/junctions.json">
-<link rel="preload" as="fetch" crossorigin href="data/net.json">
-<link rel="preload" as="fetch" crossorigin href="data/mhd.json">
+<link rel="preload" as="fetch" crossorigin href="data/trees2.bin.gz">
+<link rel="preload" as="fetch" crossorigin href="data/roofs.bin.gz">
+<link rel="preload" as="fetch" crossorigin href="data/level.bin.gz">
+<link rel="preload" as="fetch" crossorigin href="data/bridges.json">
+<link rel="preload" as="fetch" crossorigin href="data/trains.json">
+<link rel="preload" as="fetch" crossorigin href="data/river.json">
+<link rel="preload" as="fetch" crossorigin href="data/halls.json">
+<link rel="preload" as="fetch" crossorigin href="data/junctions.json.gz">
+<link rel="preload" as="fetch" crossorigin href="data/net.json.gz">
+<link rel="preload" as="fetch" crossorigin href="data/mhd.json.gz">
 <link rel="preload" as="fetch" crossorigin href="orto/m/all.webp">
 </head><body>
-<div id="load" role="status"><h1>České Budějovice</h1><p id="lt">Stahuju město…</p><div><i id="lp"></i></div></div>
+<div id="load" role="status"><h1>České Budějovice</h1><p><span id="ln" aria-hidden="true"></span><span id="lt">Stahuju město</span></p><div><i id="lp"></i></div></div>
 <div id="lab"></div>
 <div id="head"><h1>České Budějovice</h1><div id="clock">--:--</div><div id="sub"></div></div>
-<div id="tools"><button class="g" id="bp" aria-expanded="false">Hledat a místa</button><div class="g" id="places" hidden><input id="q" type="search" placeholder="Ulice, zastávka nebo obchod" aria-label="Hledat ulici, zastávku nebo obchod" autocomplete="off" enterkeyhint="search"><div id="found" aria-live="polite"></div>
+<div id="tools"><button class="g" id="bp" aria-expanded="false">Hledat a místa</button><div class="g" id="places" hidden><input id="q" type="search" placeholder="Ulice, zastávka, stavba, obchod" aria-label="Hledat ulici, zastávku, stavbu nebo obchod" autocomplete="off" enterkeyhint="search"><div id="found" aria-live="polite"></div>
 <details id="conn"><summary>Spojení MHD</summary><div><input id="cf" placeholder="Odkud (zastávka)" aria-label="Odkud" autocomplete="off"></div><div><input id="ct" placeholder="Kam (zastávka)" aria-label="Kam" autocomplete="off"></div><div class="row"><button id="cgo">Najít spojení</button><button id="csw" aria-label="Prohodit směr">⇅</button></div><div id="cres" aria-live="polite"></div></details><div id="pl"></div><button id="sh">Sdílet tento pohled</button></div><button class="g" id="bi" aria-expanded="false">O modelu</button><button class="g" id="bw" aria-expanded="false">Počasí</button><div class="g" id="wxp" hidden></div><button class="g" id="bt">Prohlídka</button><button class="g" id="snd" aria-pressed="false">Zvuk</button>
 <div class="g" id="info" hidden>
 <p>Čas a poloha slunce jsou skutečné. MHD a vlaky jedou podle jízdního řádu, ne podle GPS. Auta a lidé jsou simulace.</p>
@@ -212,6 +234,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <li><b>Řeka a mosty:</b> toky, jezy a mola jsou z mapy, hladiny a výšky mostů z měření ČÚZK.</li>
 <li><b>Železnice:</b> nástupiště, čísla kolejí, výhybky a místa návěstidel jsou z mapy.</li>
 <li><b>Okolí:</b> stavby, silnice, lesy a voda do 14 km jsou ze ZABAGED, druh plochy do 45 km z družicové mapy z roku 2021. Kopce, poloha a výška vysílače na Kleti a věží Temelína jsou skutečné.</li>
+<li><b>Pole:</b> obrysy polí a zahrádkářských kolonií ve městě jsou z OpenStreetMap. Plodina, směr řádků, stav porostu podle ročního období, záhony a dílce za hranicí města jsou odhad.</li>
 <li><b>Povrch:</b> letecký snímek určuje, kde je tráva, hlína a zpevněná plocha, a dává barvu střechám. Zblízka je zem složená z materiálů, ne ze snímku. Chodníky a pěšiny mimo ulice jsou z mapy.</li></ul></details>
 <details><summary>Podle fotografií</summary><ul>
 <li>Ručně vymodelované jsou radnice, Samsonova kašna, Černá věž, průčelí katedrály, dlažba a většina domů na náměstí. Asi deset domů, hlavně na východním konci jižní strany a v severozápadním rohu, fotografii nemá a vypadá jen přibližně.</li>
@@ -228,19 +251,21 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <li>Povrchy: stáří a praskliny asfaltu, výspravy, sůl a posyp, jinovatka, vlhkost chodníků, dlažba tam, kde ji mapa neuvádí, a snížené vjezdy.</li>
 <li>Ulice: tvary lamp, billboardy, zrcadla, zábradlí a texty směrových tabulí, značky u semaforů, vybavení před obchody, návěsy a věci ve dvorech hal. Barvy obchodních řetězců jsou přibližné.</li>
 <li><b>Provoz:</b> auta jezdí podle sčítání ŘSD z roku 2020 a denní doby. Počty aut podle druhu ulice, délky zelené a semafory, které v mapě chybí, jsou odhad.</li>
-<li><b>Auta:</b> barvy, stáří, značky, řidiči i zaparkovaná auta jsou smyšlené.</li>
-<li><b>Lidé a zvířata:</b> počet chodců je odhad podle hodiny, dne a počasí. Smyšlené je, kdo co nese, kdo kde čeká nebo sedí, i psi a ptáci.</li>
+<li><b>Auta:</b> barvy, stáří, podíl dodávek, špína a sůl, značky, řidiči i zaparkovaná auta jsou smyšlené.</li>
+<li><b>Lidé a zvířata:</b> počet chodců je odhad podle hodiny, dne a počasí. Smyšlené je, kdo co nese, kdo kde čeká nebo sedí, i psi, kočky a ptáci.</li>
+<li><b>Jezdci na kole a koloběžce:</b> simulace. Cyklostezky a ulice jsou z mapy, nikdo z jezdců není skutečný. Jejich počet je odhad podle hodiny, dne, teploty a srážek, v zimě jich jezdí málo.</li>
 <li><b>Vozy MHD:</b> obsazenost neznáme, lidé uvnitř jsou smyšlení. Odhad jsou i dveře a zadní část vozů 33Tr a UW18, čela a zadní části vozů Solaris a Iveco, střechy, vnitřek, barvy panelů, pérování a část čísel vozů. Novější karoserie vozu 27Tr v modelu není.</li>
-<li><b>Vlaky a nádraží:</b> typ, délka a nátěr souprav, zastřešení nástupišť, lampy, cedule a stožáry jsou odhad. Návěstidla ukazují pořád „stůj“ a skutečný stav neznají.</li>
+<li><b>Vlaky a nádraží:</b> typ, délka a nátěr souprav, zastřešení nástupišť, lampy, cedule a stožáry jsou odhad. Návěstidla ukazují pořád „stůj“ a skutečný stav neznají. Závory na přejezdech se řídí jízdním řádem, ne skutečným stavem. Odstavené vozy, výška protihlukových stěn a zábradlí mostů jsou odhad.</li>
 <li><b>Domy:</b> jinde než u domů podle fotografií jsou okna, dveře, zateplení, komíny, vikýře, arkýře, římsy, portály, štítky, stopy stáří a většina barev odhad. U panelových domů to platí i pro lodžie, balkony, schodiště, strojovny výtahů a barevné pruhy. Krytina střech je odhadnutá z barvy na snímku, tvar průjezdů také není změřený.</li>
 <li><b>Velké budovy:</b> vzhled, barvy, vchody, vrata, rampy, zařízení střech, stojany čerpacích stanic a stožáry s cedulí jsou odhad. Stojící autobusy na nádraží na střeše Mercury centra a auta u čerpacích stojanů jsou smyšlené.</li>
 <li><b>Obchody:</b> zboží, figuríny, zařízení, portály, štíty, markýzy, mříže, poloha dveří, odraz ulice ve skle a svícení podniků s neznámou otevírací dobou jsou odhad. Na náměstí je odhad, kolik průčelí který obchod zabírá a jak vypadá jeho nápis. Zahrádky, tabule a květináče stojí u skutečných podniků, ale jejich podoba je smyšlená. Zahrádky se ukazují od dubna do října za teplého dne bez deště.</li>
 <li><b>Ulice:</b> šířka pruhů, dělicí čáry, zaoblení nároží, praskliny, výspravy, druh dlažby, nízké obrubníky a přesná poloha hmatových pásů jsou odhad. Stejně tak rozmístění a obsazení asi 26 tisíc parkovacích stání. Šířka pěšin je změřená na snímku nebo odhadnutá a asi 3 200 stání podél ulic na sídlištích je odhadnutých ze snímku.</li>
-<li><b>Vybavení ulic:</b> podoba přístřešků, automatů, hydrantů a většiny lamp, plakáty, cyklus semaforů, přesné místo značek, zóny 30, vpusti a kola ve stojanech jsou odhad. Odhad jsou i směrové tabule (cesta k cíli je spočítaná po skutečných ulicích), reklamy, výlepy, zrcadla, řadiče a zábradlí u křižovatek.</li>
+<li><b>Vybavení ulic:</b> podoba přístřešků a jejich vývěsek, laviček, košů, automatů, hydrantů a většiny lamp, lampy, které v mapě chybí, odložené věci a papíry, plakáty, cyklus semaforů, přesné místo značek, zóny 30, vpusti a kola ve stojanech jsou odhad. Odhad jsou i směrové tabule (cesta k cíli je spočítaná po skutečných ulicích), reklamy, výlepy, zrcadla, řadiče a zábradlí u křižovatek.</li>
 <li><b>Dvory a hřiště:</b> keře u domů, klepadla, sušáky s prádlem, popelnice a věci na zahradách jsou smyšlené. Ploty, živé ploty, vjezdy a cestičky u rodinných domů jsou odhad a hranice zahrad vedou středem mezi domy. Skutečné jsou jen ploty zakreslené v mapě. Tvar soch a vybavení hřišť je jen přibližný a chybějící vybavení je doplněné. Na Senovážném náměstí jsou odhad podoba přístřešku, sochy, druhy stromů a okna kostela, a protože se náměstí přestavovalo, dnes může vypadat jinak.</li>
 <li><b>Zeleň:</b> druh skoro všech stromů, doba rašení a opadu, výška mladých stromů, spadané listí a tráva jsou odhad.</li>
-<li><b>Řeka:</b> druh břehu, schody, část zábradlí, loďky, pěna a rychlost proudu jsou odhad. U ostatních mostů to platí i pro pilíře, oblouky a zábradlí. Kašna teče od dubna do října, i to je odhad.</li>
-<li><b>Počasí na zemi:</b> schnutí ulic, louže, odklízení sněhu, koleje a břečka jsou dopočítané z předpovědi. Tvar mraků a kouř z komínů jsou smyšlené. Zeslabení barev v dálce a opar jsou od oka podle viditelnosti z předpovědi. Mlha nad řekou je odhad z vlhkosti, větru a teploty.</li>
+<li><b>Řeka:</b> druh břehu, balvany, rákos, schody, část zábradlí, loďky, kachny, labutě, pěna a rychlost proudu jsou odhad. U ostatních mostů to platí i pro pilíře, oblouky a zábradlí. Kašna teče od dubna do října, i to je odhad.</li>
+<li><b>Počasí na zemi:</b> schnutí ulic, louže, odklízení sněhu, koleje a břečka jsou dopočítané z předpovědi. Tvar mraků, řasy, kouř z komínů, slabé hvězdy, mokré zdi, odstřik kapek a vodní tříšť za koly jsou smyšlené. Jasné hvězdy jsou na skutečných místech oblohy. Stožáry vlajek jsou z mapy, vlajky na nich odhad. Zeslabení barev v dálce a opar jsou od oka podle viditelnosti z předpovědi. Mlha nad řekou je odhad z vlhkosti, větru a teploty.</li>
+<li><b>Zvuk:</b> všechny zvuky jsou vypočítané, žádný není nahraný ve městě. Auta, vozy MHD, vlaky, jezy a kašna zní tam, kde v modelu jsou, déšť a vítr podle předpovědi. Hlasitost, hlasy lidí, výška zvonu Černé věže a to, kteří ptáci v kterém měsíci zpívají, jsou odhad.</li>
 <li><b>Noc:</b> síla a barva lamp, světlo výloh, rozsvícená okna, nasvícení památek, světlo v podloubí a na chodbách jsou odhad. Kde ve starém městě v mapě lampa chybí, je jen slabé základní světlo.</li>
 <li><b>Advent:</b> letošní výzdobu neznáme. Strom, světla na náměstí a v Krajinské, Biskupské a Karla IV. jsou odhad podle fotografií z let 2018 a 2020, hvězdy v Lannově třídě jsou smyšlené. Odhad je i poloha, počet a otevírací doba stánků a to, že řemeslné stánky stojí do 23. prosince, občerstvení do Nového roku a výzdoba do 6. ledna.</li>
 <li><b>Okolí města:</b> výšky, střechy a barvy domů, jednotlivé stromy, vzhled polí a lesů a noční světla vsí jsou odhad. Temelín je bez páry, protože jeho provoz neznáme.</li>
@@ -256,8 +281,8 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <li>Předlohy domů a mostů: fotografie na <a href="https://commons.wikimedia.org/wiki/Category:N%C3%A1m%C4%9Bst%C3%AD_P%C5%99emysla_Otakara_II._(%C4%8Cesk%C3%A9_Bud%C4%9Bjovice)">Wikimedia Commons</a>. Samotné snímky v modelu nejsou.</li>
 <li>Textury: <a href="https://polyhaven.com">Poly Haven</a>.</li>
 <li>Postavy: <a href="https://github.com/microsoft/Microsoft-Rocketbox">Microsoft Rocketbox</a> (<a href="people/LICENSE-ROCKETBOX.md">MIT</a>).</li></ul></details></div></div>
-<div class="g" id="card" hidden></div>
-<button class="g" id="walk">Projít se městem</button><button class="g" id="bike">Na kolo</button><button class="g" id="view">Zezadu</button><button class="g" id="leave">Zpět na mapu</button><div id="where"><div id="street" aria-live="polite"></div><div id="shop"></div></div><button class="g" id="cx" hidden>Skrýt trasu</button><button id="board" hidden></button><p class="g" id="hint" hidden></p><div id="pad" role="group" aria-label="Ovládání mapy"><button class="g" data-a="left" title="Otočit doleva (Q)" aria-label="Otočit doleva">⟲</button><button class="g" data-a="in" title="Přiblížit (+)" aria-label="Přiblížit">+</button><button class="g" data-a="right" title="Otočit doprava (E)" aria-label="Otočit doprava">⟳</button><button class="g" id="tilt" title="Pohled shora nebo šikmo">Shora</button><button class="g" data-a="out" title="Oddálit (−)" aria-label="Oddálit">−</button><button class="g" id="ask" title="Jak se to ovládá (?)" aria-label="Nápověda k ovládání" aria-controls="help">?</button><div class="g" id="spin" title="Táhni myší: do stran otáčíš, nahoru a dolů nakláníš">↔ Otáčet</div></div><section class="g" id="help" aria-labelledby="hh" hidden><h2 id="hh"></h2><button id="hx" aria-label="Zavřít nápovědu">✕</button><dl id="hl"></dl></section><button class="g" id="ask2" hidden>Ovládání</button><div id="veil"></div><div id="cap" aria-live="polite"></div><button class="g" id="endt">Ukončit prohlídku</button><div id="stick" aria-label="Chůze"><i></i></div>
+<div class="g" id="card" role="region" aria-label="Podrobnosti" hidden></div>
+<button class="g" id="walk">Projít se městem</button><button class="g" id="bike">Na kolo</button><button class="g" id="view">Zezadu</button><button class="g" id="leave">Zpět na mapu</button><div id="where"><div id="street" aria-live="polite"></div><div id="shop"></div></div><button class="g" id="cx" hidden>Skrýt trasu</button><button id="board" hidden></button><p class="g" id="hint" hidden></p><div id="pad" role="group" aria-label="Ovládání mapy"><button class="g" data-a="left" title="Otočit doleva (Q)" aria-label="Otočit doleva">⟲</button><button class="g" data-a="in" title="Přiblížit (+)" aria-label="Přiblížit">+</button><button class="g" data-a="right" title="Otočit doprava (E)" aria-label="Otočit doprava">⟳</button><button class="g" id="tilt" title="Pohled shora nebo šikmo">Shora</button><button class="g" data-a="out" title="Oddálit (−)" aria-label="Oddálit">−</button><button class="g" id="ask" title="Jak se to ovládá (?)" aria-label="Nápověda k ovládání" aria-controls="help">?</button><div class="g" id="spin" title="Táhni myší: do stran otáčíš, nahoru a dolů nakláníš">↔ Otáčet</div></div><section class="g" id="help" aria-labelledby="hh" hidden><h2 id="hh"></h2><button id="hx" aria-label="Zavřít nápovědu">✕</button><dl id="hl"></dl></section><button class="g" id="ask2" hidden>Ovládání</button><div id="veil"></div><div id="cap" aria-live="polite"></div><button class="g" id="nextt">Další místo</button><button class="g" id="endt">Ukončit prohlídku</button><div id="stick" aria-label="Chůze"><i></i></div>
 <div class="g" id="bar"><button id="now" class="on">Teď</button><input id="time" type="range" min="0" max="1439" aria-label="Denní doba"><button id="speed" aria-label="Rychlost času">1×</button></div>
 <script>
 // když se program vůbec nenačte, úvodní obrazovka to řekne a nabídne nový pokus; stejně při chybě v main.js

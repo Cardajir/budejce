@@ -30,9 +30,9 @@ void wFlat(vec2 q,vec2 h,vec2 pv,float dp,float st,float sd,float ci,float row,f
  if(bar>.5&&o!=2){float y=(q.y-r.z)/(r.w-r.z)*(id.y<.5&&h.y>.6?3.:2.);fr=max(fr,ln((fract(y+.5)-.5)*(r.w-r.z)*.36,.013,fw.y)*step(.3,y)*step(y,(id.y<.5&&h.y>.6?2.7:1.7)));if(!orn)fr=max(fr,ln(g.x-(r.x+r.y)*.5,.013,f));}
  // spára mezi rámem a křídlem, zaoblená hrana, vyklopené křídlo má nahoře mezeru
  if(near>.01){vec4 u=abs(ds-(wd-.05));gr=smoothstep(.004+f,.002,min(min(u.x,u.y),min(u.z,u.w)))*min(1.,.006/f)*(o==2?0.:1.);if(o==1)gr=max(gr,step(ds.w-tl*1.1,.03)*step(.02,ds.w+tl)*.9);float el=min(min(ds.x-wd.x,ds.y-wd.y),min(ds.z-wd.z,ds.w-wd.w));frm*=1.-.55*gr*near;frm*=1.+.1*near*(smoothstep(-.012,-.004,-abs(el+.008)));}
- // stín ostění: slunce kreslí na sklo a rám ostrou hranu, jinak je tmavší horní okraj
+ // stín ostění (q bývá z dálky i mimo otvor, proto max): slunce kreslí na sklo a rám ostrou hranu, jinak je tmavší horní okraj
  float sn=dot(sunD,n),sh=0.;if(sn>.02&&!off){vec2 s=abs(q+dp*vec2(dot(sunD,tn),sunD.y)/max(sn,.1))-h;sh=smoothstep(-.012-f,.012+f,max(s.x,s.y))*.5*smoothstep(.3,2.2,sunC.g);}
- sh=1.-(1.-sh)*(1.-.34*exp(-(h.y-q.y)*9.)-.14*exp(-(h.x-abs(q.x))*11.));frm*=1.-sh;
+ sh=1.-(1.-sh)*(1.-.34*exp(-max(h.y-q.y,0.)*9.)-.14*exp(-max(h.x-abs(q.x),0.)*11.));frm*=1.-sh;
  // světlo bytu: od staré žárovky po studenou zářivku, někde jen televize
  float w1=h1(vec2(fk,31.)),tv=stair||off?0.:lit*step(h1(vec2(rn,33.)),.05)*step(17.5,hour);vec3 wm=w1<.18?vec3(1.,.42,.13):w1<.55?vec3(1.,.56,.23):w1<.8?vec3(1.,.72,.42):w1<.93?vec3(1.,.92,.8):vec3(.78,.9,1.);if(off||stair)wm=off?vec3(.88,.95,1.):vec3(1.,.82,.55)*.55;if(tv>.5)wm=vec3(.42,.6,1.)*(.3+.4*ns(vec2(time*1.6,rn*90.)));wm*=lit;
  ins=rm*mix(.02,.16,day);em=rm*wm*1.25;

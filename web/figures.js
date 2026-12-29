@@ -5,14 +5,14 @@ import {freeTex} from './mem.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, NB = 23, HEAD = 6, NECK = 5, CHEST = 4, HAND = [10, 18], ARM = [[7, 8, 9, 10], [15, 16, 17, 18]];
-export const POSE = {walk: 0, walkCall: 1, walkHold: 2, idle: 3, text: 4, call: 5, talk: 6, listen: 7, hold: 8, ride: 9, sit: 10, push: 11};
+export const POSE = {walk: 0, walkCall: 1, walkHold: 2, idle: 3, text: 4, call: 5, talk: 6, listen: 7, hold: 8, ride: 9, sit: 10, push: 11, halt: 12, scoot: 13};
 // část: 0 tělo, 1 hlava, 2 vlasy s průhledností, 3 deštník, 4 telefon, 5 čepice, 6 šála, 7 batoh, 8 kabelka přes rameno, 9 nákup v ruce
 const GLSL = `uniform float cold;uniform highp sampler2D tBone;uniform vec3 hR,hC,hH,hB;attribute vec4 bj,bw,an;attribute float em;varying float vE,vHand,vSk;flat varying float vS;varying float vY;
 mat4 bone(float b,float f){int x=int(b+.5)*3,y=int(f);vec4 a=texelFetch(tBone,ivec2(x,y),0),c=texelFetch(tBone,ivec2(x+1,y),0),d=texelFetch(tBone,ivec2(x+2,y),0);return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.);}
 mat4 pose(float b){float f=floor(an.y),k=an.y-f,g=f+1.;if(g>=an.z)g=an.w>.5?0.:f;mat4 m=bone(b,an.x+f),n=bone(b,an.x+g);return m*(1.-k)+n*k;}`,
   BODY = `vE=em;vS=sd.x;vY=position.y;vHand=0.;{float e=floor(em+.5),bg=floor(sd.z*.5+.01);bool um=sd.y>.5,ph=mod(sd.z,2.)>.5,hat=cold>.5&&sd.w>.5&&sd.w<1.5||cold>.5&&sd.w>2.5,sc=cold>.5&&sd.w>1.5;
  for(int i=0;i<4;i++)if(abs(bj[i]-10.)<.5||abs(bj[i]-18.)<.5)vHand+=bw[i];
- vSk=max(1.-cold,max(vHand,max(step(hH.y-.27,position.y)*step(abs(position.x),.07),step(position.y,.6))));   // kde může být holá kůže
+ vSk=max(1.-cold,max(vHand,step(hH.y-.27,position.y)*step(abs(position.x),.07)));   // kde může být holá kůže
  if(e==0.&&cold>.5)transformed+=normal*.009*(1.-vHand)*smoothstep(.45,.8,position.y);
  if(hat&&(e==1.||e==2.)){vec3 q=(transformed-hH)/vec3(.092,.103,.114);float l=length(q);if(q.y>-.12&&l>.93)transformed=hH+(transformed-hH)*.93/l;}
  mat4 K;vec3 nq=normal;if(e==3.){K=pose(hR.x);transformed=um?(K*vec4(hC,1.)).xyz+position:vec3(0.,-9.,0.);}
@@ -42,7 +42,7 @@ export class Figures {
     const {q, p, at} = this.clips(w.g), par = this.idx.par, rest = w.rest, R = new T.Matrix4(), rootM = new T.Matrix4().fromArray(w.root), W = Array.from({length: NB}, () => new T.Matrix4()), inv = [], P = new T.Vector3(), Q = new T.Quaternion(), S = new T.Vector3(), A = new T.Matrix4();
     const rw = []; rest.forEach((r, b) => { rw[b] = new T.Matrix4().compose(P.fromArray(r), Q.fromArray(r, 3), S.fromArray(r, 7)).premultiply(par[b] < 0 ? rootM : rw[par[b]]); inv[b] = rw[b].clone().invert(); });
     const k = rw[1].elements[13] / (w.g == 'female' ? .9194 : .8952), travel = w.g == 'female' ? 1.4565 : 1.214;
-    const def = [['walk'], ['walk', 'phone_talk', 1], ['walk', 'phone_text', 2], ['idle_look_around'], ['phone_text'], ['phone_talk'], ['talk'], ['listen'], ['idle_look_around', 'phone_text', 2]], RN = 16, SN = 24, H = def.reduce((s, d) => s + at[d[0]][1], RN + SN + at.walk[1]), D = new Float32Array(NB * 3 * H * 4), out = []; let row = 0;
+    const def = [['walk'], ['walk', 'phone_talk', 1], ['walk', 'phone_text', 2], ['idle_look_around'], ['phone_text'], ['phone_talk'], ['talk'], ['listen'], ['idle_look_around', 'phone_text', 2]], RN = 16, SN = 24, H = def.reduce((s, d) => s + at[d[0]][1], RN + SN + at.walk[1] + 2), D = new Float32Array(NB * 3 * H * 4), out = []; let row = 0;
     const local = (f, b) => { const i = (f * NB + b) * 4; return Q.set(q[i], q[i + 1], q[i + 2], q[i + 3]).normalize(); };
     const run = (f, f2, arm, walk, n, i) => { for (let b = 0; b < NB; b++) { const r = rest[b], up = arm != null && ARM[arm].includes(b); if (b < 2) { P.fromArray(p, f * 6 + b * 3).multiplyScalar(k); if (walk && b == 1) P.z -= travel * k * i / n; if (b == 0) P.fromArray(r); } else P.fromArray(r); W[b].compose(P, local(up ? f2 : f, b), S.fromArray(r, 7)).premultiply(par[b] < 0 ? rootM : W[par[b]]); } };
     // ruka, která drží telefon: ta výš
@@ -69,6 +69,11 @@ export class Figures {
     { const [o, n, d] = at.walk; out.push([row, n, d, true]); let m = 1e9; for (let i = 0; i < n; i++, row++) { run(o + i, 0, null, true, n, i); const z = Math.abs(pos(13).z - pos(21).z); if (z < m) { m = z; w.mid = i / n; } rot(3, xq(.07));
         for (const [a, s] of [[7, 1], [15, -1]]) { reach(a + 1, a + 2, a + 3, V3(s * .19, 1.02, .4), V3(s * .7, -.8, -.4)); aim(a + 2, a + 3, pos(a + 2).add(V3(0, -.01, .1))); }
         for (let c = 0; c < NB; c++) { const e = A.multiplyMatrices(W[c], inv[c]).elements, z = (row * NB * 3 + c * 3) * 4; for (let r = 0; r < 3; r++) for (let l = 0; l < 4; l++) D[z + r * 4 + l] = e[l * 4 + r]; } } }
+    // stojí s kolem: levá noha na zemi, sedlo za sebou; na koloběžce: obě nohy na prkně, ruce na řídítkách (rozměry z cyclists.js)
+    for (const k of [0, 1]) { out.push([row, 1, 1, true]); run(i0, 0, null); const hip = pos(1), mv = new T.Matrix4().makeTranslation(-hip.x, k ? .1 : .98 - hip.y, (k ? -.06 : -.04) - hip.z); for (const m of W) m.premultiply(mv); rot(2, xq(k ? .06 : .14)); if (!k) for (const b of [11, 19]) rot(b, xq(-.14)); rot(3, xq(.05)); rot(NECK, xq(-.1));
+      for (const [a, s] of [[7, 1], [15, -1]]) reach(a + 1, a + 2, a + 3, k ? V3(s * .21, 1.17, .33) : V3(s * .255, 1.085, .19), V3(s * .75, -.7, -.35));
+      for (const [a, s] of [[11, 1], [19, -1]]) { reach(a, a + 1, a + 2, k ? V3(s * .035, .255, s * .13 - .02) : s > 0 ? V3(.27, .12, .06) : V3(-.125, .47, .06), V3(s * .1, .2, 1)); aim(a + 2, a + 3, pos(a + 2).add(V3(s * .03, -.07, .13))); }
+      for (let c = 0; c < NB; c++) { const e = A.multiplyMatrices(W[c], inv[c]).elements, z = (row * NB * 3 + c * 3) * 4; for (let r = 0; r < 3; r++) for (let l = 0; l < 4; l++) D[z + r * 4 + l] = e[l * 4 + r]; } row++; }
     const t = new T.DataTexture(D, NB * 3, H, T.RGBAFormat, T.FloatType); t.needsUpdate = true; freeTex(t); w.pose = out; w.speed = travel * k / 1.2; w.at = b => new T.Vector3().setFromMatrixPosition(rw[b]); return t;
   }
   async one(id) {
@@ -86,7 +91,7 @@ export class Figures {
       for (const g of p) for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'bj', 'bw', 'em'].includes(k)) g.deleteAttribute(k); return mergeGeometries(p); };
     const uni = {tBone: {value: bones}, hR: {value: new T.Vector3(hs, HAND[1 - w.hand])}, hB: {value: w.at(HAND[1 - w.hand]).addScaledVector(w.at(HAND[1 - w.hand]).sub(w.at(HAND[1 - w.hand] - 1)).normalize(), .085)}, hC: {value: palm}, hH: {value: headC}, cold: this.cold};
     const mat = this.patch(this.std({map, side: T.DoubleSide, alphaTest: .4}), {k: 'fig', b: 1, u2: uni, vd: '\n#define NRM\nattribute vec4 sd;' + GLSL, v: BODY, fd: 'varying float vE,vHand,vSk;flat varying float vS;varying float vY;uniform float cold;',
-      c: `vec3 c=diffuseColor.rgb;float e=floor(vE+.5),h=h1(vec2(vS,3.)),h2=h1(vec2(vS,7.));if(e<2.5){float l=dot(c,vec3(.3,.6,.1));
+      c: `vec3 c=diffuseColor.rgb;float e=floor(vE+.5),h=h1(vec2(vS,3.)),h2=h1(vec2(vS,7.));if(e<2.5){float l=dot(c,vec3(.3,.6,.1));if(e<.5&&cold>.5&&vHand<.5&&vY<.85)c=mix(c,vec3(.028,.027,.032),smoothstep(1.2,1.4,c.r/max(c.g,.01))*smoothstep(1.05,1.2,c.g/max(c.b,.01))*smoothstep(.13,.2,l));   // v zimě punčochy místo holých nohou
        if(e<.5){vec3 tn=mix(vec3(1.),vec3(.7+.6*h,.7+.6*h2,.7+.6*fract(h*7.)),.55*(1.-vHand));if(!(vSk>.5&&c.r>c.g*1.25&&c.g>c.b*1.12&&l>.2)){c*=tn*mix(.85+.4*h2,.72+.4*h2,cold);float h4=h1(vec2(vS,11.)),L=dot(c,vec3(.3,.6,.1));vec3 dk=h4<.35?vec3(1.):h4<.55?vec3(.75,.95,1.5):h4<.7?vec3(1.35,1.,.7):h4<.82?vec3(1.05,1.1,.75):vec3(1.7,.75,.7);c=mix(c,mix(c,dk*L,step(h2,.6)*.75)*.2/(.2+max(0.,L-.05)*2.2),cold*(1.-vHand));}xB=l*.006;xR=.86;}else{xR=e<1.5?.62:.7;c*=.94;}
       }else{xR=.8;vec3 k=h<.2?vec3(.02):h<.4?vec3(.25,.03,.04):h<.55?vec3(.04,.07,.17):h<.7?vec3(.3,.28,.25):h<.85?vec3(.1,.15,.11):vec3(.36,.2,.05);if(e<3.5){c=vY<.74?vec3(.04):h2<.5?vec3(.018):h2<.65?vec3(.2,.02,.03):h2<.82?vec3(.03,.06,.16):vec3(.12,.16,.13);xR=.5;}else if(e<4.5){c=vec3(.012);xR=.15;xE=vec3(.25,.32,.4)*night*.5;}else if(e>6.5){float q=fract(h*5.+h2*3.);c=e<8.5?(q<.4?vec3(.02):q<.6?vec3(.035,.05,.1):q<.75?vec3(.1,.055,.03):q<.88?vec3(.09,.095,.1):vec3(.16,.025,.03)):(q<.35?vec3(.33,.22,.12):q<.6?vec3(.5,.5,.48):q<.8?vec3(.03):vec3(.09,.16,.1));c*=.85+.3*fract(vY*9.+vE);xR=.75;}else{c=mix(vec3(dot(k,vec3(.33))),e<5.5?k:k.grb*.8+.03,.7);c*=.82+.3*step(.5,fract(vY*70.));}diffuseColor.a=1.;}
       diffuseColor.rgb=c;xE+=c*lampL(1.)*1.2;`});

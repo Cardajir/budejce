@@ -2,6 +2,8 @@
 // a směrem ven řídne; výšky a barvy připravuje tools/build_horizon.py, domy, silnice, stromy a druh plochy
 // tools/build_around.py (ZABAGED, dál ESA WorldCover). Načítá se až po spuštění modelu.
 import * as T from 'three';
+import {tiles} from './lean.js';
+import {FIELD, FU} from './fields.js';
 const NA = 448, NR = 80, SM = 9, FAR = 45500, NEAR = 14200, SPLIT = 38;   // NA, NR a SM musí souhlasit s build_horizon.py, NEAR a FAR i s build_around.py
 
 // Kde je les, pole, voda a obec, říká mapa (kMap: 0 obec, .33 pole, .67 les, 1 voda), barvu dává letecký snímek.
@@ -20,10 +22,10 @@ const STRIP = `{vec2 q=vec2(p.x,-p.y),e=max(bnd.xz-q,q-bnd.yw);float o=max(e.x,e
   vec3 t=pow(textureGrad(sMap,u,X,Y).rgb,vec3(1.12))*1.42;float l=dot(t,vec3(.3,.55,.15)),g=smoothstep(.0,.035,t.g-max(t.r*1.02,t.b*1.05));t*=mix(vec3(1.),vec3(1.12,1.02,.72),g*leaf);t=mix(t,mix(vec3(l)*vec3(1.32,1.1,.74),t,.3),g*(1.-leaf)*.8);
   c=mix(c,t,smoothstep(930.,780.,o));}}`;
 
-export async function horizon({bounds: [X0, X1, Y0, Y1], patch, std, tex, dir, world, first, cells = [], mobile}) {
+export async function horizon({load, bounds: [X0, X1, Y0, Y1], patch, std, tex, dir, world, first, cells = [], mobile}) {
   const get = (u, f) => fetch(u).then(r => { if (!r.ok) throw Error('obzor ' + r.status); return r[f](); });
   const pic = n => get(`${dir}obzor_${n}.webp`, 'blob').then(b => createImageBitmap(b, {imageOrientation: 'flipY'}));
-  const [h16, a, b, ka, kb, strip, around] = await Promise.all([get('data/horizon.bin', 'arrayBuffer'), pic('a'), pic('b'), pic('ka'), pic('kb'), pic('s').catch(() => null), get('data/okoli.bin', 'arrayBuffer').catch(() => null)]), H = new Int16Array(h16);
+  const [h16, a, b, ka, kb, strip, around] = await Promise.all([load('data/horizon.bin'), pic('a'), pic('b'), pic('ka'), pic('kb'), pic('s').catch(() => null), load('data/okoli.bin').catch(() => null)]), H = new Int16Array(h16);
   const cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2, hx = (X1 - X0) / 2, hy = (Y1 - Y0) / 2, P = new Float32Array(NA * NR * 3);
   for (let r = 0; r < NR; r++) for (let i = 0; i < NA; i++) {
     const t = i / NA * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), k = SM ** (r / (NR - 1)) / Math.max(Math.abs(c) / hx, Math.abs(s) / hy), o = (r * NA + i) * 3;
@@ -36,14 +38,17 @@ export async function horizon({bounds: [X0, X1, Y0, Y1], patch, std, tex, dir, w
   [[a, NEAR, 0, SPLIT, ka], [b, FAR, SPLIT, NR - 1, kb]].forEach(([im, R, r0, r1, k], n) => {
     const g = new T.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', all.attributes.normal); g.setIndex(ring(r0, r1));
     // stejný vzorec barev i povrch zblízka jako ve městě, jen jiný výřez snímku
-    const u = {oMap: {value: tex(im, true, false)}, kMap: {value: kind(k)}, sMap: {value: n || !strip ? one : tex(strip, true, false)}, waterMap: {value: one}, oUV: {value: new T.Vector4((X1 - X0) / (2 * R), (Y1 - Y0) / (2 * R), (X0 + R) / (2 * R), (Y0 + R) / (2 * R))}};
-    const m = new T.Mesh(g, patch(std({}), {k: 'obzor' + n + !strip, u, a: 'gP>.5?3.:1.', fd: LAND, c: `vec2 p=vW.xz,dx=dFdx(p),dy=dFdy(p),kq=(vec2(p.x,-p.y)-bnd.xz)/(bnd.yw-bnd.xz)*oUV.xy+oUV.zw;
+    const u = {oMap: {value: tex(im, true, false)}, kMap: {value: kind(k)}, sMap: {value: n || !strip ? one : tex(strip, true, false)}, waterMap: {value: one}, oUV: {value: new T.Vector4((X1 - X0) / (2 * R), (Y1 - Y0) / (2 * R), (X0 + R) / (2 * R), (Y0 + R) / (2 * R))}, ...FU};
+    const m = new T.Mesh(g, patch(std({}), {k: 'obzor' + n + !strip, u, a: 'gP>.5?3.:1.', fd: LAND + FIELD, c: `vec2 p=vW.xz,dx=dFdx(p),dy=dFdy(p),kq=(vec2(p.x,-p.y)-bnd.xz)/(bnd.yw-bnd.xz)*oUV.xy+oUV.zw;
       float px=max(length(dx),length(dy))+.01,d=length(vW-cameraPosition),bl=1.,near=1.-smoothstep(110.,480.,d);vec3 c=orto(vW);${n || !strip ? '' : STRIP}
       // okraj lesa roztřepený po korunách
       vec2 j=vec2(gz(p,17.,px)+gz(p,6.,px)*.6,gz(p+77.,17.,px)+gz(p+31.,6.,px)*.6)*18.;
       float k=texture2D(kMap,kq).r,kj=texture2D(kMap,kq+vec2(j.x,-j.y)/${(2 * R).toFixed(1)}).r,wa=smoothstep(.8,.87,k),w=smoothstep(.45,.57,kj)*(1.-wa),vil=1.-smoothstep(.08,.26,k);
       c*=1.+.22*gz(p,130.,px)+.16*gz(p,37.,px)+.12*gz(p,9.,px);xR=.95;
-      if(near>0.&&w<1.){float g2,gh;vec3 s=gnd(vW,d,g2,gh);c=mix(c,s,near*(1.-w));}
+      if(near>0.&&w<1.){float g2,gh;vec3 s=gnd(vW,d,g2,gh);c=mix(c,s,near*(1.-w));
+       // pole za hranicí města: dílce, meze mezi nimi a řádky jsou odhad, hnědou oranici a zelený porost rozliší snímek uprostřed dílce
+       vec2 P=vec2(p.x,-p.y),I=vec2(290.,410.),i=floor(P/I),e=(.5-abs(fract(P/I)-.5))*I,o=max(bnd.xz-P,P-bnd.yw);vec3 q=textureLod(oMap,kq+((i+.5)*I-P)/(2.*${R.toFixed(1)}),2.).rgb;float r=fh(i),fe=min(min(e.x,e.y),max(o.x,o.y)),h;bool br=q.r>q.g*.99;
+       if(br||r<.6){vec4 f=field(p,vec2(smoothstep(1.,7.,fe),1.+floor(fh(i+9.)*4.)*8.+floor(r*3.)+(br&&r<.7?64.:r<.15?32.:0.)),c,d,dot(orto(vW),vec3(.3,.55,.15)),h);c=mix(c,f.rgb,f.a*near*(1.-w)*(1.-vil)*(1.-smoothstep(.36,.42,k)));}}
       if(w>0.){vec2 pg=mat2(.8,.6,-.6,.8)*p;float gr=gz(pg,8.,px)*1.1+gz(pg.yx,21.,px)*.6+gz(pg,60.,px)*.4+gz(p,170.,px)*.35;
        // jehličnany a listnáče stejných barev jako stromy ve městě, jas podle snímku
        float dec=smoothstep(.42,.75,fz(p/260.+5.)+gz(pg,12.,px)*.7),l=dot(c,vec3(.3,.55,.15));
@@ -110,11 +115,11 @@ export async function horizon({bounds: [X0, X1, Y0, Y1], patch, std, tex, dir, w
         c=mix(c,vec3(.10,.11,.12),o);float on=mix(step(.72,h1(floor(q)+vI.xy*91.)),.28,smoothstep(.3,.8,max(fw.x,fw.y)));xE=vec3(1.,.62,.3)*night*o*on*mix(.9,3.5,smoothstep(300.,1500.,distance(vW,cameraPosition)))*(hour>5.&&hour<23.?1.:.08);}
        diffuseColor.rgb=c*mix(.78,1.,step(.5,vB.z));`});
     const lim = mobile ? 2700 : 5000;
-    squares(nb, i => [bp[i * 2] / 2, bp[i * 2 + 1] / 2, bq[i * 4 + 3] > 127], 1500, g, mat, {a: i => i * 7919 % 32003, b: i => bq.subarray(i * 4, i * 4 + 4)}, (d, tower) => tower || d < lim ? 1 : 0, 25);
+    squares(nb, i => [bp[i * 2] / 2, bp[i * 2 + 1] / 2, bq[i * 4 + 3] > 127], mobile ? 2600 : 2200, g, mat, {a: i => i * 7919 % 32003, b: i => bq.subarray(i * 4, i * 4 + 4)}, (d, tower) => tower || d < lim ? 1 : 0, 25);
   }
   // stromy těsně za hranicí: tentýž zjednodušený strom jako ve městě, jen v úsporném zápisu
   function trees() {
-    const TS = 1100;
+    const TS = mobile ? 2200 : 1600;
     for (const con of [0, 1]) {
       const c = cells.find(c => c.lo && !!c.con == !!con); if (!c) continue;
       const src = c.lo.material, mat = src.clone(); mat.customProgramCacheKey = () => 'otr';
@@ -137,14 +142,14 @@ export async function horizon({bounds: [X0, X1, Y0, Y1], patch, std, tex, dir, w
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Int16Array(n), 4)); g.setAttribute('rd', new T.BufferAttribute(new Int8Array(q), 4)); g.setIndex(I);
     const keep = {blending: T.CustomBlending, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor};   // alfa nese značku pro odrazy
-    const m = new T.Mesh(g, patch(std({...keep, transparent: true, depthWrite: false, side: T.DoubleSide}), {k: 'ocesta', vd: 'attribute vec4 rd;varying vec2 vR;flat varying float vK;',
+    const cm = patch(std({...keep, transparent: true, depthWrite: false, forceSinglePass: true, side: T.DoubleSide}), {k: 'ocesta', vd: 'attribute vec4 rd;varying vec2 vR;flat varying float vK;',
       v: `vec3 b=position*vec3(.5,.1,.5);float k=rd.z,d=distance(b,cameraPosition),w=k<.5?5.6:k<1.5?3.2:k<2.5?2.6:k<3.5?1.7:k<4.5?1.3:2.3,W=max(w,d*.00075),f=k<.5?15000.:k<1.5||k>4.5?11000.:k<2.5?5000.:3200.;
        vK=k;vR=vec2(rd.w*W/w,w/W*(1.-smoothstep(f*.6,f,d)));b.xz+=rd.xy/127.*W;b.y+=.25;b+=(cameraPosition-b)*min(.004,3./(d+1.));transformed=b;`, n: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);',
       fd: 'varying vec2 vR;flat varying float vK;', c: `float x=abs(vR.x);vec3 c=vK<3.5?vec3(.175,.172,.168)*(.9+.2*ns(vW.xz*.11)):vK<4.5?vec3(.25,.215,.155)*(.85+.3*ns(vW.xz*.3)):vec3(.165,.145,.125);
        if(vK>3.5&&vK<4.5)c=mix(c,vec3(.10,.115,.05),(1.-smoothstep(.1,.35,x))*.6);   // tráva mezi kolejemi
        // v dálce slábnou, na hřebenech by jinak byly černé čáry
-       xR=mix(.9,.4,wet*step(vK,3.5));diffuseColor.rgb=mix(c*mix(1.,.72,wet),vec3(.84,.87,.91),snow*(vK<1.5?.3:vK<3.5?.6:.8));diffuseColor.a=vR.y*(vK<3.5?.92:.8)*(1.-smoothstep(.8,1.,x)*.7)*mix(1.,.35,smoothstep(900.,4500.,distance(vW,cameraPosition)));`}));
-    m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = -1; world.add(m);
+       xR=mix(.9,.4,wet*step(vK,3.5));diffuseColor.rgb=mix(c*mix(1.,.72,wet),vec3(.84,.87,.91),snow*(vK<1.5?.3:vK<3.5?.6:.8));diffuseColor.a=vR.y*(vK<3.5?.92:.8)*(1.-smoothstep(.8,1.,x)*.7)*mix(1.,.35,smoothstep(900.,4500.,distance(vW,cameraPosition)));`});
+    for (const m of tiles(g, cm, n, 4, [.5, .1, .5], 6000, 20)) { m.matrixAutoUpdate = false; m.renderOrder = -1; world.add(m); }
   }
   // stavby na obzoru: vysílače na Kleti (176, 62 a 60 m) a chladicí věže Temelína (155 m), poloha a výška ze ZABAGED, tvar a barvy odhad.
   // Tenký stožár je vždy široký aspoň půl pixelu, jinak by v dálce mizel a blikal.

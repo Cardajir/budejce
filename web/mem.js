@@ -24,8 +24,8 @@ export function part(a, n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.it
 // Řádky čísel v jednom poli; pole polí stejných čísel zabírá desetkrát víc. w: délky částí řádku, 0 = jedno číslo; při čtení se řádek zase složí.
 export class Rows {
   constructor(w, A = Float32Array) { this.w = w; this.s = w.reduce((a, k) => a + (k || 1), 0); this.a = new A(this.s * 4); this.length = 0; }
-  push(v) { let i = this.length * this.s; if (i + this.s > this.a.length) { const a = new this.a.constructor(this.a.length + this.s * Math.max(8, this.length >> 2)); a.set(this.a); this.a = a; } this.w.forEach((k, j) => { if (k) for (let e = 0; e < k; e++) this.a[i++] = v[j][e]; else this.a[i++] = v[j]; }); return ++this.length; }
-  *[Symbol.iterator]() { for (let n = 0, i = 0; n < this.length; n++) yield this.w.map(k => { if (!k) return this.a[i++]; i += k; return Array.from(this.a.subarray(i - k, i)); }); }
+  push(v) { const w = this.w; let i = this.length * this.s; if (i + this.s > this.a.length) { const a = new this.a.constructor(this.a.length + this.s * Math.max(8, this.length >> 2)); a.set(this.a); this.a = a; } for (let j = 0, a = this.a; j < w.length; j++) { const k = w[j]; if (k) for (let e = 0; e < k; e++) a[i++] = v[j][e]; else a[i++] = v[j]; } return ++this.length; }
+  *[Symbol.iterator]() { const w = this.w, m = w.length; for (let n = 0, i = 0; n < this.length; n++) { const o = [], a = this.a; for (let j = 0; j < m; j++) { const k = w[j]; if (!k) o.push(a[i++]); else { const q = []; for (let e = 0; e < k; e++) q.push(a[i++]); o.push(q); } } yield o; } }
 }
 
 // Hlídač pádů: když se stránka zavřela bez rozloučení, příště se spustí úsporný režim.

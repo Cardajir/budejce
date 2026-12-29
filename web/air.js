@@ -2,19 +2,38 @@
 // jejich tvar, kouř i ptáci jsou ilustrační.
 import * as T from 'three';
 
+// Šum mraků v jedné opakující se textuře (256², 350 kB na kartě): r hroudy s vyrovnaným rozložením (hodnota je rovnou podíl oblohy),
+// g kudrnaté okraje, b vlákna řas, a velké změny oblačnosti a vrstvy. Čte se rychleji než počítaný šum.
+function noise() {
+  const N = 256, rnd = (x, y, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ h >>> 13, 1103515245); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  // hladký šum s px krát py buňkami na celou texturu, okraje na sebe navazují
+  const val = (px, py, s) => { const g = new Float32Array(px * py), o = new Float32Array(N * N); for (let y = 0; y < py; y++) for (let x = 0; x < px; x++) g[y * px + x] = rnd(x, y, s);
+    for (let y = 0; y < N; y++) { const v = y * py / N, j = v | 0, b = (v - j) ** 2 * (3 - 2 * (v - j)), r0 = j * px, r1 = (j + 1) % py * px; for (let x = 0; x < N; x++) { const u = x * px / N, i = u | 0, a = (u - i) ** 2 * (3 - 2 * (u - i)), k = (i + 1) % px, p = g[r0 + i] + (g[r0 + k] - g[r0 + i]) * a, q = g[r1 + i] + (g[r1 + k] - g[r1 + i]) * a; o[y * N + x] = p + (q - p) * b; } } return o; };
+  // koule vedle sebe: vypouklé hroudy jako na kupovitém mraku
+  const bub = (n, s) => { const o = new Float32Array(N * N), c = N / n; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = x / c | 0, j = y / c | 0; let m = 9; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const p = (i + a + n) % n, q = (j + b + n) % n, u = i + a + rnd(p, q, s) - x / c, v = j + b + rnd(p, q, s + 50) - y / c; m = Math.min(m, u * u + v * v); } o[y * N + x] = 1 - Math.min(1, Math.sqrt(m)); } return o; };
+  const sum = l => { const o = new Float32Array(N * N); for (const [f, w] of l) for (let i = 0; i < o.length; i++) o[i] += f[i] * w; return o; };
+  const even = f => { const k = [...f.keys()].sort((a, b) => f[a] - f[b]), o = new Float32Array(f.length); k.forEach((i, r) => { o[i] = r / f.length; }); return o; };
+  const C = [even(sum([[val(4, 4, 1), .9], [val(9, 9, 2), .55], [bub(13, 3), .42], [val(21, 21, 4), .2], [val(43, 43, 5), .1]])), even(sum([[bub(9, 6), .5], [bub(19, 7), .3], [bub(41, 8), .18], [val(83, 83, 9), .08]])), even(sum([[val(3, 11, 10), .5], [val(5, 27, 11), .35], [val(9, 61, 12), .22], [val(17, 117, 13), .12]])), even(sum([[val(3, 3, 14), .55], [val(7, 7, 15), .3], [val(15, 15, 16), .16], [val(37, 37, 17), .09]]))];
+  const d = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) for (let k = 0; k < 4; k++) d[i * 4 + k] = C[k][i] * 255;
+  const t = new T.DataTexture(d, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+export const CLOUD_U = {tCl: {value: noise()}};
 // Hustota mraků ve směru pohledu. Stejný vzorec počítá oblohu i stíny, proto mrak před sluncem opravdu stíní místo, kde stojíte.
+// col je mohutnost sloupce nad místem (pod nulou jasno), lod drží ostrost i tam, kde se pohled láme přes okraj vlnky
 export const CLOUD_H = 1400;
-export const CLOUDS = `float fb(vec2 p,int n){float a=0.,w=.5;for(int i=0;i<n;i++){a+=w*ns(p);p=mat2(1.62,1.22,-1.22,1.62)*p+7.;w*=.5;}return a;}
-float cov(vec2 q,int n){return smoothstep(.72-cloud*.62,mix(.95,.6,cloud),fb(q,n)+.12);}`;
+export const CLOUDS = `uniform sampler2D tCl;
+float big(vec2 q){return(textureLod(tCl,q*.031+.37,0.).a-.5)*.34*smoothstep(0.,.3,cloud)-mix(1.13,-.2,cloud);}
+float col(vec2 q,float b,float l){return textureLod(tCl,q*.125,l).r+b;}
+float cov(vec2 q){return smoothstep(.02,.2,col(q,big(q),0.)-textureLod(tCl,q*.47,0.).g*.13-.04);}`;
 
 export class Air {
   constructor({world, U, hash, bounds, chimneys, zat, mobile}) {
     Object.assign(this, {U, zat, chim: chimneys}); this.off = new T.Vector2(); this.wind = new T.Vector2(1, .3); this.f = 0;
     // stíny mraků pro celé město v jedné malé textuře
     this.rt = new T.WebGLRenderTarget(256, 256, {depthBuffer: false}); this.rt.texture.minFilter = this.rt.texture.magFilter = T.LinearFilter; this.rt.texture.generateMipmaps = false; U.cldMap.value = this.rt.texture;
-    this.cu = {cloud: {value: .3}, off: {value: this.off}, sd: {value: new T.Vector3(0, 1, 0)}, bnd: U.bnd};
+    this.cu = {tCl: CLOUD_U.tCl, cloud: {value: .3}, off: {value: this.off}, sd: {value: new T.Vector3(0, 1, 0)}, bnd: U.bnd};
     this.qs = new T.Scene(); this.qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); const q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({uniforms: this.cu, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `uniform float cloud;uniform vec2 off;uniform vec3 sd;uniform vec4 bnd;varying vec2 u;${hash}${CLOUDS}
-      void main(){vec2 w=mix(bnd.xz,bnd.yw,u)*vec2(1.,-1.);gl_FragColor=vec4(vec3(cov((w/${CLOUD_H}.+sd.xz/(max(sd.y,.04)+.12))*1.5+off,4)),1.);}`})); q.frustumCulled = false; this.qs.add(q);
+      void main(){vec2 w=mix(bnd.xz,bnd.yw,u)*vec2(1.,-1.);gl_FragColor=vec4(vec3(cov((w/${CLOUD_H}.+sd.xz/(max(sd.y,.04)+.12))*1.5+off)),1.);}`})); q.frustumCulled = false; this.qs.add(q);
     // kouř: 56 obláčků z komína teplárny, zbytek z domovních komínů poblíž
     this.big = [[832.4, -827, 120]].map(([x, y, h]) => [x, y, zat(x, y) + h]); this.nh = mobile ? 14 : 34; const NB = 64, NS = 16, n = NB + this.nh * NS; this.NB = NB; this.NS = NS;
     const g = new T.BufferGeometry(); this.src = new T.BufferAttribute(new Float32Array(n * 3), 3); const ph = new Float32Array(n * 2);

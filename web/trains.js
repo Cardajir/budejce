@@ -3,6 +3,7 @@ import * as T from 'three';
 import {mergeGeometries, mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {part} from './mem.js';
 import {Station} from './station.js';
+import {Railside} from './railside.js';
 export {ROOFS} from './station.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -128,7 +129,7 @@ const COL = `float y=vP.y,z=vP.z,ax=abs(vP.x),G=tK.x,E=tK.y,LV=vS.z,w=length(fwi
    // spáry plechů a prach od kol
    c*=1.-.22*smoothstep(.492,.499,abs(fract(z/3.4+.25)-.5))*nr*(1.-gl);
    c=mix(c,vec3(.16,.13,.1),(1.-smoothstep(tF.w,1.5,y))*(.18+.35*ns1)*(1.-gl));
-   if(gl>0.&&tW.x>0.){vec3 r=room(V,e);c=mix(c,r*.75,gl);e*=gl;xE=r*night*gl*vec3(1.,.93,.8)*.85;}else c=mix(c,vec3(.02,.022,.026),gl);
+   if(gl>0.&&tW.x>0.){vec3 r=room(V,e);c=mix(c,r*.75,gl);e*=gl*step(-1.,vS.w);xE=r*night*gl*step(-1.,vS.w)*vec3(1.,.93,.8)*.85;}else c=mix(c,vec3(.02,.022,.026),gl);
   }else if(face){
    if(cab>.5){vec2 p=vec2(vP.x,y);float ym=(tF.x+tF.y)*.5,hh=(tF.y-tF.x)*.5,s=rb(vec2(p.x,y-ym),vec2(tF.z,hh),.14);
     if(G<.5||G>3.5&&E<12.){c=mix(B,C,smoothstep(1.15-w,1.15+w,y));c=mix(c,W,smoothstep(tF.y+.1-w,tF.y+.1+w,y));c=mix(c,K,smoothstep(.16+w,.16-w,rb(vec2(p.x,y-ym-.06),vec2(tF.z,hh+.05),.18)));}
@@ -154,10 +155,14 @@ export class Trains {
     const mat = K => patch(std({side: T.DoubleSide}), {k: 'tr', u2: {tK: v4([K.g, ends(K)[0], K.f, K.m ?? 0]), tW: v4(K.win || [0, 0, 0, 0]), tD: v4([...K.D, 0]), tF: v4([...(K.ws || [9, 9.5, 1]), K.y0]), tL: v4(K.hl || [9, 9, .1, 9]), tZ: {value: new T.Vector2(...(K.Z || [0, 0]))}}, vd: 'attribute float em;attribute vec4 st;' + VARY, v: 'vP=position;vN=normal;vE=em;\n#ifdef USE_INSTANCING\nvS=st;vC=(cameraPosition-instanceMatrix[3].xyz)*mat3(instanceMatrix);\n#endif\n', fd: FN, c: COL});
     this.m = KIND.map((K, j) => { const cap = j == CO ? 90 : 40, g = shell(K), a = new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4), t = mat(K); g.setAttribute('st', a); return {m: add(g, t, cap), d: null, t, K, a, L: K.L, cap}; });
     this.mk = j => { const k = this.m[j]; k.d ??= add(detail(k.K, j), k.t, k.cap); return k.d; }; this.bg = [0, 1].map(l => { const m = add(bogie(l), this.m[l ? ES : CO].t, 160); return m; });
+    // odstavené jednotky a stroje (odhad), stojí mimo koleje, po kterých jezdí vlaky z řádu
+    this.park = (o.side?.u || []).map(([p, k]) => { const l = Math.hypot(p[4] - p[0], p[5] - p[1]), e = [(p[4] - p[0]) / l, (p[5] - p[1]) / l], a = [p[0] - e[0] * 20, p[1] - e[1] * 20], q = {p: [a, [p[0], p[1]], [p[2], p[3]], [p[4], p[5]], [p[4] + e[0] * 20, p[5] + e[1] * 20]], s: [0, 20]}; for (let i = 2; i < 5; i++) q.s.push(q.s[i - 1] + Math.hypot(q.p[i][0] - q.p[i - 1][0], q.p[i][1] - q.p[i - 1][1])); q.L = q.s[4]; const C = k ? [[BR, 0]] : [[PA, 0], [PA, 1]]; return {C, lv: 0, q, d: q.L / 2, len: C.reduce((s, [j]) => s + KIND[j].L, 0), fix: 1}; });
     // nástupiště, vedení a návěstidla se stáhnou a postaví až potom
-    if (o.tracks) fetch('data/station.json').then(r => r.json()).then(S => { this.sta = new Station(S, {zat, patch, std, cells, ...o}); this.group.add(this.sta.group); }).catch(e => console.warn('nádraží', e.message));
+    if (o.tracks) fetch('data/station.json').then(r => r.json()).then(S => { this.sta = new Station(S, {zat, patch, std, cells, ...o}); this.group.add(this.sta.group); if (o.side) { this.side = new Railside(o.side, {zat, patch, std, cells, P: this.P, mat: this.sta.mat, tr: o.tr, zup: o.zup, half: o.half}); this.group.add(this.side.group); } }).catch(e => console.warn('nádraží', e.message));
   }
   track(x, y) { return !!this.sta?.track(x, y); }
+  // zavřené přejezdy jako překážky pro auta
+  block() { return this.side?.block() || []; }
   // výška, na které stojí chodec na nástupišti; null mimo
   plat(x, y) { const h = this.sta?.top(x, y); return h == null ? null : h - .12; }
   runs(t, i) { return i >= 0 && i < 364 && parseInt(this.D.cal[t[7]][i >> 2], 16) >> (i & 3) & 1; }
@@ -173,19 +178,19 @@ export class Trains {
     return {d, v, stand};
   }
   update(p, cx, cz) {
-    const o = []; for (const [add, ds] of [[0, 0], [-1, 86400]]) { const i = this.index(p, add); for (const t of this.D.trains) { const e = p.s + ds, A = t[9]; if (e < A[0][1] - 900 || e > A[A.length - 1][2] + 900 || !this.runs(t, i)) continue; const w = this.where(t, e); if (w && w.d != null) o.push({id: 'v' + t[0] + t[11] + t[12] + add, t, ...w, train: 1}); } }
+    const o = []; for (const [add, ds] of [[0, 0], [-1, 86400]]) { const i = this.index(p, add); for (const t of this.D.trains) { const e = p.s + ds, A = t[9]; if (e < A[0][1] - 900 || e > A[A.length - 1][2] + 900 || !this.runs(t, i)) continue; const w = this.where(t, e); if (w && w.d != null) o.push({id: 'v' + t[0] + t[11] + t[12] + add, t, e, ...w, train: 1}); } }
     this.live = o; for (const k of this.m) { k.m.count = 0; if (k.d) k.d.count = 0; } for (const b of this.bg) b.count = 0;
     const car = (x, y, z, a, sl) => M.compose(V.set(x, z, -y), Q.setFromEuler(EU.set(sl, a + Math.PI / 2, 0, 'YXZ')), ONE);
     for (const b of o) { const q = this.P[b.t[8]], [C, lv] = consist(b.t), len = C.reduce((a, [k]) => a + this.m[k].L, 0); b.len = len; [b.x, b.y] = this.at(q, clamp(b.d, 0, q.L)); const hh = this.at(q, clamp(b.d + 5, 0, q.L)); b.h = Math.atan2(hh[1] - b.y, hh[0] - b.x); b.C = C; b.lv = lv; }
     // když na stejné koleji ještě stojí přijíždějící souprava a už se chystá další vlak, kreslí se jen jedna (v řádu je to obvykle tatáž)
     const pr = b => b.stand ? b.t[11] && !b.t[12] ? 1 : 0 : 2, off = b => b.stand && o.some(c => c != b && c.t[6] == b.t[6] && Math.hypot(c.x - b.x, c.y - b.y) < (b.len + c.len) / 2 && (pr(c) > pr(b) || pr(c) == pr(b) && c.id < b.id));
-    for (const b of o) { if (off(b)) continue; const {C, lv} = b, q = this.P[b.t[8]]; let f = b.d + b.len / 2;
+    for (const b of o.concat(this.park)) { if (!b.fix && off(b)) continue; const {C, lv} = b, q = b.q || this.P[b.t[8]]; let f = b.d + b.len / 2;
       C.forEach(([k, fl], i) => { const T1 = this.m[k], K = T1.K, c = f - K.L / 2, s = fl ? -1 : 1; f -= K.L; if (c < 8 || c > q.L - 8) return; const on = d => this.at(q, clamp(d, 0, q.L)), A = on(c + K.bg[0] * s), B = on(c + K.bg[1] * s), t = K.bg[0] / (K.bg[0] - K.bg[1]), x = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t, D = Math.hypot(x - cx, y + cz); if (D > 4200 || T1.m.count >= T1.cap) return;
-        const a = Math.atan2(A[1] - B[1], A[0] - B[0]), za = this.zat(...A.slice(0, 2), a), zb = this.zat(...B.slice(0, 2), a), sl = -Math.atan((za - zb) / (Math.hypot(A[0] - B[0], A[1] - B[1]) || 1)), head = !i ? 1 : 0, tail = i == C.length - 1 ? -1 : 0;
-        T1.a.setXYZW(T1.m.count, fl ? tail : head, fl ? head : tail, lv, i); T1.m.setMatrixAt(T1.m.count++, car(x, y, za + (zb - za) * t + .33, a, sl)); if (D > this.near) return; const d = this.mk(k); d.setMatrixAt(d.count++, M);
+        const a = Math.atan2(A[1] - B[1], A[0] - B[0]), za = this.zat(...A.slice(0, 2), a), zb = this.zat(...B.slice(0, 2), a), sl = -Math.atan((za - zb) / (Math.hypot(A[0] - B[0], A[1] - B[1]) || 1)), head = !i && !b.fix ? 1 : 0, tail = i == C.length - 1 && !b.fix ? -1 : 0;
+        T1.a.setXYZW(T1.m.count, fl ? tail : head, fl ? head : tail, lv, b.fix ? -9 : i); T1.m.setMatrixAt(T1.m.count++, car(x, y, za + (zb - za) * t + .33, a, sl)); if (D > this.near) return; const d = this.mk(k); d.setMatrixAt(d.count++, M);
         if (D > this.near * .65) return; const g = this.bg[K.g == 2 ? 1 : 0]; [[A, za, K.bg[0]], [B, zb, K.bg[1]]].forEach(([P, h, z]) => { if (g.count >= 160) return; const u = on(c + z * s + 1.2), v = on(c + z * s - 1.2); g.setMatrixAt(g.count++, car(P[0], P[1], h + .33, Math.atan2(u[1] - v[1], u[0] - v[0]), sl * s)); }); }); }
     const up = m => { if (m && m.count) { part(m.instanceMatrix, m.count); } }; for (const k of this.m) { up(k.m); up(k.d); if (k.m.count) part(k.a, k.m.count); } this.bg.forEach(up);
-    this.sta?.board(p, (q, n) => this.next(q, n), cx, cz); return o;
+    this.side?.update(p, cx, cz, o, (t, e) => this.where(t, e)); this.sta?.board(p, (q, n) => this.next(q, n), cx, cz); return o;
   }
   // odjezdy z hlavního nádraží
   next(p, n = 8) { const o = [], m = p.s; for (const [a, ds] of [[-1, -86400], [0, 0], [1, 86400]]) { const i = this.index(p, a); for (const t of this.D.trains) if (t[12] && this.runs(t, i)) { const z = t[9][t[10]][2] + ds; if (z >= m - 20 && z < m + 36000) o.push([z / 60, t]); } } return o.sort((a, b) => a[0] - b[0]).slice(0, n); }

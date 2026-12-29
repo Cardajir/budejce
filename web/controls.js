@@ -24,8 +24,8 @@ const HELP = {
 
 // telefon: nápověda jen při chůzi a na kole, otevře ji otazník
 const TOUCH = {
-  walk: ['Jak chodit po městě', [['Kolečko vlevo', 'chůze, čím dál ho vytáhneš, tím rychleji'], ['Tažení po obraze', 'rozhlížíš se'], ['Zastávka', 'u stojícího vozu se objeví Nastoupit']]],
-  bike: ['Jak jezdit na kole', [['Kolečko nahoru', 'šlapeš'], ['Kolečko dolů', 'brzdíš'], ['Kolečko do stran', 'zatáčíš'], ['Tažení po obraze', 'rozhlížíš se']]],
+  walk: ['Jak chodit po městě', [['Kolečko vlevo', 'chůze, čím dál ho vytáhneš, tím rychleji'], ['Ťuknutí na zem', 'dojdeš na to místo'], ['Tažení po obraze', 'rozhlížíš se'], ['Zastávka', 'u stojícího vozu se objeví Nastoupit']]],
+  bike: ['Jak jezdit na kole', [['Kolečko nahoru', 'šlapeš'], ['Kolečko dolů', 'brzdíš'], ['Kolečko do stran', 'zatáčíš'], ['Ťuknutí na zem', 'dojedeš tam'], ['Tažení po obraze', 'rozhlížíš se']]],
 };
 
 export class Nav {

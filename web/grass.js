@@ -2,7 +2,9 @@
 // Barva stébel je ze snímku pod nimi, takže tráva plynule přechází do dálky.
 import * as T from 'three';
 import {freeTex} from './mem.js';
+import {Patch} from './lean.js';
 import {lawn, LAWNC} from './lawn.js';
+import {FLD, FU} from './fields.js';
 
 const S = 512, W = 176;   // výřez města kolem kamery: bodů, metrů
 const RW = [10, 9, 8.5, 7.5, 7, 6.2, 8.8, 5.6, 4.6, 5, 2.4, 2.6, 1.4, 2, 2.6, 3, 4.4, 0];
@@ -32,43 +34,47 @@ export class Grass {
     const M = decks.M + 1, it = (a, w, h) => { const t = new T.DataTexture(a, w, h, T.RedIntegerFormat, T.ShortType); t.internalFormat = 'R16I'; t.unpackAlignment = 1; t.needsUpdate = true; return freeTex(t); }, fh = Math.ceil(decks.fine.length / 64), fa = new Int16Array(fh * 64 * M * M); fa.set(decks.fz);   // jemný terén, 64 buněk v řádku textury
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = S; this.g = this.cv.getContext('2d');
     this.map = new T.CanvasTexture(this.cv); this.map.flipY = false; this.map.colorSpace = T.SRGBColorSpace; this.map.generateMipmaps = false; this.map.minFilter = T.LinearFilter;
-    this.u = {gMap: {value: this.map}, gWin: {value: new T.Vector3(1e9, 1e9, W)}, hMap: {value: h}, hG: {value: new T.Vector4(bounds[0], bounds[2], CELL, NX)}, fiMap: {value: it(decks.fi, NX, NY)}, fMap: {value: it(fa, 64 * M * M, fh)}};
-    this.group = new T.Group(); this.key = '';
+    this.u = {gMap: {value: this.map}, gWin: {value: new T.Vector3(1e9, 1e9, W)}, hMap: {value: h}, hG: {value: new T.Vector4(bounds[0], bounds[2], CELL, NX)}, fiMap: {value: it(decks.fi, NX, NY)}, fMap: {value: it(fa, 64 * M * M, fh)}, ...FU};
+    this.group = new T.Group(); this.key = ''; this.net = [];
     this.index();
     // společné: deklarace a výška země pod bodem p
     const VD = `attribute vec2 off;attribute vec3 bend;uniform sampler2D gMap,waterMap;uniform vec4 bnd;uniform vec3 gWin;uniform highp isampler2D hMap,fiMap,fMap;uniform vec4 hG;uniform float time,gust,snow,leaf,mo;varying vec3 vG;varying vec3 vC;varying vec4 vL;
          float gh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-         float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}${lawn('gh', 'gn')}
+         float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}${lawn('gh', 'gn')}${FLD}
          float hAt(ivec2 i){return float(texelFetch(hMap,i,0).r);}
          float fAt(ivec2 i,int k){return float(texelFetch(fMap,ivec2(k%64*${M * M}+i.y*${M}+i.x,k/64),0).r);}`,
       HZ = `vec2 f=clamp((p-hG.xy)/hG.z,vec2(0.),vec2(hG.w-1.001,${NY}.-1.001));ivec2 i=ivec2(f);f-=vec2(i);float A=hAt(i),B=hAt(i+ivec2(1,0)),C=hAt(i+ivec2(0,1)),D=hAt(i+ivec2(1,1));int kf=texelFetch(fiMap,i,0).r;if(kf>=0){f*=${M - 1}.;i=min(ivec2(f),ivec2(${M - 2}));f-=vec2(i);A=fAt(i,kf);B=fAt(i+ivec2(1,0),kf);C=fAt(i+ivec2(0,1),kf);D=fAt(i+ivec2(1,1),kf);}
           float z=(f.x+f.y<=1.?A+(B-A)*f.x+(C-A)*f.y:D+(C-D)*(1.-f.x)+(B-D)*(1.-f.y))/100.;`;
     // blízký prstenec hustý, vzdálený řidší s širšími stébly
     for (const [n, R, r0, seg, bl, w] of mobile ? [[110, 9, 0, 2, 4, .006], [120, 30, 8, 1, 3, .016]] : [[190, 14, 0, 3, 5, .0045], [230, 48, 12.5, 1, 4, .015]]) {
-      const g = tuft(bl, seg, w, R / n * 1.1), o = new Float32Array(n * n * 2);
-      for (let i = 0; i < n * n; i++) { o[i * 2] = i % n; o[i * 2 + 1] = i / n | 0; }
-      g.setAttribute('off', new T.InstancedBufferAttribute(o, 2)); g.instanceCount = n * n;
+      const g = tuft(bl, seg, w, R / n * 1.1); this.net.push(new Patch(g, n, 2 * R / n, R));
       const st = (2 * R / n).toFixed(5), m = new T.Mesh(g, patch(std({side: T.DoubleSide}), {
         k: 'gx' + R, u2: this.u,
         vd: VD,
-        v: `vG=vec3(0.);vC=vec3(0.);vL=vec4(0.);{float st=${st};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=mod(off-c0,${n}.)-${n / 2}.+c0;
+        v: `vG=vec3(0.);vC=vec3(0.);vL=vec4(0.);{float st=${st};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=off+c0;
          float q=gh(mod(k,977.));vec2 p=(k+vec2(q,gh(mod(k,977.)+31.7)))*st;float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
          vec2 uv=(p-gWin.xy)/gWin.z;vec3 col=vec3(0.);float ok=0.;
          if(d<${R.toFixed(1)}&&d>=${r0.toFixed(1)}*(.93+.07*q)&&all(greaterThan(uv,vec2(.004)))&&all(lessThan(uv,vec2(.996)))){col=textureLod(gMap,uv,0.).rgb;ok=smoothstep(.0,.14,(col.g-max(col.r,col.b*1.04))/max(col.g,.001))*step(.006,col.g);ok=max(ok,step(.006,col.g)*(1.-smoothstep(.08,.44,textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)));}
          // nízký posekaný trávník, místy vysoký; u obrubníku trsy plevele, na vyšlapaných místech nic
          float ed=0.;if(ok>0.){vL=lawn(vec2(p.x,-p.y));vec2 e=vec2(cos(q*50.),sin(q*50.))*.9/gWin.z;ed=1.-min(step(.006,textureLod(gMap,uv+e,0.).g),step(.006,textureLod(gMap,uv-e,0.).g));if(ed>.5){vL.z=max(vL.z,step(.5,fract(q*91.))*.8);vL.x=max(vL.x,step(fract(q*57.),.3)*.6);}ok*=1.-smoothstep(.35,.8,vL.z);}
-         float big=gn(p*.13),hh=mix(.06+.05*big+.05*gn(p*1.7),.11+.12*big+.09*gn(p*1.7),vL.x)*(1.-.25*vL.y)*(1.+.9*ed*step(.6,fract(q*37.)))*(.75+.5*bend.z)*ok*(1.-smoothstep(${(R * .72).toFixed(1)},${R.toFixed(1)},d))*(1.-min(1.,snow*1.3))*mix(.55+.2*gn(p*.6),1.,leaf);
+         float hh=0.;if(ok>0.){float big=gn(p*.13);hh=mix(.06+.05*big+.05*gn(p*1.7),.11+.12*big+.09*gn(p*1.7),vL.x)*(1.-.25*vL.y)*(1.+.9*ed*step(.6,fract(q*37.)))*(.75+.5*bend.z)*ok*(1.-smoothstep(${(R * .72).toFixed(1)},${R.toFixed(1)},d))*(1.-min(1.,snow*1.3))*mix(.55+.2*gn(p*.6),1.,leaf);}
+         // pole: místo trávy obilí, řepka nebo kukuřice v řádcích, na mezi kolem vysoká tráva
+         float wi=1.,le=mix(1.7,1.,leaf);{vec2 F=fld(p);if(F.y>.5&&col.g>.006){if(F.x<.5){if(F.y<97.)hh*=1.+smoothstep(.02,.2,F.x);}else{vec3 Q=frow(p,F.y);int K=int(Q.x);vec3 S=fS[K];if(K<3||bed(Q.yz)>.5){
+          float sp=K==2?.75:K==1?.36:.17,r=Q.y+(gn(vec2(Q.z*.05,Q.y*.02))-.5)*.5,q3=fract(q*131.7);p+=fnor(F.y)*(floor(r/sp+.5)*sp-r+(q-.5)*sp*.3);
+          hh=S.x*(.78+.3*gn(p*.35)+.15*(q3-.5))*(.75+.4*bend.z)*step(q3,min(1.,S.y*1.15))*(1.-min(1.,snow*1.3)*step(S.x,.3))*(K<2?1.-.93*tram(Q.y):1.)*step(fract(q*57.3),1.-smoothstep(${(R * .5).toFixed(1)},${R.toFixed(1)},d));
+          wi=1.6+S.x*1.4;le=S.x>.3?.35:1.;vL=vec4(0.,0.,0.,-1.-float(K));}}}}
          if(hh<.012)transformed=vec3(0.,-9999.,0.);else{
-          float a=q*6.283,ca=cos(a),sa=sin(a);mat2 r=mat2(ca,sa,-sa,ca);vec2 xz=r*position.xz,be=r*bend.xy*mix(1.7,1.,leaf);
+          float a=q*6.283,ca=cos(a),sa=sin(a);mat2 r=mat2(ca,sa,-sa,ca);vec2 xz=r*position.xz*wi,be=r*bend.xy*le;
           float gu=gn(p*.09-time*vec2(.9,.5)*(.5+gust));be+=(vec2(.55,.35)*gu*gust+vec2(sin(time*3.1+q*40.),cos(time*2.3+q*30.))*.06*(.3+gust))*position.y*position.y;
           ${HZ}
           transformed=vec3(p.x+xz.x+be.x*hh,z-.012+position.y*hh*(1.-.25*dot(be,be)),-p.y+xz.y+be.y*hh);
           vNormal=normalize((viewMatrix*vec4(normalize(vec3(be.x*.35,1.,be.y*.35)),0.)).xyz);vG=vec3(position.y,bend.z,q);vC=col;}}`,
-        fd: `varying vec3 vG;varying vec3 vC;varying vec4 vL;uniform float mo;${LAWNC}`,
+        fd: `varying vec3 vG;varying vec3 vC;varying vec4 vL;uniform float mo;uniform vec3 fC[4];${LAWNC}`,
         c: `float l0=dot(max(vC,vec3(0.)),vec3(.3,.55,.15));vec3 c=mix(vec3(.058,.086,.024),vec3(.13,.137,.052),clamp(smoothstep(.07,.34,l0)*.75+(vG.z-.5)*.5+.1,0.,1.));float l=dot(c,vec3(.3,.55,.15));
          // barva stejná jako u země, v zimě zašlá; suchá stébla mezi zelenými
          c=lawnC(mix(c,vec3(l)*vec3(.95,1.12,.6),.35),vL,1.);
          c*=mix(.5,1.75,vG.x)*(.8+.4*vG.y);c=mix(c,vec3(l)*vec3(1.9,1.6,1.),step(.86-.3*vL.x,vG.y)*vG.x*.7);
+         if(vL.w<-.5){c=fC[int(-vL.w-.5)];if(vL.w<-1.5&&vL.w>-2.5&&c.r>.25&&c.b<.03)c=mix(vec3(.06,.1,.028),c,smoothstep(.45,.75,vG.x));c*=mix(.65,1.4,vG.x)*(.75+.5*vG.y);}   // řepka kvete jen nahoře
          if(zima.y>.01)c=mix(c,vec3(.5,.53,.56),zima.y*smoothstep(.2,1.,vG.x)*(.2+.45*ns(vW.xz*.6)));diffuseColor.rgb=mix(c,vec3(.86,.89,.93),snow*smoothstep(.2,.7,vG.x));xR=mix(.8,.45,wet);xE=c*lampL(0.)*1.05;
          xE+=c*vec3(1.2,1.3,.5)*sunC*pow(max(dot(normalize(vW-cameraPosition),sunD),0.),3.)*vG.x*.12;`,
         n: 'normal=normalize(vNormal);'
@@ -76,14 +82,13 @@ export class Grass {
       m.frustumCulled = false; m.receiveShadow = true; this.group.add(m);
     }
     // spadané listí: jen pod listnáči, nejvíc začátkem listopadu, v zimě zbytky
-    const LR = mobile ? 11 : 20, LN = mobile ? 76 : 150, lg = new T.InstancedBufferGeometry(), lo = new Float32Array(LN * LN * 2), ls = (2 * LR / LN).toFixed(5);
-    for (let i = 0; i < LN * LN; i++) { lo[i * 2] = i % LN; lo[i * 2 + 1] = i / LN | 0; }
+    const LR = mobile ? 11 : 20, LN = mobile ? 76 : 150, lg = new T.InstancedBufferGeometry(), ls = (2 * LR / LN).toFixed(5);
     lg.setAttribute('position', new T.Float32BufferAttribute([-.5, .12, 0, 0, 0, -.36, 0, .02, .36, .5, .1, 0], 3)); lg.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); lg.setAttribute('bend', new T.Float32BufferAttribute(new Float32Array(12), 3)); lg.setIndex([0, 2, 1, 2, 3, 1]);
-    lg.setAttribute('off', new T.InstancedBufferAttribute(lo, 2)); lg.instanceCount = LN * LN;
+    this.net.push(new Patch(lg, LN, 2 * LR / LN, LR));
     const cw = this.cc = document.createElement('canvas'); cw.width = cw.height = 256; this.cg = cw.getContext('2d'); this.cmap = new T.CanvasTexture(cw); this.cmap.flipY = false; this.cmap.generateMipmaps = false; this.cmap.minFilter = T.LinearFilter; this.fall = {value: 0};
     this.leaves = new T.Mesh(lg, patch(std({side: T.DoubleSide}), {
       k: 'gl', u2: {...this.u, cMap: {value: this.cmap}, fall: this.fall}, vd: VD + 'uniform sampler2D cMap;uniform float fall;',
-      v: `vG=vec3(0.);vC=vec3(0.);{float st=${ls};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=mod(off-c0,${LN}.)-${LN / 2}.+c0;float q=gh(mod(k,977.)),q2=gh(mod(k,977.)+31.7),q3=gh(mod(k,977.)+71.3);vec2 p=(k+vec2(q,q2))*st,uv=(p-gWin.xy)/gWin.z;float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
+      v: `vG=vec3(0.);vC=vec3(0.);{float st=${ls};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=off+c0;float q=gh(mod(k,977.)),q2=gh(mod(k,977.)+31.7),q3=gh(mod(k,977.)+71.3);vec2 p=(k+vec2(q,q2))*st,uv=(p-gWin.xy)/gWin.z;float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
        float cr=textureLod(cMap,uv,0.).r*step(.006,textureLod(gMap,uv,0.).g)*step(max(abs(uv.x-.5),abs(uv.y-.5)),.49);
        if(q3>fall*cr*(.35+1.3*gn(p*.8))||d>${LR}.)transformed=vec3(0.,-9999.,0.);else{float a=q*6.283,ca=cos(a),sa=sin(a),w=(.05+.055*q2)*(1.-smoothstep(${(LR * .7).toFixed(1)},${LR}.,d));vec3 t=position*w;t.xy=mat2(.92,.38*(q2-.5)*2.,-.38*(q2-.5)*2.,.92)*t.xy;t.xz=mat2(ca,sa,-sa,ca)*t.xz;
         ${HZ}
@@ -95,12 +100,12 @@ export class Grass {
     this.leaves.frustumCulled = false; this.leaves.receiveShadow = true; this.group.add(this.leaves);
     // květy v trávě: sedmikrásky, pampelišky (koncem května odkvetlé) a jetel; hustota i místa jsou odhad
     const FR = mobile ? 7 : 13, fg = new T.InstancedBufferGeometry(), fp = [0, .3, 0], fb = [0, 0, 0], fi = []; for (let i = 0; i < 6; i++) { fp.push(Math.cos(i * 1.0472), 0, Math.sin(i * 1.0472)); fb.push(1, 0, 0); fi.push(0, (i + 1) % 6 + 1, i + 1); }
-    fg.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); fg.setAttribute('normal', new T.Float32BufferAttribute(fp.map((_, i) => i % 3 == 1 ? 1 : 0), 3)); fg.setAttribute('bend', new T.Float32BufferAttribute(fb, 3)); fg.setIndex(fi); fg.setAttribute('off', lg.attributes.off); fg.instanceCount = LN * LN;
+    fg.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); fg.setAttribute('normal', new T.Float32BufferAttribute(fp.map((_, i) => i % 3 == 1 ? 1 : 0), 3)); fg.setAttribute('bend', new T.Float32BufferAttribute(fb, 3)); fg.setIndex(fi); this.net.push(new Patch(fg, LN, 2 * FR / LN, FR));
     this.bloom = new T.Mesh(fg, patch(std({side: T.DoubleSide}), {
       k: 'gb', u2: this.u, vd: VD,
-      v: `vG=vec3(0.);vC=vec3(0.);vL=vec4(0.);{float st=${(2 * FR / LN).toFixed(5)};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=mod(off-c0,${LN}.)-${LN / 2}.+c0;float q=gh(mod(k,977.)+13.),q2=gh(mod(k,977.)+47.),q3=gh(mod(k,977.)+89.);vec2 p=(k+vec2(q,q2))*st,uv=(p-gWin.xy)/gWin.z,w=vec2(p.x,-p.y);float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
+      v: `vG=vec3(0.);vC=vec3(0.);vL=vec4(0.);{float st=${(2 * FR / LN).toFixed(5)};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=off+c0;float q=gh(mod(k,977.)+13.),q2=gh(mod(k,977.)+47.),q3=gh(mod(k,977.)+89.);vec2 p=(k+vec2(q,q2))*st,uv=(p-gWin.xy)/gWin.z,w=vec2(p.x,-p.y);float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
        vec3 col=textureLod(gMap,uv,0.).rgb;transformed=vec3(0.,-9999.,0.);
-       if(d<${FR}.&&col.g>.006&&max(abs(uv.x-.5),abs(uv.y-.5))<.49&&max((col.g-max(col.r,col.b*1.04))/max(col.g,.001)-.07,.25-textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)>0.){
+       if(d<${FR}.&&col.g>.006&&fld(p).y<.5&&max(abs(uv.x-.5),abs(uv.y-.5))<.49&&max((col.g-max(col.r,col.b*1.04))/max(col.g,.001)-.07,.25-textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)>0.){
         vec4 A=lawn(w);vec3 F=vec3(bloom(w,A)*vec2(.55,.22),A.w*.3*sst(4.9,5.6,mo)*(1.-sst(8.6,9.5,mo)));float a=q3-F.x,b=a-F.y,D=1.-smoothstep(${(FR * .7).toFixed(1)},${FR}.,d);
         if(b<F.z&&snow<.05){float tl=.05*A.x,K=a<0.?0.:b<0.?(q*.9+4.35<mo?2.:1.):3.,r=(K<.5?.011:K<2.5?.0155:.012)*(.8+.4*q2)*(1.+.05*d)*D;
          vec3 t=position*r*(K>1.5?vec3(1.,2.6,1.):vec3(1.));t.xy=mat2(.96,.5*(q-.5),-.5*(q-.5),.96)*t.xy;
@@ -150,6 +155,8 @@ export class Grass {
     if (this.hd) { g.beginPath(); for (let i = Math.floor(x0 / 100) - 1; i <= Math.floor((x0 + W) / 100) + 1; i++) for (let j = Math.floor(y0 / 100) - 1; j <= Math.floor((y0 + W) / 100) + 1; j++) for (const p of this.hd.get(i * 4096 + j) || []) { for (let a = 0; a < p.length; a += 2) g[a ? 'lineTo' : 'moveTo'](X(p[a]), Y(p[a + 1])); g.closePath(); } g.fill('nonzero'); }
     this.crowns(x0, y0); this.map.needsUpdate = true; this.u.gWin.value.set(x0, y0, W); this.x = x; this.y = y;
   }
+  // jen čtverce v záběru
+  cull(cam, g) { if (!this.group.visible) return; const {x, z} = cam.position; this.net.forEach((n, i) => { if (this.group.children[i].visible) n.cull(x, -z, g); }); }
   update(x, y, h, force, mo = 0) {
     // kolik listí leží: říjen přibývá, od prosince jen zbytky
     const S = (a, b) => { const t = Math.max(0, Math.min(1, (mo - a) / (b - a))); return t * t * (3 - 2 * t); }; this.fall.value = mo < 4.5 ? .1 * (1 - S(2.5, 4.3)) : S(9.2, 10.5) * 1.15 * (1 - .87 * S(10.8, 11.5)); this.leaves.visible = this.fall.value > .01; this.bloom.visible = mo > 2.5 && mo < 10.2;

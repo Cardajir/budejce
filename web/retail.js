@@ -26,7 +26,7 @@ const bin = () => mergeGeometries([cyl(.2, .85, 0, .43, 0, 0x6f7578, 10), cyl(.2
 // místa pro vybavení; stání, na kterých stojí přístřešek, se z parkoviště vyřadí
 export function retail({halls, PK, tr, gs, solid, zat, cells, mobile}) {
   const {C} = halls, W = [], P = [[], [], []], F = [], B = [], E = [], rnd = s => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); }, all = halls.list.filter(h => h.R && (h.kd < 2 || h.kd == 3 || h.kd == 7));
-  const lane = (x, y, r) => { for (const e of tr.near(x, y)) if (tr.proj(e, x, y)[0] < e.hw + r) return true; return false; }, spots = function* (x, y, r) { for (let i = Math.floor((x - r) / 200); i <= Math.floor((x + r) / 200) + 1; i++) for (let j = Math.floor((y - r) / 200); j <= Math.floor((y + r) / 200) + 1; j++) for (const q of PK.get(i * 4096 + j) || []) if (Math.abs(q[0] - x) < r && Math.abs(q[1] - y) < r) yield q; };
+  const lane = (x, y, r) => tr.nigh(x, y, r), spots = function* (x, y, r) { for (let i = Math.floor((x - r) / 200); i <= Math.floor((x + r) / 200) + 1; i++) for (let j = Math.floor((y - r) / 200); j <= Math.floor((y + r) / 200) + 1; j++) for (const q of PK.get(i * 4096 + j) || []) if (Math.abs(q[0] - x) < r && Math.abs(q[1] - y) < r) yield q; };
   const free = (x, y, r) => { if (lane(x, y, r + .3) || solid(x, y, r)) return false; for (const q of spots(x, y, r + 3)) { const c = Math.cos(q[2]), s = Math.sin(q[2]), a = q[0] - x, b = q[1] - y; if (Math.abs(a * c + b * s) < 2.5 + r && Math.abs(b * c - a * s) < 1.1 + r) return false; } return gs.nearest(x, y, q => q[1] < 10)[0] > r + .9; };
   const put = (q, x, y, touch) => { const c = halls.cellAt(x, y); (c.x ||= []).push(q); c.re = 1; }, hard = (...q) => halls.solid.push(q);
   for (const h of all) {

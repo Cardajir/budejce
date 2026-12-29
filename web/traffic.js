@@ -56,7 +56,11 @@ export class Traffic {
     if (one <= 0) g = mk([...p].reverse(), s.map(v => L - v).reverse(), b, a, B, F);
     if (f && g) { f.rev = g; g.rev = f; }
   }
-  near(x, y) { const o = new Set(); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const e of this.grid.get(this.cell(x + i * G, y + j * G)) || []) o.add(this.E[e]); return o; }
+  // úseky kolem místa; seznam pro čtverec se pamatuje, ptají se na něj tisíckrát při stavbě plotů i stání
+  near(x, y) { const k = this.cell(x, y), M = this.nr ??= new Map(); let l = M.get(k); if (!l) { const o = new Set(); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const e of this.grid.get(k + i * 4096 + j) || []) o.add(this.E[e]); if (M.size > 4000) M.clear(); M.set(k, l = [...o]); } return l; }
+  // leží místo blíž než r od kraje vozovky (jen ulice s třídou menší než c)?
+  nigh(x, y, r, c = 99) { for (const e of this.near(x, y)) if (e.c < c && this.by4(e, x, y, e.hw + r) && this.proj(e, x, y)[0] < e.hw + r) return true; return false; }
+  by4(e, x, y, r) { const b = e.bb ??= e.p.reduce((b, q) => [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])], [1e9, 1e9, -1e9, -1e9]); return x > b[0] - r && y > b[1] - r && x < b[2] + r && y < b[3] + r; }
   proj(e, x, y) { let m = 1e9, k = 0, l = 0, t = 0; const p = e.p; for (let i = 1; i < p.length; i++) { const a = p[i - 1], q = p[i], dx = q[0] - a[0], dy = q[1] - a[1], l2 = dx * dx + dy * dy || 1e-6, c = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)), u = x - a[0] - dx * c, v = y - a[1] - dy * c, d = u * u + v * v; if (d < m) { m = d; k = i; l = l2; t = c; } } return [Math.sqrt(m), e.s[k - 1] + Math.sqrt(l) * t, Math.atan2(p[k][1] - p[k - 1][1], p[k][0] - p[k - 1][0])]; }
   mark(q, tol, fn) { for (const e of this.near(q[0], q[1])) { const [d, s] = this.proj(e, q[0], q[1]); if (d < Math.min(tol, 1.2) && s > e.L * .5) fn(e, s); } }
   signals(net) {
@@ -247,7 +251,7 @@ export class Traffic {
   // zaparkovaná auta v okolí kamery, aby do nich nikdo neuhnul
   parked(list) { this.S.clear(); for (const b of list) { b.o ??= {v: 0, h: b.h}; this.add(b, this.S); } }
   // stojí tenhle obrys v některém jízdním pruhu?
-  inLane(b) { for (const e of this.near(b.x, b.y)) { const q = this.proj(e, b.x, b.y); if (q[0] > 9) continue; for (const d of [-2.5, 0, 2.5]) for (let l = 0; l < e.lanes; l++) { const z = this.pos(e, Math.max(0, Math.min(e.L, q[1] + d)), l), dx = b.x - z[0], dy = b.y - z[1]; if (dx * dx + dy * dy < 40 && overlap({h: z[2], l: 5, w: 1.95}, b, dx, dy)) return true; } } return false; }
+  inLane(b) { for (const e of this.near(b.x, b.y)) { if (!this.by4(e, b.x, b.y, 9.01)) continue; const q = this.proj(e, b.x, b.y); if (q[0] > 9) continue; for (const d of [-2.5, 0, 2.5]) for (let l = 0; l < e.lanes; l++) { const z = this.pos(e, Math.max(0, Math.min(e.L, q[1] + d)), l), dx = b.x - z[0], dy = b.y - z[1]; if (dx * dx + dy * dy < 40 && overlap({h: z[2], l: 5, w: 1.95}, b, dx, dy)) return true; } } return false; }
   // kudy auto pojede: seznam dalších úseků i s pruhem
   route(c) {
     let r = c.rt[c.rt.length - 1], e = r ? r.e : c.e, l = r ? r.l : c.l, L = c.e.L - c.s, n = c.nx; for (const r of c.rt) L += r.e.L;
@@ -297,7 +301,7 @@ export class Traffic {
     o.lt = bt; if (g < 900) { this.look(o, at, l, w, H); if (this.dir < -.3) g = Math.max(0, g - 5); } return g;
   }
   frame(buses) {
-    const B = this.B, z = this.zat ? b => { b.z = this.zat(b.x, b.y, b.h); } : () => {}; B.clear(); for (const b of buses) for (const q of b.boxes) { z(q); this.add(q); } for (const c of this.cars) { const b = c.box; b.x = c.x; b.y = c.y; b.h = c.h; z(b); this.add(b); }
+    const B = this.B, z = this.zat ? b => { b.z = b.o?.lz ?? this.zat(b.x, b.y, b.h); } : () => {}; B.clear(); for (const b of buses) for (const q of b.boxes) { z(q); this.add(q); } for (const c of this.cars) { const b = c.box; b.x = c.x; b.y = c.y; b.h = c.h; z(b); this.add(b); }
   }
   // dva nebo víc vozů, které stojí navzájem v cestě: couvne ten s nejmenší předností
   loop(c) { let o = c.by, n = 0; while (o && n++ < 12) { if (o === c) return true; o = o.by; } return false; }
@@ -317,6 +321,7 @@ export class Traffic {
     this.t += dt; for (const X of this.X) { if (X.cycle) { if (X.hold) X.hold = 0; else X.t += dt; if (X.t >= X.cycle) { X.t -= X.cycle; X.ext = 0; } } } const C = this.cars, put = []; this.frame(buses); this.yieldBus(buses, dt); this.release(buses);
     for (const b of buses) {
       if (b.move) { const H = 5 + b.v * 1.3 + b.v * b.v / 5; this.soft = 0; let g = this.gap(b, b.at, b.boxes[0].l, 2.35, H, 1.4); b.by = this.by; b.tb = 1; const zw = this.busZone(b); if (zw < g) { b.tb = 0; g = Math.max(.05, zw); this.by = b.by = b.zby; this.soft = 1; } if (b.wall != null && b.wall < g) { b.tb = 0; g = Math.max(.05, b.wall); this.by = b.by = b.wby; this.soft = 1; } if (b.red != null && b.red < g) { g = b.red; this.by = b.by = null; } b.move(dt, g, this.by && !this.soft ? Math.max(0, this.by.v * this.dir) : 0, (a, side) => this.hits(a, b) || side && this.hits(a, b, this.S)); }
+      if (b.off) continue;   // jezdec na cyklostezce není v žádném pruhu
       // úsek silnice pod vozem stačí hledat jednou za pár kroků
       let best = [5, 0], be = null; if (b.eg && b.eg.n > 0 && b.move) { be = b.eg.e; if (be) best = [0, Math.min(be.L, b.eg.s += b.v * dt)]; b.eg.n--; }
       else { for (const e of this.near(b.x, b.y)) { const q = this.proj(e, b.x, b.y); if (q[0] < best[0] && Math.cos(q[2] - b.h) > .6) { best = q; be = e; } } b.eg = {e: be, s: best[1], n: 3}; }

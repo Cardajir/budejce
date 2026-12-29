@@ -2,7 +2,9 @@
 // R = holé větve, G = listí nebo jehličí, B = jas listu.
 // Druh, šířka koruny a co na snímku není: data/trees2.bin (tools/build_trees.py). Druhy: 0 dub a javor, 1 lípa, 2 kaštan,
 // 3 bříza, 4 topol, 5 vrba, 6 smrk, 7 borovice. Druh veze poloha x (setiny metru), aby nepotřeboval další pole.
+import {pause} from './pace.js';
 import * as T from 'three';
+import {ahead} from './lean.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {nor4, freeGeo, freeTex} from './mem.js';
 import {streetHalf} from './lanes.js';
@@ -46,7 +48,7 @@ function leaves(g, cx, cy, rx, up, dn, n, r) {
   }
 }
 
-function atlas() {
+async function atlas() {
   const out = new Uint8Array(S * S * 24);
   const put = (cx, cy, bare, leaf, enc) => {
     const b = bare.getImageData(0, 0, S, S).data, l = leaf.getImageData(0, 0, S, S).data;
@@ -63,20 +65,24 @@ function atlas() {
   leaves(l, 256, 222, 226, 214, 166, 62, 44);
   l.fillStyle = 'rgb(60,0,0)'; l.fillRect(250, 360, 12, 152);
   put(0, 0, b, l);
+  await pause();
   // chomáč větví, z něj je objem koruny i pohled shora
   b = sheet(); l = sheet(); tips = [];
   for (let i = 0; i < 9; i++) grow(b, 256, 256, i * .698 + rnd() * .3, 62, 3.4, 5, tips);
   leaves(l, 256, 256, 236, 236, 236, 34, 58);
   put(1, 0, b, l);
+  await pause();
   // jehličnan z boku a shora; R = holý modřín
   b = sheet(); l = sheet(); drawSpruce(l); drawSpruce(b, 1); put(0, 1, b, l);
   b = sheet(); l = sheet(); drawTop(l); drawTop(b, 1); put(1, 1, b, l);
+  await pause();
   // štíhlý listnáč: kmen až nahoru, tenké větve strmě vzhůru (bříza, topol)
   b = sheet(); l = sheet(); tips = [];
   for (let i = 0; i < 26; i++) { const y = 440 - i * 15.5, s = i & 1 ? 1 : -1, k = Math.sin(Math.min(1, (i + 5) / 20) * 1.57) * (1 - Math.max(0, i - 12) / 17); b.lineWidth = 9 - i * .28; grow(b, 256 + Math.sin(i * .7) * 3, y, -1.57 + s * (.5 + rnd() * .3), 66 * k + 8, 3.6, 4, tips); }
   b.beginPath(); b.moveTo(248, S); b.lineTo(253, 120); b.lineTo(256, 24); b.lineTo(259, 120); b.lineTo(264, S); b.fillStyle = '#fff'; b.fill();
   leaves(l, 256, 236, 150, 222, 200, 52, 34);
   put(2, 0, b, l);
+  await pause();
   // borovice, v R túje
   b = sheet(); l = sheet(); drawPine(l); drawThuja(b);
   put(2, 1, b, l, 1);
@@ -229,7 +235,7 @@ function leafTree(sd, light, F) {
 export class NearTrees {
   constructor(world, cells, mats, mobile) {
     this.cells = cells; this.max = mobile ? 14 : 48; this.R = mobile ? 34 : 62; this.kinds = [...FORM.map((F, i) => leafTree([41, 977, 5501, 311, 1723, 87][i], mobile, F)), spruceTree(new Build(), mobile), pineTree(new Build(), mobile), thujaTree(new Build(), mobile), spruceTree(new Build(), mobile, 1)];
-    this.m = this.kinds.map(g => { const m = new T.InstancedMesh(g, mats[0], this.max); m.customDepthMaterial = mats[1]; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; world.add(m); return m; }); this.hid = [];
+    this.m = this.kinds.map(g => { const m = new T.InstancedMesh(g, mats[0], this.max); m.customDepthMaterial = mats[1]; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.all = m.see = 0; m.onBeforeRender = () => { m.count = m.see; }; m.onBeforeShadow = m.onAfterRender = () => { m.count = m.all; }; world.add(m); return m; }); this.hid = [];
   }
   update(x, z, h) {
     const far = h > 70; if (far && !this.hid.length || Math.hypot(x - (this.x ?? 1e9), z - (this.z ?? 1e9)) < 5 && far == this.far) return false;
@@ -237,8 +243,10 @@ export class NearTrees {
     const l = []; if (!far) for (const c of this.cells) { const [x0, z0, x1, z1] = c.box; if (x < x0 - this.R || x > x1 + this.R || z < z0 - this.R || z > z1 + this.R) continue; const a = c.hi.instanceMatrix.array; for (let i = 0; i < c.hi.count; i++) { const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z); if (d < this.R) l.push([d, c, i]); } }
     l.sort((a, b) => a[0] - b[0]); const n = this.m.map(() => 0), M = new T.Matrix4(), O = new Float32Array(16);
     for (const [, c, i] of l.slice(0, this.max)) { const a = c.hi.instanceMatrix.array, s = a.slice(i * 16, i * 16 + 16), k = kindAt(s[12]); this.m[k].setMatrixAt(n[k]++, M.fromArray(s)); this.hid.push([c.hi, i, s]); O[12] = s[12]; O[13] = -999; O[14] = s[14]; O[15] = 1; a.set(O, i * 16); touch.add(c.hi); }
-    for (const m of touch) m.instanceMatrix.needsUpdate = true; this.m.forEach((m, k) => { m.count = n[k]; m.instanceMatrix.needsUpdate = true; }); return true;
+    for (const m of touch) m.instanceMatrix.needsUpdate = true; this.m.forEach((m, k) => { m.count = m.all = m.see = n[k]; m.instanceMatrix.needsUpdate = true; }); return true;
   }
+  // stromy v záběru dopředu, ostatní se kreslí jen do stínu
+  front() { for (const m of this.m) if (m.all) m.see = ahead(m, m.all); }
   // listnaté koruny ve čtverci kolem místa (pro spadané listí)
   crowns(x, y, R, f) {
     const see = (a, i) => { const w = Math.hypot(a[i], a[i + 2]) / 2; if (w && kindAt(a[i + 12]) < 6 && Math.abs(a[i + 12] - x) < R + w && Math.abs(-a[i + 14] - y) < R + w) f(a[i + 12], -a[i + 14], w); };
@@ -249,25 +257,25 @@ export class NearTrees {
 const kindAt = x => { const q = x * 10; return Math.min(9, Math.floor((q - Math.floor(q)) * 10)); };
 
 // Rozmístění po čtvercích 420 m; Na telefonu jen blízké z přidaných stromů.
-export function plantTrees({world, cells, patch, std, U, zat, decks, t, extra, X0, X1, Y0, mobile, net}) {
-  const {dec, con} = treeGeometries(), [mat, dep] = treeMaterials(patch, std, U), TS = 420, W = Math.ceil((X1 - X0) / TS), m = new Map(), tc = [], [n, k] = new Uint32Array(extra, 0, 2), at = 8 + k * 8, P = new Int32Array(extra, 8, k * 2), D = new Uint8Array(extra, at);
+export async function plantTrees({world, cells, patch, std, U, zat, decks, t, extra, X0, X1, Y0, mobile, net}) {
+  const {dec, con} = treeGeometries(), [mat, dep] = await treeMaterials(patch, std, U), TS = 420, W = Math.ceil((X1 - X0) / TS), m = new Map(), tc = [], [n, k] = new Uint32Array(extra, 0, 2), at = 8 + k * 8, P = new Int32Array(extra, 8, k * 2), D = new Uint8Array(extra, at);
   // výškopis zná vrchol koruny, ne kmen: strom, který by stál ve vozovce, se posune za obrubník; když tam je další ulice, vynechá se
   const G = new Map(), gk = (x, y) => Math.floor(x / 24) * 4096 + Math.floor(y / 24); for (const e of net.roads) { if (e[1] == 9) continue; const p = e[0], h = streetHalf(e); for (let i = 2; i < p.length; i += 2) { const s = [p[i - 2], p[i - 1], p[i], p[i + 1], h]; for (let a = Math.floor((Math.min(s[0], s[2]) - h) / 24); a <= (Math.max(s[0], s[2]) + h) / 24; a++) for (let b = Math.floor((Math.min(s[1], s[3]) - h) / 24); b <= (Math.max(s[1], s[3]) + h) / 24; b++) { const k = a * 4096 + b; (G.get(k) || G.set(k, []).get(k)).push(s); } } }
-  const inRoad = (x, y) => { let m = 0, o = null; for (const [a, b, c, d, h] of G.get(gk(x, y)) || []) { const u = c - a, v = d - b, L = Math.hypot(u, v) || 1, t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (L * L))), X = x - a - u * t, Y = y - b - v * t, D = Math.hypot(X, Y), e = h + .15 - D; if (e > m) { m = e; const w = (h + .8) / (D || 1); o = D > .05 ? [x - X + X * w, y - Y + Y * w] : [x - v / L * (h + .8), y + u / L * (h + .8)]; } } return o; };
+  await pause(); const inRoad = (x, y) => { let m = 0, o = null; for (const [a, b, c, d, h] of G.get(gk(x, y)) || []) { const u = c - a, v = d - b, L = Math.hypot(u, v) || 1, t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (L * L))), X = x - a - u * t, Y = y - b - v * t, D = Math.hypot(X, Y), e = h + .15 - D; if (e > m) { m = e; const w = (h + .8) / (D || 1); o = D > .05 ? [x - X + X * w, y - Y + Y * w] : [x - v / L * (h + .8), y + u / L * (h + .8)]; } } return o; };
   const put = (px, py, s, sp, h, r, wood) => { let x = px / 10, y = py / 10; if (sp > 7 || decks.on(x, y, 1)) return; { const o = inRoad(x, y); if (o) { if (inRoad(...o)) return; [x, y] = o.map(v => Math.round(v * 10) / 10); } } if (sp == 6) { const u = Math.abs(px * 13 + py * 7 + s * 3) % 100; sp = h < 8 && !wood && u < 60 ? 8 : h > 13 && u > 92 ? 9 : 6; } const q = ((x - X0) / TS | 0) + W * ((y - Y0) / TS | 0); (m.get(q) || m.set(q, [[], []]).get(q))[sp > 5 ? 1 : 0].push([x + (sp + .5) / 100, y, s, h, r]); };
   for (let i = 0; i < n; i++) put(t.p[i * 2], t.p[i * 2 + 1], t.s[i], D[i], t.h[i] / 6, D[n + i] / 10, t.k?.[i] == 1);
-  for (let i = 0; i < k; i++) if (!mobile || Math.hypot(P[i * 2], P[i * 2 + 1]) < 15000) put(P[i * 2], P[i * 2 + 1], (P[i * 2] * 7 + P[i * 2 + 1] * 13) & 255, D[n * 2 + k + i], D[n * 2 + i] / 6, D[n * 2 + k * 2 + i] / 10);
+  await pause(); for (let i = 0; i < k; i++) if (!mobile || Math.hypot(P[i * 2], P[i * 2 + 1]) < 15000) put(P[i * 2], P[i * 2 + 1], (P[i * 2] * 7 + P[i * 2 + 1] * 13) & 255, D[n * 2 + k + i], D[n * 2 + i] / 6, D[n * 2 + k * 2 + i] / 10);
   // Senovážné náměstí: koruny, které jsou na snímku i ve výškopisu, ale v datech chybí [x, y, výška, druh, poloměr], druh je odhad
   for (const [x, y, h, sp, r] of [[249.5, -173.8, 7.2, 0, 4], [251, -185, 5.9, 0, 3], [268, -192, 5.1, 0, 2.4], [219, -241, 14, 6, 3.2], [224, -248, 10.8, 6, 3], [229, -259, 10.2, 0, 4], [311.5, -191, 7.5, 0, 4.4], [332.5, -207, 5.2, 0, 3.5], [313.5, -240.5, 9.3, 7, 1.5]]) put(x * 10, y * 10, (x * 7 + y * 13) & 255, sp, h, r);
-  const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), side = verge(t.net);
-  for (const sets of m.values()) sets.forEach((s, c) => {
+  await pause(); const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), side = verge(t.net);
+  for (const sets of m.values()) { await pause(); sets.forEach((s, c) => {
     if (!s.length) return; const g = c ? con : dec, hi = new T.InstancedMesh(g[0], mat, s.length), lo = new T.InstancedMesh(g[1], mat, 0); let cx = 0, cy = 0, b = [1e9, 1e9, -1e9, -1e9];
     s.forEach(([x, y, r, h, w], i) => { cx += x; cy += y; b = [Math.min(b[0], x), Math.min(b[1], -y), Math.max(b[2], x), Math.max(b[3], -y)]; h = Math.max(h, 3); w = Math.max(w * 2, h * .22); if (!c && w > h * .75) w = h * .75 + (w - h * .75) * .35; /* splývající koruny ve snímku jsou širší než jeden strom */ let cut = 0; if (c) { const k = kindAt(x); w = Math.max(w, h * (k == 8 ? .3 : .42)); const lim = side(x, y) * 2 + .6; if (k == 8) w = Math.min(w, h * .46, Math.max(h * .22, lim)); else if (lim < w) { w = Math.max(lim, Math.min(w, h * (h < 6 ? .26 : .38))); cut = k != 7 && w > lim ? .05 : 0; } } const e = 1 + (r % 8 - 3.5) * .03; hi.setMatrixAt(i, M.compose(new T.Vector3(x, zat(x, y) - .1, -y - cut), q.setFromAxisAngle(up, r * 2.7), new T.Vector3(w * e, h, w / e))); });
     // obě podrobnosti mají stejné místo v paměti
     lo.instanceMatrix = hi.instanceMatrix; lo.count = s.length; hi.castShadow = true; hi.customDepthMaterial = dep; hi.receiveShadow = lo.receiveShadow = true; hi.computeBoundingSphere(); lo.boundingSphere = hi.boundingSphere; hi.visible = false; world.add(hi, lo);
     const o = {hi, lo, x: cx / s.length, z: -cy / s.length, d: 620, con: c, box: b}; cells.push(o); tc.push(o);
-  });
-  return new NearTrees(world, tc, treeMaterials(patch, std, U, true), mobile);
+  }); }
+  await pause(); const mats = await treeMaterials(patch, std, U, true); await pause(); return new NearTrees(world, tc, mats, mobile);
 }
 
 // volné místo mezi kmenem a krajem vozovky (do 6 m): jehličnan má větve až u země, do jízdního pruhu nesmějí
@@ -282,8 +290,8 @@ const SLIM = `if(tuv.x<.3334&&kd>.5&&(vP==3.||vP==4.||vP==7.))vT.x+=.66667;if(vP
 const SWAY = `{float ph=instanceMatrix[3][0]*.13+instanceMatrix[3][2]*.17,y=position.y;float g=gust*(.6+.4*sin(time*.37+ph));transformed.xz+=g*.011*y*y*vec2(sin(time*1.15+ph)+.4*sin(time*2.7+ph*2.),cos(time*.93+ph)+.4*sin(time*2.3+ph));
  if(kd>.5)transformed+=g*.0035*vec3(sin(time*5.3+position.x*61.+ph),sin(time*6.1+position.z*57.),cos(time*4.7+position.y*63.));}`;
 
-export function treeMaterials(patch, std, U, near) {
-  const tex = {value: near ? twigs() : atlas()};
+export async function treeMaterials(patch, std, U, near) {
+  const tex = {value: near ? twigs() : await atlas()};
   const m = patch(std({side: T.DoubleSide, alphaToCoverage: true}), {
     k: near ? 'tn' : 'tr', u2: {tTree: tex, mo: U.mo}, b: near ? 1 : 0,
     vd: 'uniform float time,gust;attribute float kd;attribute vec2 tuv;varying float vK;varying vec2 vT;varying vec3 vL;flat varying vec3 vC;' + LEAF + LCOL,
@@ -301,10 +309,11 @@ export function treeMaterials(patch, std, U, near) {
      // hloubka koruny: uvnitř tma, na povrchu světlejší a tmavší chomáče; šum běží po ploše karty, podle polohy by na svislých kartách dělal šmouhy
      float ao=1.,rg=0.;if(vK>.5){vec2 lq=vL.xz+vL.y*vec2(.71,-.63)+vS*3.;float n1=ns(lq*7.+vS*40.),n2=ns(vT*vec2(${near ? '11.,6.' : '42.,28.'})+lq*${near ? '9.' : '2.'}),n3=ns(vT*vec2(${near ? '34.,18.' : '138.,92.'})+vS*50.);rg=n2*.6+n3*.4;
       ao=mix(.6,1.,smoothstep(.1,.38,length((vL-vec3(0.,.6,0.))*vec3(.8,.85,.8))))*(.6+.8*n1)*(.5+1.*n2)*(.55+.9*n3);
-      a=treeA(vT,vK,vF,ls)*smoothstep(${near ? '.8,2.2' : '3.,8.'},distance(vW,cameraPosition))*eg;a=clamp(a*(1.+.25*ls)-smoothstep(.42,.72,rg)*.95*ls*ls,0.,1.);${near ? '' : 'a=mix(clamp(a*1.45-.14,0.,1.),a,ls);if(vT.x>.3334&&vT.x<.6666&&vT.y<.5)a*=mix(.5,1.,max(ls,vF));/* holé chomáče řidší, jinak dělají kruhy */'}if(a<.2)discard;float b=texture2D(tTree,vT).b*1.7;
+      a=treeA(vT,vK,vF,ls)*smoothstep(${near ? '.8,2.2' : '3.,8.'},distance(vW,cameraPosition))*eg;a=clamp(a*(1.+.25*ls)-smoothstep(.42,.72,rg)*.95*ls*ls,0.,1.);${near ? '' : 'a=mix(clamp(a*1.45-.14,0.,1.),a,ls);if(vT.x>.3334&&vT.x<.6666&&vT.y<.5)a*=mix(.5,1.,max(ls,vF));/* holé chomáče řidší, jinak dělají kruhy */if(vK<1.5)a*=mix(1.,.38+.6*ns(lq*9.+vS*17.),smoothstep(90.,320.,distance(vW,cameraPosition))*(1.-max(ls,vF)));/* holá koruna je i z dálky průhledná */'}if(a<.2)discard;float b=texture2D(tTree,vT).b*1.7;
       if(vK<1.5)c=mix(tw*(.8+.4*vS)*mix(.72,1.08,smoothstep(.08,.42,length(vL.xz)+abs(vL.y-.6)*.5)),vC*mix(vec3(.84,.92,.84),vec3(1.26,1.1,1.08),fract(vS*5.+n1*.35))*b*mix(.62,1.12,fy)*ao,ls);
       else c=conC(texture2D(tTree,vT),vL,n2,ls);}
-     c=mix(c,vec3(.85),snow*(vK>1.5?.5:.3)*smoothstep(.35,.7,ns(vL.xz*30.+vL.y*22.)));
+     // čerstvý sníh leží na větvích, mrazem drží, po oteplení a ve větru spadne; shora je ho vidět víc
+     if(snow>.01){float n=ns(vL.xz*30.+vL.y*22.),f=min(1.,uSl*1.5),dn=clamp((cameraPosition.y-vW.y)/distance(vW,cameraPosition)*1.6+.35,.35,1.);c=mix(c,vec3(.84,.87,.9),snow*(vK<.5?smoothstep(.25,.7,gn.y+(n-.5)*.4)*mix(.45,.95,f):vK>1.5?mix(.5,.9,f)*smoothstep(.62-.25*f,.75-.15*f,n*.7+.3*dn):mix(.22,.8,f)*dn*smoothstep(.55-.35*f,.8-.25*f,n)));}
      diffuseColor.rgb=c;diffuseColor.a=a;xR=.95;xE=c*lampL(vL.y*9.)*1.3;
      // slunce prosvítající listím
      if(vK>.5&&vK<1.5)xE+=vC*vec3(1.5,1.8,.4)*sunC*pow(max(dot(normalize(vW-cameraPosition),sunD),0.),4.)*texture2D(tTree,vT).b*smoothstep(.25,.9,vL.y)*ao*.2*ls;`,
@@ -315,7 +324,7 @@ export function treeMaterials(patch, std, U, near) {
   dep.onBeforeCompile = s => {
     Object.assign(s.uniforms, {tTree: tex, mo: U.mo, time: U.time, gust: U.gust});
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time,gust;attribute float kd;attribute vec2 tuv;varying float vK;varying vec2 vT;' + LEAF).replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=kd;vT=tuv;leafAt();' + CONK + (near ? '' : SLIM) + conV(near) + SWAY);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vK;varying vec2 vT;flat varying float vF;uniform sampler2D tTree;${ALPHA}`).replace('#include <map_fragment>', 'if(vK>.5){float ls;if(treeA(vT,vK,vF,ls)<.4)discard;}');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vK;varying vec2 vT;flat varying float vF;uniform sampler2D tTree;${ALPHA}`).replace('#include <map_fragment>', 'if(vK>.5){float ls,t=.4;if(vK<1.5)t+=(1.-vF)*.5*fract(52.98*fract(dot(floor(vT*vec2(384.,256.)),vec2(.0671,.0583))));if(treeA(vT,vK,vF,ls)<t)discard;}');
   };
   dep.customProgramCacheKey = () => near ? 'tdn' : 'td';
   return [m, dep];
