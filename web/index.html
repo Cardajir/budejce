@@ -73,6 +73,12 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <!-- stahování začne hned a naráz, jinak by data čekala na moduly -->
 <link rel="modulepreload" href="water.js">
 <link rel="modulepreload" href="plots.js">
+<link rel="modulepreload" href="lawn.js">
+<link rel="modulepreload" href="beds.js">
+<link rel="modulepreload" href="garages.js">
+<link rel="modulepreload" href="depot.js">
+<link rel="modulepreload" href="tenement.js">
+<link rel="modulepreload" href="blocks.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.core.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/controls/MapControls.js">
@@ -82,6 +88,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <link rel="modulepreload" href="bike.js">
 <link rel="modulepreload" href="bridges.js">
 <link rel="modulepreload" href="buildings.js">
+<link rel="modulepreload" href="roofs.js">
 <link rel="modulepreload" href="cars.js">
 <link rel="modulepreload" href="cockpit.js">
 <link rel="modulepreload" href="controls.js">
@@ -90,11 +97,14 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <link rel="modulepreload" href="grass.js">
 <link rel="modulepreload" href="ground.js">
 <link rel="modulepreload" href="halls.js">
+<link rel="modulepreload" href="retail.js">
+<link rel="modulepreload" href="civic.js">
 <link rel="modulepreload" href="horizon.js">
 <link rel="modulepreload" href="lanes.js">
 <link rel="modulepreload" href="main.js">
 <link rel="modulepreload" href="mem.js">
 <link rel="modulepreload" href="mhd.js">
+<link rel="modulepreload" href="panel.js">
 <link rel="modulepreload" href="passages.js">
 <link rel="modulepreload" href="people.js">
 <link rel="modulepreload" href="places.js">
@@ -102,8 +112,11 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <link rel="modulepreload" href="night.js">
 <link rel="modulepreload" href="xmas.js">
 <link rel="modulepreload" href="props.js">
+<link rel="modulepreload" href="signage.js">
 <link rel="modulepreload" href="roads.js">
 <link rel="modulepreload" href="shop.js">
+<link rel="modulepreload" href="panes.js">
+<link rel="modulepreload" href="door.js">
 <link rel="modulepreload" href="sound.js">
 <link rel="modulepreload" href="square.js">
 <link rel="modulepreload" href="landmarks.js"><link rel="modulepreload" href="kit.js"><link rel="modulepreload" href="lod.js">
@@ -113,10 +126,12 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <link rel="modulepreload" href="trains.js">
 <link rel="modulepreload" href="station.js">
 <link rel="modulepreload" href="trees.js">
+<link rel="modulepreload" href="conifer.js">
 <link rel="modulepreload" href="trip.js">
 <link rel="modulepreload" href="ui.js">
 <link rel="modulepreload" href="vehicles.js">
 <link rel="modulepreload" href="walk.js">
+<link rel="modulepreload" href="wall.js">
 <link rel="modulepreload" href="yard.js">
 <link rel="modulepreload" href="lm/mercury.js">
 <link rel="modulepreload" href="lm/zelena.js">
@@ -208,6 +223,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <li>Dlouhý a Zlatý most mají tvar podle fotografií, Modrý most podle měření.</li>
 <li>Míry detailů jsou odečtené od oka a strany domů, které na fotografiích nejsou, jsou odhad. Některé fotografie jsou starší: nápisy na Prioru už nemusí platit a Slavie je v podobě před dokončením opravy. Barvy paneláku na sídlišti Vltava jsou z roku 2006 a teplárna je podle snímku z roku 2009. Hotel Budweis má předlohu jen z noci, denní barvy jsou odhad. Dvorní strany skoro všech těchto domů fotografii nemají.</li></ul></details>
 <details><summary>Co je odhad</summary><ul>
+<li>Obyčejné domy: druh domu, omítka, barvy bez záznamu v mapě, tvar oken, okenice, výzdoba, štíty, mansardy, balkony, lodžie, zateplení, vchody, zvonky, schránky, garážová vrata, komíny, vikýře, střešní okna, antény, solární panely i klimatizace. Tvar střech je odvozený z půdorysu, výšky jsou z měření. Vše za okny je smyšlené, cedulky na domech jsou schválně bez čísel.</li>
+<li>Zeleň: místo, druh a velikost záhonů a keřů, tvar korun stromů, túje a modříny, květy, vysoká, suchá a vyšlapaná místa v trávě a spadané listí.</li>
+<li>Povrchy: stáří a praskliny asfaltu, výspravy, sůl a posyp, jinovatka, vlhkost chodníků, dlažba tam, kde ji mapa neuvádí, a snížené vjezdy.</li>
+<li>Ulice: tvary lamp, billboardy, zrcadla, zábradlí a texty směrových tabulí, značky u semaforů, vybavení před obchody, návěsy a věci ve dvorech hal. Barvy obchodních řetězců jsou přibližné.</li>
 <li><b>Provoz:</b> auta jezdí podle sčítání ŘSD z roku 2020 a denní doby. Počty aut podle druhu ulice, délky zelené a semafory, které v mapě chybí, jsou odhad.</li>
 <li><b>Auta:</b> barvy, stáří, značky, řidiči i zaparkovaná auta jsou smyšlené.</li>
 <li><b>Lidé a zvířata:</b> počet chodců je odhad podle hodiny, dne a počasí. Smyšlené je, kdo co nese, kdo kde čeká nebo sedí, i psi a ptáci.</li>
@@ -217,7 +236,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{o
 <li><b>Velké budovy:</b> vzhled, barvy, vchody, vrata, rampy, zařízení střech, stojany čerpacích stanic a stožáry s cedulí jsou odhad. Stojící autobusy na nádraží na střeše Mercury centra a auta u čerpacích stojanů jsou smyšlené.</li>
 <li><b>Obchody:</b> zboží, figuríny, zařízení, portály, štíty, markýzy, mříže, poloha dveří, odraz ulice ve skle a svícení podniků s neznámou otevírací dobou jsou odhad. Na náměstí je odhad, kolik průčelí který obchod zabírá a jak vypadá jeho nápis. Zahrádky, tabule a květináče stojí u skutečných podniků, ale jejich podoba je smyšlená. Zahrádky se ukazují od dubna do října za teplého dne bez deště.</li>
 <li><b>Ulice:</b> šířka pruhů, dělicí čáry, zaoblení nároží, praskliny, výspravy, druh dlažby, nízké obrubníky a přesná poloha hmatových pásů jsou odhad. Stejně tak rozmístění a obsazení asi 26 tisíc parkovacích stání. Šířka pěšin je změřená na snímku nebo odhadnutá a asi 3 200 stání podél ulic na sídlištích je odhadnutých ze snímku.</li>
-<li><b>Vybavení ulic:</b> podoba přístřešků, automatů, hydrantů a většiny lamp, plakáty, cyklus semaforů, přesné místo značek, zóny 30, vpusti a kola ve stojanech jsou odhad.</li>
+<li><b>Vybavení ulic:</b> podoba přístřešků, automatů, hydrantů a většiny lamp, plakáty, cyklus semaforů, přesné místo značek, zóny 30, vpusti a kola ve stojanech jsou odhad. Odhad jsou i směrové tabule (cesta k cíli je spočítaná po skutečných ulicích), reklamy, výlepy, zrcadla, řadiče a zábradlí u křižovatek.</li>
 <li><b>Dvory a hřiště:</b> keře u domů, klepadla, sušáky s prádlem, popelnice a věci na zahradách jsou smyšlené. Ploty, živé ploty, vjezdy a cestičky u rodinných domů jsou odhad a hranice zahrad vedou středem mezi domy. Skutečné jsou jen ploty zakreslené v mapě. Tvar soch a vybavení hřišť je jen přibližný a chybějící vybavení je doplněné. Na Senovážném náměstí jsou odhad podoba přístřešku, sochy, druhy stromů a okna kostela, a protože se náměstí přestavovalo, dnes může vypadat jinak.</li>
 <li><b>Zeleň:</b> druh skoro všech stromů, doba rašení a opadu, výška mladých stromů, spadané listí a tráva jsou odhad.</li>
 <li><b>Řeka:</b> druh břehu, schody, část zábradlí, loďky, pěna a rychlost proudu jsou odhad. U ostatních mostů to platí i pro pilíře, oblouky a zábradlí. Kašna teče od dubna do října, i to je odhad.</li>
