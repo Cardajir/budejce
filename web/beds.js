@@ -2,11 +2,13 @@
 // druhy keřů: 0 bobkovišeň, 1 jalovec, 2 skalník, 3 zlatice, 4 tavolník, 5 dřišťál, 6 svída, 7 trvalky a růže
 const GAP = [1.15, 1.25, 1.05, 1.35, 1.1, 1, 1.3, .7], rnd = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
 export const WIDE = [1, 1.1, .95, 1, .92, .8, .95, .5], TALL = [1, .62, .5, 1.3, .95, .9, 1.35, .6];
+// záhony skutečně viditelné na leteckém snímku a ve výškopisu: [druh, x, y, natočení, délka, šířka], druh je odhad
+const SEEN = [[7, -530, 4459, -32, 230, 30], [7, -315, 4395, -26, 217, 28]];
 // plochy pro ground.js (druh 8, zaoblený obdélník) a keře [x, y, velikost, druh]
 export function beds({b}, mobile) {
-  const lot = [], bush = []; let X = 0, Y = 0;
+  const lot = [], bush = []; let X = 0, Y = 0; const E = b.length; b = b.concat(...SEEN);
   for (let i = 0; i < b.length; i += 6) {
-    X += b[i + 1]; Y += b[i + 2]; const k = b[i], x = X / 10, y = Y / 10, a = b[i + 3] / 100, L = b[i + 4] / 20, w = b[i + 5] / 20, c = Math.cos(a), s = Math.sin(a), l = []; let px = 0, py = 0;
+    if (i < E) { X += b[i + 1]; Y += b[i + 2]; } else { X = b[i + 1]; Y = b[i + 2]; } const k = b[i], x = X / 10, y = Y / 10, a = b[i + 3] / 100, L = b[i + 4] / 20, w = b[i + 5] / 20, c = Math.cos(a), s = Math.sin(a), l = []; let px = 0, py = 0;
     for (let q = 0; q < 12; q++) { const t = (q + .5) * Math.PI / 6, f = v => Math.sign(v) * Math.pow(Math.abs(v), .45), u = f(Math.cos(t)) * (L + .15), v = f(Math.sin(t)) * (w + .1), gx = Math.round((x + c * u - s * v) * 10), gy = Math.round((y + s * u + c * v) * 10); l.push(gx - px, gy - py); px = gx; py = gy; } lot.push([8, l]);
     const g = GAP[k] * (mobile ? 1.3 : 1), n = Math.max(1, Math.round(2 * L / g)), m = Math.max(1, Math.round(2 * w / g - .25));
     for (let p = 0; p < n; p++) for (let q = 0; q < m; q++) { const r = rnd(x + p, y + q * 3), u = (p + .5 + (q % 2 ? .25 : 0) + (r - .5) * .35) / n * 2 * L - L, v = ((q + .5 + (rnd(r, p) - .5) * .3) / m * 2 - 1) * w; if (r > .06) bush.push([x + c * u - s * v, y + s * u + c * v, (.78 + .4 * rnd(p, r)) * (mobile ? 1.2 : 1), k]); }

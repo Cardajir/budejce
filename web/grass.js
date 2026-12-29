@@ -4,6 +4,7 @@ import * as T from 'three';
 import {freeTex} from './mem.js';
 import {Patch} from './lean.js';
 import {lawn, LAWNC} from './lawn.js';
+import {DLAZ} from './ground.js';
 import {FLD, FU} from './fields.js';
 
 const S = 512, W = 176;   // výřez města kolem kamery: bodů, metrů
@@ -39,8 +40,8 @@ export class Grass {
     this.index();
     // společné: deklarace a výška země pod bodem p
     const VD = `attribute vec2 off;attribute vec3 bend;uniform sampler2D gMap,waterMap;uniform vec4 bnd;uniform vec3 gWin;uniform highp isampler2D hMap,fiMap,fMap;uniform vec4 hG;uniform float time,gust,snow,leaf,mo;varying vec3 vG;varying vec3 vC;varying vec4 vL;
-         float gh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-         float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}${lawn('gh', 'gn')}${FLD}
+         float gh(vec2 p){p=fract(mod(p,512.)*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+         float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}${lawn('gh', 'gn')}${FLD}${DLAZ}
          float hAt(ivec2 i){return float(texelFetch(hMap,i,0).r);}
          float fAt(ivec2 i,int k){return float(texelFetch(fMap,ivec2(k%64*${M * M}+i.y*${M}+i.x,k/64),0).r);}`,
       HZ = `vec2 f=clamp((p-hG.xy)/hG.z,vec2(0.),vec2(hG.w-1.001,${NY}.-1.001));ivec2 i=ivec2(f);f-=vec2(i);float A=hAt(i),B=hAt(i+ivec2(1,0)),C=hAt(i+ivec2(0,1)),D=hAt(i+ivec2(1,1));int kf=texelFetch(fiMap,i,0).r;if(kf>=0){f*=${M - 1}.;i=min(ivec2(f),ivec2(${M - 2}));f-=vec2(i);A=fAt(i,kf);B=fAt(i+ivec2(1,0),kf);C=fAt(i+ivec2(0,1),kf);D=fAt(i+ivec2(1,1),kf);}
@@ -54,7 +55,7 @@ export class Grass {
         v: `vG=vec3(0.);vC=vec3(0.);vL=vec4(0.);{float st=${st};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=off+c0;
          float q=gh(mod(k,977.));vec2 p=(k+vec2(q,gh(mod(k,977.)+31.7)))*st;float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
          vec2 uv=(p-gWin.xy)/gWin.z;vec3 col=vec3(0.);float ok=0.;
-         if(d<${R.toFixed(1)}&&d>=${r0.toFixed(1)}*(.93+.07*q)&&all(greaterThan(uv,vec2(.004)))&&all(lessThan(uv,vec2(.996)))){col=textureLod(gMap,uv,0.).rgb;ok=smoothstep(.0,.14,(col.g-max(col.r,col.b*1.04))/max(col.g,.001))*step(.006,col.g);ok=max(ok,step(.006,col.g)*(1.-smoothstep(.08,.44,textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)));}
+         if(d<${R.toFixed(1)}&&d>=${r0.toFixed(1)}*(.93+.07*q)&&all(greaterThan(uv,vec2(.004)))&&all(lessThan(uv,vec2(.996)))){col=textureLod(gMap,uv,0.).rgb;ok=smoothstep(.0,.14,(col.g-max(col.r,col.b*1.04))/max(col.g,.001))*step(.006,col.g);ok=max(ok,step(.006,col.g)*(1.-smoothstep(.08,.44,textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)));ok*=1.-dlaz(p,textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g);}
          // nízký posekaný trávník, místy vysoký; u obrubníku trsy plevele, na vyšlapaných místech nic
          float ed=0.;if(ok>0.){vL=lawn(vec2(p.x,-p.y));vec2 e=vec2(cos(q*50.),sin(q*50.))*.9/gWin.z;ed=1.-min(step(.006,textureLod(gMap,uv+e,0.).g),step(.006,textureLod(gMap,uv-e,0.).g));if(ed>.5){vL.z=max(vL.z,step(.5,fract(q*91.))*.8);vL.x=max(vL.x,step(fract(q*57.),.3)*.6);}ok*=1.-smoothstep(.35,.8,vL.z);}
          float hh=0.;if(ok>0.){float big=gn(p*.13);hh=mix(.06+.05*big+.05*gn(p*1.7),.11+.12*big+.09*gn(p*1.7),vL.x)*(1.-.25*vL.y)*(1.+.9*ed*step(.6,fract(q*37.)))*(.75+.5*bend.z)*ok*(1.-smoothstep(${(R * .72).toFixed(1)},${R.toFixed(1)},d))*(1.-min(1.,snow*1.3))*mix(.55+.2*gn(p*.6),1.,leaf);}
@@ -105,7 +106,7 @@ export class Grass {
       k: 'gb', u2: this.u, vd: VD,
       v: `vG=vec3(0.);vC=vec3(0.);vL=vec4(0.);{float st=${(2 * FR / LN).toFixed(5)};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=off+c0;float q=gh(mod(k,977.)+13.),q2=gh(mod(k,977.)+47.),q3=gh(mod(k,977.)+89.);vec2 p=(k+vec2(q,q2))*st,uv=(p-gWin.xy)/gWin.z,w=vec2(p.x,-p.y);float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
        vec3 col=textureLod(gMap,uv,0.).rgb;transformed=vec3(0.,-9999.,0.);
-       if(d<${FR}.&&col.g>.006&&fld(p).y<.5&&max(abs(uv.x-.5),abs(uv.y-.5))<.49&&max((col.g-max(col.r,col.b*1.04))/max(col.g,.001)-.07,.25-textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)>0.){
+       if(d<${FR}.&&col.g>.006&&fld(p).y<.5&&max(abs(uv.x-.5),abs(uv.y-.5))<.49&&max((col.g-max(col.r,col.b*1.04))/max(col.g,.001)-.07,.25-textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)>0.&&dlaz(p,textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)<.5){
         vec4 A=lawn(w);vec3 F=vec3(bloom(w,A)*vec2(.55,.22),A.w*.3*sst(4.9,5.6,mo)*(1.-sst(8.6,9.5,mo)));float a=q3-F.x,b=a-F.y,D=1.-smoothstep(${(FR * .7).toFixed(1)},${FR}.,d);
         if(b<F.z&&snow<.05){float tl=.05*A.x,K=a<0.?0.:b<0.?(q*.9+4.35<mo?2.:1.):3.,r=(K<.5?.011:K<2.5?.0155:.012)*(.8+.4*q2)*(1.+.05*d)*D;
          vec3 t=position*r*(K>1.5?vec3(1.,2.6,1.):vec3(1.));t.xy=mat2(.96,.5*(q-.5),-.5*(q-.5),.96)*t.xy;

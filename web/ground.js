@@ -7,6 +7,7 @@ import {streetHalf} from './lanes.js';
 import {dec, surface} from './roads.js';
 import {Rows} from './mem.js';
 import {FIX, FIXC, urban} from './clutter.js';
+import {PAVED} from './lavka.js';
 const KERB = [2, 2, 2, 2, 0, 0, 0, 0, 0];   // úsek obrubníku: konce, jejich normály, dráha, čára, druh a volné konce
 // společné vrcholy sousedních trojúhelníků jen jednou; chodníky (nn) mají míry v celých číslech po 2,5 mm
 function weld(p, g, nn, at) {
@@ -17,11 +18,13 @@ function weld(p, g, nn, at) {
 const lerp = (a, b, t) => a + (b - a) * t, CS = 160;
 
 // plochu náměstí dláždí square.js, ulice a chodníky se v ní nekreslí (stejné hrany jako EDGE ve square.js)
+// staré město je mimo parky celé dlážděné; stín domů a koruny stromů na snímku tam nejsou tráva; druhé pole je okolí Slavie, na snímku ještě staveniště, dlažba je odhad (p metry od náměstí, m kanál g z water.png)
+export const DLAZ = 'float dlaz(vec2 p,float m){float q=smoothstep(.3,.46,m)*max(step(abs(p.x-10.),190.)*step(abs(p.y+15.),240.),step(abs(p.x-130.),56.)*step(abs(p.y+300.),46.));return max(q,step(abs(p.x+24.),52.)*step(-274.-.383*p.x,p.y)*step(p.y,-226.-.4*p.x));}';
 export const OFFSQ = '{vec2 w=vec2(vW.x,-vW.z);if(min(min(dot(w,vec2(0.9865,-0.1637))-(-46.99),dot(w,vec2(0.1621,0.9868))-(-85.23)),min(dot(w,vec2(-0.9801,0.1985))-(-87.67),dot(w,vec2(-0.1487,-0.9889))-(-47.86)))>-4.2)discard;}';
 // asfalt ve stínu nesmí zmodrat od oblohy
 export const SHADE = 'reflectedLight.indirectDiffuse*=mix(vec3(1.06,1.,.9),vec3(1.),snow);';
 export {streetHalf};
-export const parkAt = r => r[1] == 4 ? 4.55 : Math.max(streetHalf(r) - 1, 3.45);
+export const parkAt = r => r[1] == 4 ? 4.55 : Math.max(streetHalf(r) - .88, 3.45);
 
 export class Streets {
   constructor(net, zat, patch, std, world, u, J) {
@@ -34,6 +37,9 @@ export class Streets {
     });
     // křižovatky, obrubníky a ostrůvky podle čtverců
     this.J = new Map(); this.marks = new Map(); this.zeb = J.zeb.map(([x, y, a, w]) => this.mark({x: x / 10, y: y / 10, c: Math.cos(a * Math.PI / 180), s: Math.sin(a * Math.PI / 180), w: w / 20, t: -1}));
+    // obrubníky, které na sebe navazují a dělí je mezera do metru, se spojí, jinak chodník přetne pruh trávy
+    { const S = new Map(), E = J.kerb.map(l => { const p = dec(l, 1), n = p.length, t = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], L = Math.hypot(x, y) || 1; return [x / L, y / L]; }, k = Math.floor(p[0][0] / 2) * 1e4 + Math.floor(p[0][1] / 2); (S.get(k) || S.set(k, []).get(k)).push([p[0], t(p[0], p[1]), l]); return [p[n - 1], t(p[n - 2], p[n - 1])]; });
+      J.kerb.forEach((l, i) => { const [p, u] = E[i]; let m = 1, to = null; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [q, v, r] of S.get((Math.floor(p[0] / 2) + a) * 1e4 + Math.floor(p[1] / 2) + b) || []) { const x = q[0] - p[0], y = q[1] - p[1], d = Math.hypot(x, y); if (r[0] == l[0] && d < m) { m = d; to = r != l && u[0] * v[0] + u[1] * v[1] > .9 && x * u[0] + y * u[1] > d * .8 ? q : null; } } if (to && m > .15) l.push(Math.round((to[0] - p[0]) * 10), Math.round((to[1] - p[1]) * 10)); }); }
     this.ends = new Map(); for (const l of J.kerb) { const p = dec(l, 1); for (const q of [p[0], p[p.length - 1]]) { const k = Math.round(q[0] * 5) * 1e5 + Math.round(q[1] * 5); this.ends.set(k, (this.ends.get(k) || 0) + 1); } }
     const put = this.put = (x, y, n, v) => { const k = this.key(x, y); let c = this.J.get(k); if (!c) this.J.set(k, c = {patch: [], kerb: new Rows(KERB), isl: [], lot: [], row: [], way: []}); c[n].push(v); if (!this.cells.has(k)) this.cells.set(k, []); };
     for (const p of J.patch) put(p[0][0] / 10, p[0][1] / 10, 'patch', p); for (const p of J.isl) put(p[0] / 10, p[1] / 10, 'isl', p);
@@ -45,6 +51,8 @@ export class Streets {
       if(vK>.5&&vK<1.5||vK>2.5&&vK<3.5){bool br=vK<2.;vec2 q=br?vec2(P.x*5.+.5*mod(floor(P.y*10.),2.),P.y*10.):vW.xz*.4,g=abs(fract(q)-.5)/(br?vec2(5.,10.):vec2(.4));float n1=smoothstep(br?.06:.12,.012,fw),t=h1(floor(q)),ed=min((br?.1:1.25)-g.x,(br?.05:1.25)-g.y),j=smoothstep(.007,.001,ed)*n1;
        c=mix(vec3(.25,.24,.225),mix(vec3(.29,.25,.21),vec3(.21,.215,.22),step(.5,h1(floor(q)+3.))),.4)*mix(.86,(.8+.3*t)*(1.-.6*j),n1)*(.8+.4*ns(vW.xz*.31))*(1.-.22*smoothstep(.5,.85,ns(vW.xz*1.3+9.)));c*=.93+.14*ns(vW.xz*55.)*n1;if(br&&vR.z>4.&&!wd)c=mix(c,vec3(.36,.35,.325)*(1.-.5*j)*(.9+.2*t),.85*smoothstep(.2+fw,.2,abs(mod(vR.y,6.)-3.)));   // světlé pásy napříč pěší ulicí
        sB=(smoothstep(0.,.014,ed)*.006+t*.0035+ns(vW.xz*60.)*.001)*n1;xR=mix(.7+.2*t,.2,wet);}
+      if(vK>.5&&vK<1.5){vec2 o=vec2(vW.x-389.,vW.z-31.-(vW.x-385.)*.05)/vec2(36.,6.6);o*=o;c=mix(c,(dot(c,vec3(.333))+.12)*vec3(1.04,1.,.93),.75*step(dot(o,o),1.));}   // světlá dlažba na začátku Lannovy třídy podle snímku
+      if(wd&&vK>1.25&&vK<1.5)c*=vec3(1.24,1.12,.89);   // písková dlažba
       if(vK>1.5&&vK<2.5){c=sett(P,fw,sB,sR);xR=mix(sR,.2,wet);}
       if(vK>3.5)c=mix(vec3(.33,.29,.23),vec3(.1,.12,.05),vK>4.5?.3+.5*step(.3,max(abs(fract(P.x*8.)-.5),abs(fract(P.y*8.)-.5))):0.)*(.75+.4*ns(vW.xz*2.));
       if(vK>5.5)c=vK<6.5?vec3(.27,.262,.245)*(.85+.25*ns(vW.xz*3.))*mix(1.,.5+.5*smoothstep(0.,.3,fract(P.y/.36)),smoothstep(.3,.05,fw)):vec3(.215,.175,.125)*(.7+.5*ns(vW.xz*2.3))*(.85+.3*ns(vW.xz*19.));   // schody a vyšlapaná pěšina
@@ -56,10 +64,13 @@ export class Streets {
        float nr2=smoothstep(.05,.01,fw);if(!wd&&vR.z>2.5&&K<.15){float t=abs(vR.x+.05*(ns(vec2(vR.y*.8,1.))-.5));c*=1.-.5*nr2*smoothstep(.022,.008,t);}   // podélná spára mezi pokládkami
        vec2 pq=vec2(P.x*.5+10.,P.y*.07);float ph=h1(floor(pq));vec2 pf=abs(fract(pq)-.5);if(ph>.88&&K<.15){float m=smoothstep(.47,.46,max(pf.x,pf.y));c=mix(c,c*(ph>.94?.72:1.22),m*.8);c*=1.-.4*m*smoothstep(.44,.46,max(pf.x,pf.y))*nr;}
        {vec2 q=vec2(P.x*.62+3.,P.y*.31+7.);float h=h1(floor(q)+31.);vec2 k=abs(fract(q)-.5)-vec2(.2+.25*h1(floor(q)+5.),.15+.3*h1(floor(q)+8.));float d=max(k.x/.62,k.y/.31),hs=.96-.1*od,m=smoothstep(fw,-fw,d)*step(hs,h)*step(K,.25);c=mix(c,c*(h>.965?.68:.84),m);c*=1.-.45*nr*smoothstep(.03,.01,abs(d))*step(hs,h)*step(K,.25);}   // menší výspravy se zalitým okrajem
-       vec2 mh=vec2(vR.x-(h1(vec2(floor(vR.y/31.),4.))>.5?.9:-1.1),mod(vR.y,31.)-15.);float mr=length(mh);if(mr<.42&&vR.z>2.){float g=step(.5,fract((mh.x+mh.y)*7.))*step(.5,fract((mh.x-mh.y)*7.));c=mix(vec3(.1,.095,.09)*(.7+.6*g),vec3(.03),smoothstep(.33,.345,mr)*smoothstep(.42,.4,mr));xR=mix(.5,.3,wet);xB=.008*g;}}
+       vec2 mh=vec2(vR.x-(h1(vec2(floor(vR.y/31.),4.))>.5?.9:-1.1),mod(vR.y,31.)-15.);float mr=length(mh);if(mr<.42&&vR.z>2.){float g=step(.5,fract((mh.x+mh.y)*7.))*step(.5,fract((mh.x-mh.y)*7.));c=mix(vec3(.1,.095,.09)*(.7+.6*g),vec3(.03),smoothstep(.33,.345,mr)*smoothstep(.42,.4,mr));xR=mix(.8,.3,wet);xB=.008*g;}}
       if(vK>.5&&vK<3.5&&!wd){float n=smoothstep(.05,.01,fw);c*=1.-.45*n*smoothstep(.022,.008,abs(e-.26))-.12*smoothstep(.27,.25,e);}   // krajní řada dlažby
+      {vec2 o=vW.xz-vec2(1135.,-2370.);if(wd&&vK>1.15&&vK<1.25&&dot(o,o)<4900.)c*=vec3(1.02,.66,.56);}   // Retail park Okružní: stání z červené dlažby
       // Senovážné náměstí podle snímku: písková dlažba parkoviště, světlé pásy ve vjezdu
       {vec2 o=vW.xz-vec2(256.,243.);if(dot(o,o)<4900.){vec2 b=abs(vec2(dot(o,vec2(.907,-.421)),dot(o,vec2(.421,.907))));float m=vK<.5?step(b.x,24.)*step(b.y,25.)*.95:smoothstep(52.,46.,length(o))*step(vK,3.5);c=mix(c,(dot(c,vec3(.45,.45,.1))+.045)*vec3(1.16,1.02,.82),m*.85);o=vW.xz-vec2(230.4,184.);float s=dot(o,vec2(.385,.923)),d=dot(o,vec2(.923,-.385));if(s>1.&&s<30.&&vK>1.5&&vK<2.5)c=mix(c,vec3(.36,.345,.31),.75*smoothstep(.24,.2,min(abs(d),abs(d-2.8))));}}
+      // předprostor nádraží: světlé desky (poloha ze snímku, rozměr desek je odhad)
+      {vec2 o=vW.xz-vec2(998.6,-4.);float l=dot(o,vec2(.28,.96)),v=dot(o,vec2(.96,-.28));if(vK>.5&&vK<3.5&&l>-42.&&l<119.&&v>-9.3&&v<(l<-3.?18.:2.)){vec2 q=vec2(l/.8,v/.4+.5*mod(floor(l/.8),2.)),g=abs(fract(q)-.5);float n=smoothstep(.12,.02,fw),j=max(smoothstep(.485,.496,g.x),smoothstep(.475,.49,g.y))*n;c=vec3(.34,.325,.29)*(.86+.26*mix(.5,h1(floor(q)),n))*(.88+.24*ns(vW.xz*.7))*(1.-.5*j)*mix(1.,.72,wet);sB=-.003*j;xR=mix(.7,.25,wet);}}
       vec3 oc=textureLod(oMap,(vec2(vW.x,-vW.z)-bnd.xz)/(bnd.yw-bnd.xz)*oUV.xy+oUV.zw,5.).rgb;c*=mix(1.,clamp(dot(oc,vec3(.333))/.2,.75,1.3),.4);
       xB+=(vK>.5&&vK<3.5?sB:dot(texture2D(tAsph,vW.xz*.16,1.5).rgb,vec3(1.))*.012*(1.-.6*wet)*smoothstep(.08,.015,fw));if(wet>.05){float pu=pud(vW.xz)*smoothstep(0.,.4,wet);c*=1.-.45*pu;xR=mix(xR,.03,pu);xB*=1.-pu;}
       c*=mix(1.,.7,clamp(wet*1.7-.7*ns(vW.xz*.4),0.,1.));   // schne po skvrnách
@@ -96,7 +107,7 @@ export class Streets {
        if(wd){float e=clamp((vR.z-floor(vR.z+.5))*2.22,0.,1.),n=ns(vW.xz*2.1);c=mix(c,mix(vec3(.055,.05,.042),vec3(.06,.075,.03),smoothstep(.55,.75,n)*smoothstep(.6,.95,e)),e*e*(.3+.35*n));}}   // špína a mech u zdi
       if(vK<3.5||vK>4.5&&vK<5.5)c*=1.-.16*smoothstep(.6,.75,ns(vW.xz*.7+3.));xR=mix(xR,.35,wet);c*=mix(1.,.72,wet);
       // zimní posyp: kamenná drť, zblízka jednotlivá zrnka
-      if(zima.z>0.&&vK<3.5){float n=ns(vW.xz*.5);c=mix(c,vec3(.33,.325,.315),zima.z*.3*n);vec2 g=vW.xz*70.,i=floor(g);c=mix(c,vec3(.12+.4*h1(i+3.)),zima.z*step(1.-.16*n,h1(i))*step(length(fract(g)-.5),.4)*smoothstep(.012,.004,fw));}
+      if(zima.z>0.&&vK<3.5){float n=ns(vW.xz*.5);c=mix(c,vec3(.23,.225,.215),zima.z*.3*n);vec2 g=vW.xz*70.,i=floor(g);c=mix(c,vec3(.12+.4*h1(i+3.)),zima.z*step(1.-.16*n,h1(i))*step(length(fract(g)-.5),.4)*smoothstep(.012,.004,fw));}
       diffuseColor=vec4(mix(c,vec3(.85,.88,.92),snow*sn),A);xE=diffuseColor.rgb*lampL(0.)*1.3;`});
   }
   // lomená čára obrubníku po čtvercích; volný konec (vjezd) se sníží
@@ -106,13 +117,18 @@ export class Streets {
   // parkoviště, nízké obrubníky a hmatové úpravy se dotáhnou až po spuštění; hotové čtverce se přestaví po jednom
   async pave(D, W, F) {
     this.wall = F?.w; this.sort = F?.m; for (const [x, y, g] of F?.d || []) this.mark({x: x / 10, y: y / 10, g: g / 10});
-    for (const w of W?.way || []) this.put(w[2] / 10, w[3] / 10, 'way', w); for (const p of W?.area || []) this.put(p[1][0] / 10, p[1][1] / 10, 'lot', p);
-    D.lot.forEach(p => this.put(p[1][0] / 10, p[1][1] / 10, 'lot', p)); D.row.forEach(r => this.put(r[0] / 10, r[1] / 10, 'row', r)); await pause(); let i = 0; for (const l of D.low) { this.kerb(dec(l), i++, 3, this.put); await pause(); }
+    for (const w of W?.way || []) this.put(w[2] / 10, w[3] / 10, 'way', w); for (const p of [...W?.area || [], ...PAVED]) this.put(p[1][0] / 10, p[1][1] / 10, 'lot', p);
+    D.lot.forEach(p => this.put(p[1][0] / 10, p[1][1] / 10, 'lot', p)); D.row.forEach(r => this.put(r[0] / 10, r[1] / 10, 'row', r)); await pause(); let i = 0; const gap = split(W?.way || []); for (const l of D.low) { for (const p of gap(dec(l))) this.kerb(p, i++, 3, this.put); await pause(); }
     D.tac.forEach((t, i) => this.zeb[i].t = t); for (const [x, y] of D.stop) this.mark({x: x / 10, y: y / 10}); this.stale = [...this.live.keys()];
   }
   // šířka chodníku až ke zdi domu na dráze s0..s1 obrubníku (walls.json); 0 = základní chodník
   wide(id, s0, s1) { const w = this.wall?.[id], m = (s0 + s1) * 5; if (!w || m <= w[0] || m >= w[w.length - 2]) return 0; let i = 2; while (w[i] < m) i += 2; const f = s => (w[i - 1] + (w[i + 1] - w[i - 1]) * (s * 10 - w[i - 2]) / (w[i] - w[i - 2])) / 10, a = f(s0), b = f(s1); return Math.max(a, b) > 2.15 ? [Math.max(2.1, a), Math.max(2.1, b)] : 0; }
   // tytéž pásy jako plochy pro grass.js, aby jimi neprorůstala tráva
+  // střed malého kruhového objezdu je zelený (podle snímku); velké a protáhlé ostrůvky zůstávají dlážděné
+  hub(p, z0, tri) {
+    let A = 0, l = 0, x = 0, y = 0; const n = p.length - 1; for (let i = 0; i < n; i++) { const [a, b] = [p[i], p[i + 1]]; A += (a[0] * b[1] - b[0] * a[1]) / 2; l += Math.hypot(b[0] - a[0], b[1] - a[1]); x += a[0] / n; y += a[1] / n; } A = Math.abs(A); if (A < 35 || A > 100 || 12.57 * A < .95 * l * l) return;
+    const g = (q, r) => { const X = x + (q[0] - x) * r, Y = y + (q[1] - y) * r; return [X, z0(X, Y) + .34 + .22 * (1 - r), -Y]; }; for (let i = 0; i < n; i++) for (const [r, R] of [[0, .4], [.4, .82]]) { const a = p[i], b = p[i + 1], v = [g(a, r), g(a, R), g(b, R), g(b, r)]; for (const T of r ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 2]]) { const q = T.map(j => v[j]), s = (q[1][2] - q[0][2]) * (q[2][0] - q[0][0]) - (q[1][0] - q[0][0]) * (q[2][2] - q[0][2]); if (s < 0) q.reverse(); tri(...q, [[1, 0, 5], [1, 1, 5], [1, 2, 5]], 6, [0, 1, 0]); } }
+  }
   async strips() { const o = []; if (this.wall) for (const c of this.J.values()) { await pause(); for (const [A, B, nA, nB, s, id, fl] of c.kerb) { if (fl != 1 || !this.wall[id]) continue; const L = Math.hypot(B[0] - A[0], B[1] - A[1]), g = (t, w) => [0, 1].map(i => Math.round((lerp(A[i], B[i], t) + lerp(nA[i], nB[i], t) * w) * 10)); for (let a = 0; a < L; a += 25) { const b = Math.min(L, a + 25), w = this.wide(id, s + a, s + b); if (!w) continue; const v = [g(a / L, 0), g(a / L, w[0]), g(b / L, w[1]), g(b / L, 0)]; o.push([1, v.flatMap((e, n) => n ? [e[0] - v[n - 1][0], e[1] - v[n - 1][1]] : e)]); } } } return o; }
   mark(m) { const k = Math.floor(m.x / 40) * 4096 + Math.floor(m.y / 40); (this.marks.get(k) || this.marks.set(k, []).get(k)).push(m); return m; }
   // kde se úsek obrubníku dělí: přechody (snížený nájezd, hmatové pásy), zastávky a volné konce
@@ -142,7 +158,9 @@ export class Streets {
   // vede úsek přes jemný terén? pak se musí dělit hustěji, aby z něj země neprosvítala
   rough(A, B, L) { if (this.fine) for (let k = 0, n = Math.ceil(L / 10); k <= n; k++) if (this.fine(lerp(A[0], B[0], k / n), lerp(A[1], B[1], k / n))) return true; return false; }
   // druh asfaltu křižovatky podle nejvýznamnější ulice, která do ní vede
-  kind(t) { let x = 0, y = 0; const n = t.length / 3; for (let i = 0; i < t.length; i += 3) { x += t[i] / n; y -= t[i + 2] / n; } return n && this.nearest(x, y, r => r[1] < 5)[0] < 8 ? .1 : this.nearest(x, y)[1]?.r[1] == 8 ? .2 : 0; }
+  // křižovatka, ke které vedou kostky, je také z kostek; dvorky a pasáže o ní nerozhodují
+  sett(t) { let q = 0, n = 0; for (let i = 0; i < t.length; i += 9, n++) { const a = this.nearest(t[i], -t[i + 2], r => r[1] < 8), m = a[0] < 9 ? a : this.nearest(t[i], -t[i + 2], r => r[1] < 9); q += m[1]?.r[8] == 2; } return n && q > .85 * n ? 2 : 0; }
+  kind(t) { let x = 0, y = 0; const n = t.length / 3; for (let i = 0; i < t.length; i += 3) { x += t[i] / n; y -= t[i + 2] / n; } return this.sett(t) || (n && this.nearest(x, y, r => r[1] < 5)[0] < 8 ? .1 : this.nearest(x, y)[1]?.r[1] == 8 ? .2 : 0); }
   make(k) {
     const P = [], G = [], wP = [], wG = [], wN = [], z0 = this.zat, segs = this.cells.get(k);
     for (const s of segs) {
@@ -177,7 +195,7 @@ export class Streets {
       }
     }
     // ostrůvky: vyvýšená dlážděná plocha s obrubníkem
-    for (const l of J?.isl || []) { const p = dec(l), t = surface([l], (x, y) => z0(x, y) + .3, 6); for (let i = 0; i < t.length; i += 9) tri(...[0, 3, 6].map(j => [t[i + j], t[i + j + 1], t[i + j + 2]]), [0, 3, 6].map(j => [t[i + j], t[i + j + 2], 5]), 5, [0, 1, 0]); for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, v = (q, h) => [q[0], z0(...q) + h, -q[1]], N = [(b[1] - a[1]) / d, 0, (b[0] - a[0]) / d], u = [[-.28, 0, 5], [-.28, d, 5], [0, d, 5]]; tri(v(a, .02), v(b, .02), v(b, .3), u, 1, N); tri(v(a, .02), v(b, .3), v(a, .3), [u[0], u[2], [0, 0, 5]], 1, N); } }
+    for (const l of J?.isl || []) { const p = dec(l), t = surface([l], (x, y) => z0(x, y) + .3, 6); this.hub(p, z0, tri); for (let i = 0; i < t.length; i += 9) tri(...[0, 3, 6].map(j => [t[i + j], t[i + j + 1], t[i + j + 2]]), [0, 3, 6].map(j => [t[i + j], t[i + j + 2], 5]), 5, [0, 1, 0]); for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, v = (q, h) => [q[0], z0(...q) + h, -q[1]], N = [(b[1] - a[1]) / d, 0, (b[0] - a[0]) / d], u = [[-.28, 0, 5], [-.28, d, 5], [0, d, 5]]; tri(v(a, .02), v(b, .02), v(b, .3), u, 1, N); tri(v(a, .02), v(b, .3), v(a, .3), [u[0], u[2], [0, 0, 5]], 1, N); } }
     // parkoviště z mapy a čáry stání (rozmístění odhadem)
     const lP = [], lG = [], sP = [], sV = [];
     // chodníky a pěšiny mimo ulice; konce trochu přesahují, aby na sebe navázaly
@@ -193,13 +211,29 @@ export class Streets {
   }
 }
 
+// nízký obrubník se přeruší tam, kde přes něj vede cestička: vrátí kusy lomené čáry mimo cestičky
+export function split(ways) {
+  const H = new Map(), C = 12, key = (x, y) => Math.floor(x / C) * 8192 + Math.floor(y / C);
+  for (const l of ways) { const p = dec(l, 2), w = l[1] / 20, n = p.length - 1; for (let i = 0; i < n; i++) { let [a, b] = [p[i], p[i + 1]]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], e = i ? 0 : 1.2 * w, f = i < n - 1 ? 0 : 1.2 * w, s = [a[0] - u[0] * e, a[1] - u[1] * e, u[0], u[1], L + e + f, w], K = new Set(); for (let t = 0; t <= s[4] + 3; t += 3) K.add(key(s[0] + u[0] * Math.min(t, s[4]), s[1] + u[1] * Math.min(t, s[4]))); for (const k of K) (H.get(k) || H.set(k, []).get(k)).push(s); } }
+  return p => {
+    const out = []; let cur = [p[0]];
+    for (let i = 1; i < p.length; i++) {
+      const A = p[i - 1], B = p[i], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < .01) continue; const x = (B[0] - A[0]) / L, y = (B[1] - A[1]) / L, S = new Set(), M = []; for (let t = 0; t <= L + 6; t += 6) for (const s of H.get(key(A[0] + x * Math.min(t, L), A[1] + y * Math.min(t, L))) || []) S.add(s);
+      for (const [X, Y, u, v, l, w] of S) { const D = x * v - y * u; if (Math.abs(D) < .35) continue; const q = X - A[0], r = Y - A[1], t = (q * v - r * u) / D, z = (q * y - r * x) / D, h = w / Math.abs(D); if (z > -.05 && z < l + .05 && t > -h && t < L + h) M.push([t - h, t + h]); }
+      M.sort((a, b) => a[0] - b[0]); const at = t => [A[0] + x * t, A[1] + y * t]; let t = 0; for (const [a, b] of M) { if (b <= t) continue; if (a > t) cur.push(at(a)); if (cur.length > 1) out.push(cur); t = b; cur = b < L ? [at(b)] : []; if (b >= L) break; } if (t < L) cur.push(B); else cur = [];
+      if (!cur.length && i < p.length - 1) cur = [B];
+    }
+    if (cur.length > 1) out.push(cur); return out;
+  };
+}
+
 export async function furniture(D, zat, patch, std, cells, mobile) {
   const G = new T.Group(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), SC = new T.Vector3(), far = mobile ? .55 : 1;
   // ploty: 0 plot, 1 zeď, 2 živý plot, 3 opěrná zeď, 4 kovové zábradlí
   const seg = [[], [], [], [], []]; let j = -1; for (const [k, h, p, z0 = zat, sy = 0] of D.barriers) { const id = ++j; if (j % 8 == 0) await pause(); if (Math.hypot(p[0] - 16, p[1] + 22) < 66) continue;   // náměstí má vlastní kašnu
     for (let i = 2; i < p.length; i += 2) { const L = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), n = Math.ceil(L / 14); const X = t => p[i - 2] + (p[i] - p[i - 2]) * t, Y = t => p[i - 1] + (p[i + 1] - p[i - 1]) * t, put = (a, b) => (b - a) * L > .3 && !D.over?.((X(a) + X(b)) / 2, (Y(a) + Y(b)) / 2) && seg[k].push([(X(a) + X(b)) / 2, (Y(a) + Y(b)) / 2, Math.atan2(p[i + 1] - p[i - 1], p[i] - p[i - 2]), L * (b - a), h, z0(X(a), Y(a)), z0(X(b), Y(b)), id, sy]);
       // přes vozovku plot nevede, v mapě tam jen chybí brána
-      for (let q = 0; q < n; q++) { const m = Math.ceil(L / n / .7); let s = null; for (let e = 0; e <= m; e++) { const t = (q + e / m) / n, cut = D.road(X(t), Y(t)); if (!cut && s == null) s = t; if (s != null && (cut || e == m)) { put(s, cut ? (q + (e - 1) / m) / n : t); s = null; } } } } }
+      for (let q = 0; q < n; q++) { const m = Math.ceil(L / n / .7); let s = null; for (let e = 0; e <= m; e++) { const t = (q + e / m) / n, cut = D.road(X(t), Y(t)) || Math.hypot(X(t) + 1973, Y(t) - 311) < 4; /* loubí ústavu v kampusu */ if (!cut && s == null) s = t; if (s != null && (cut || e == m)) { put(s, cut ? (q + (e - 1) / m) / n : t); s = null; } } } } }
   const set = d => (M, [x, y, a, L, h, z0, z1, , sy]) => { E.set(0, a, Math.atan2(z1 - z0, L), 'YXZ'); M.compose(V.set(x, (z0 + z1) / 2, -y), Q.setFromEuler(E), SC.set(L + .04, h, sy ? 1 + sy : d)); }, ub = () => new T.BoxGeometry(1, 1.15, 1, 1, 1, 1).translate(0, .425, 0);
   const co = 'vec3 c=diffuseColor.rgb;', fence = patch(std({side: T.DoubleSide}), {k: 'fe', vd: 'varying vec3 vF;flat varying float vS;', v: 'vF=vec3(position.x*length(instanceMatrix[0].xyz),position.y,length(instanceMatrix[1].xyz));float zs=length(instanceMatrix[2].xyz);vS=zs>1.?zs-1.:.45+.55*fract(sin(floor(instanceMatrix[3].x*.02)*12.9+floor(instanceMatrix[3].z*.02)*78.2)*437.);', fd: 'varying vec3 vF;flat varying float vS;',
     c: `// u vody bývá kovové zábradlí
@@ -218,7 +252,7 @@ export async function furniture(D, zat, patch, std, cells, mobile) {
   // zábradlí podle mapy; u nádraží je modré trubkové (podle fotografií), jinde barvu mapa neuvádí
   const rail = patch(std({side: T.DoubleSide, metalness: .1}), {k: 'zb', vd: 'varying vec3 vF;', v: 'vF=vec3((position.x+.5)*length(instanceMatrix[0].xyz),position.y,length(instanceMatrix[1].xyz));', fd: 'varying vec3 vF;',
     c: `float n=max(1.,floor(vF.x/2.4+.5)),h=vF.y*vF.z,w=fwidth(vF.x),x=vF.x/2.4,px=abs(fract(x+.5)-.5)*2.4,b=abs(fract(vF.x/.14)-.5)*.14,in2=step(.07,px);float a=max(step(px,.03),max(step(abs(h-vF.z+.03),.03),step(abs(h-.16),.018))),v=step(b,.009)*step(.16,h);
-      a=max(a,mix(v,step(.86,h1(floor(gl_FragCoord.xy))),smoothstep(.03,.09,w)));a=mix(a,step(.75,h1(floor(gl_FragCoord.xy)+7.)),smoothstep(.15,.4,w));if(a<.5)discard;vec3 c=mix(vec3(.075,.085,.09),vec3(.035,.09,.32),step(length(vW.xz-vec2(1000.,60.)),120.));diffuseColor.rgb=c;xE=c*lampL(h);xR=.45;`});
+      a=max(a,mix(v,step(.86,h1(floor(gl_FragCoord.xy))),smoothstep(.03,.09,w)));a=mix(a,step(.75,h1(floor(gl_FragCoord.xy)+7.)),smoothstep(.15,.4,w));if(a<.5)discard;vec3 c=mix(vec3(.075,.085,.09),vec3(.035,.09,.32),max(step(length(vW.xz-vec2(1000.,60.)),120.),step(length(vW.xz-vec2(-665.,672.)),45.)));diffuseColor.rgb=c;xE=c*lampL(h);xR=.45;`});
   // zdálky místo zrnění poloprůhledné krytí, které vyhladí MSAA
   for (const m of [fence, rail]) { const f = m.onBeforeCompile; m.alphaToCoverage = true; m.onBeforeCompile = (s, r) => { f(s, r); s.fragmentShader = s.fragmentShader.replace(/step\(\.\d+,h1\(floor\(gl_FragCoord\.xy\)(\+7\.)?\)\)/g, '.25').replace('if(a<.5)discard;', 'if(a<.1)discard;diffuseColor.a=a;'); }; }
   for (const [k, m, d, g] of [[4, rail, .05, new T.PlaneGeometry(1, 1).translate(0, .5, 0)], [0, fence, .05, new T.PlaneGeometry(1, 1).translate(0, .5, 0)], [1, wall, .25, ub()], [2, hedge, .75, mergeGeometries([new T.BoxGeometry(1, 1.15, 1, 16, 2, 1).translate(0, .425, 0), ...[.36, 0, -.36].flatMap(z => [0, Math.PI].map(a => { const p = new T.PlaneGeometry(1, z ? .17 : 1.13, 16, 1).translate(0, z ? 1.045 : .565, 0).rotateY(a).translate(0, 0, z), t = p.attributes.uv; for (let i = 0; i < t.count; i++) t.setX(i, 9); return p; }))])], [3, wall, .35, ub()]]) G.add(tiled(seg[k], g, m, cells, (k ? 420 : 300) * far, set(d), true, 320));

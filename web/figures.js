@@ -29,10 +29,10 @@ export class Figures {
   constructor(patch, std, mobile, base = 'people/') { Object.assign(this, {patch, std, mobile, base}); this.all = []; this.group = new T.Group(); this.cold = {value: 0}; this.busy = false; }
   // stáhne seznam a pak postupně postavy vhodné k počasí; po každé hotové se hned začne používat
   async load(season) {
-    if (this.busy || this.season == season) return; this.busy = true; this.season = season;
+    if (this.season == season) return; this.season = season; if (this.busy) return; this.busy = true;   // změna ročního období rozdělané stahování přeruší
     try {
-      this.idx ??= await fetch(this.base + 'people.json').then(r => { if (!r.ok) throw 0; return r.json(); }); let ids = Object.keys(this.idx.who).filter(k => this.idx.who[k].t == season || this.idx.who[k].t == 'a'); if (this.mobile) ids = ids.filter((k, i) => i % 2 == 0 || k.includes('Child')).slice(0, 9);
-      this.ids = ids; for (const id of ids) if (!this.all.some(f => f.id == id)) await this.one(id).catch(() => {});
+      this.idx ??= await fetch(this.base + 'people.json').then(r => { if (!r.ok) throw 0; return r.json(); }); for (let s; this.season && s != this.season;) { s = this.season; let ids = Object.keys(this.idx.who).filter(k => this.idx.who[k].t == s || this.idx.who[k].t == 'a'); if (this.mobile) ids = ids.filter((k, i) => i % 2 == 0 || k.includes('Child')).slice(0, 9);
+      this.ids = ids; for (const id of ids) { if (this.season != s) break; if (!this.all.some(f => f.id == id)) await this.one(id).catch(() => {}); } }
     } catch { this.season = null; } this.busy = false;
   }
   clips(g) { // kvaterniony klipů a složené pózy: nohy z chůze, ruka z telefonování nebo psaní

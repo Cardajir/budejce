@@ -262,11 +262,19 @@ export async function plantTrees({world, cells, patch, std, U, zat, decks, t, ex
   // výškopis zná vrchol koruny, ne kmen: strom, který by stál ve vozovce, se posune za obrubník; když tam je další ulice, vynechá se
   const G = new Map(), gk = (x, y) => Math.floor(x / 24) * 4096 + Math.floor(y / 24); for (const e of net.roads) { if (e[1] == 9) continue; const p = e[0], h = streetHalf(e); for (let i = 2; i < p.length; i += 2) { const s = [p[i - 2], p[i - 1], p[i], p[i + 1], h]; for (let a = Math.floor((Math.min(s[0], s[2]) - h) / 24); a <= (Math.max(s[0], s[2]) + h) / 24; a++) for (let b = Math.floor((Math.min(s[1], s[3]) - h) / 24); b <= (Math.max(s[1], s[3]) + h) / 24; b++) { const k = a * 4096 + b; (G.get(k) || G.set(k, []).get(k)).push(s); } } }
   await pause(); const inRoad = (x, y) => { let m = 0, o = null; for (const [a, b, c, d, h] of G.get(gk(x, y)) || []) { const u = c - a, v = d - b, L = Math.hypot(u, v) || 1, t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (L * L))), X = x - a - u * t, Y = y - b - v * t, D = Math.hypot(X, Y), e = h + .15 - D; if (e > m) { m = e; const w = (h + .8) / (D || 1); o = D > .05 ? [x - X + X * w, y - Y + Y * w] : [x - v / L * (h + .8), y + u / L * (h + .8)]; } } return o; };
-  const put = (px, py, s, sp, h, r, wood) => { let x = px / 10, y = py / 10; if (sp > 7 || decks.on(x, y, 1)) return; { const o = inRoad(x, y); if (o) { if (inRoad(...o)) return; [x, y] = o.map(v => Math.round(v * 10) / 10); } } if (sp == 6) { const u = Math.abs(px * 13 + py * 7 + s * 3) % 100; sp = h < 8 && !wood && u < 60 ? 8 : h > 13 && u > 92 ? 9 : 6; } const q = ((x - X0) / TS | 0) + W * ((y - Y0) / TS | 0); (m.get(q) || m.set(q, [[], []]).get(q))[sp > 5 ? 1 : 0].push([x + (sp + .5) / 100, y, s, h, r]); };
+  const put = (px, py, s, sp, h, r, wood) => { let x = px / 10, y = py / 10; if (sp > 7 || decks.on(x, y, 1)) return; if (sp > 5 && Math.abs(x + 5) < 72 && y < -226 && y > -300) sp = 0; /* nábřeží u Malše: jen listnáče */ { const o = inRoad(x, y); if (o) { if (inRoad(...o)) return; [x, y] = o.map(v => Math.round(v * 10) / 10); } } if (sp == 6) { const u = Math.abs(px * 13 + py * 7 + s * 3) % 100; sp = h < 8 && !wood && u < 60 ? 8 : h > 13 && u > 92 ? 9 : 6; } const q = ((x - X0) / TS | 0) + W * ((y - Y0) / TS | 0); (m.get(q) || m.set(q, [[], []]).get(q))[sp > 5 ? 1 : 0].push([x + (sp + .5) / 100, y, s, h, r]); };
+  // nemocnice: strojovny na střechách, které výškopis vydával za stromy
+  for (const i of [17560, 17939, 18021, 18031, 18042, 18113, 18347, 18379, 18666]) D[i] = 255;
   for (let i = 0; i < n; i++) put(t.p[i * 2], t.p[i * 2 + 1], t.s[i], D[i], t.h[i] / 6, D[n + i] / 10, t.k?.[i] == 1);
   await pause(); for (let i = 0; i < k; i++) if (!mobile || Math.hypot(P[i * 2], P[i * 2 + 1]) < 15000) put(P[i * 2], P[i * 2 + 1], (P[i * 2] * 7 + P[i * 2 + 1] * 13) & 255, D[n * 2 + k + i], D[n * 2 + i] / 6, D[n * 2 + k * 2 + i] / 10);
-  // Senovážné náměstí: koruny, které jsou na snímku i ve výškopisu, ale v datech chybí [x, y, výška, druh, poloměr], druh je odhad
-  for (const [x, y, h, sp, r] of [[249.5, -173.8, 7.2, 0, 4], [251, -185, 5.9, 0, 3], [268, -192, 5.1, 0, 2.4], [219, -241, 14, 6, 3.2], [224, -248, 10.8, 6, 3], [229, -259, 10.2, 0, 4], [311.5, -191, 7.5, 0, 4.4], [332.5, -207, 5.2, 0, 3.5], [313.5, -240.5, 9.3, 7, 1.5]]) put(x * 10, y * 10, (x * 7 + y * 13) & 255, sp, h, r);
+  await pause(); thicket(t, D, n, put, mobile);
+  // Senovážné náměstí a Zátkovo nábřeží: koruny, které jsou na snímku i ve výškopisu, ale v datech chybí [x, y, výška, druh, poloměr], druh je odhad
+  for (const [x, y, h, sp, r] of [[249.5, -173.8, 7.2, 0, 4], [251, -185, 5.9, 0, 3], [268, -192, 5.1, 0, 2.4], [219, -241, 14, 6, 3.2], [224, -248, 10.8, 6, 3], [229, -259, 10.2, 0, 4], [311.5, -191, 7.5, 0, 4.4], [332.5, -207, 5.2, 0, 3.5], [313.5, -240.5, 9.3, 7, 1.5],
+    [-64.5, -231.5, 5.5, 0, 2.5], [-38, -248, 5.8, 0, 2.6], [-12.5, -260.5, 5.6, 0, 2.6], [9, -271, 6, 0, 2.7]]) put(x * 10, y * 10, (x * 7 + y * 13) & 255, sp, h, r);
+
+  // Lannova třída: stromořadí podle leteckého snímku a výškopisu [x, y, výška], druh je odhad; kmeny se přidají i chodcům do překážek
+  const LAN = [[358.5, -24.8, 5], [366.4, -25.2, 5.4], [375.7, -26.6, 5], [388, -27.3, 4.6], [397.7, -27.7, 5.6], [407, -28.7, 5], [417, -29.2, 4.6], [357.8, -33.9, 4.6], [375, -35, 5], [387, -35.3, 5.8], [396.5, -37.6, 5.2], [405.4, -38.2, 4.8], [443.6, -31.7, 4.6], [455.3, -33.2, 6.6], [467.3, -34.3, 5.2], [479.4, -36.1, 5.8], [491, -37.3, 6.6], [502, -38.2, 5.6], [514, -39, 6], [527, -39.4, 7], [539, -40.3, 6.2], [554.5, -32.3, 5.4], [608.5, -34.8, 4.2], [627.5, -31.2, 4.2], [645, -28.8, 4.4], [668.5, -26.5, 4.4], [686, -24, 4.8], [702, -23, 4.4], [719.5, -23.3, 4.4], [735.5, -22.5, 4.6], [751, -20.2, 5], [789.5, -10, 4.8], [800.7, -10, 4.8], [824, -3.8, 5.6], [830.4, -14.9, 7.4], [850, 2.6, 5], [864, 6.8, 5.2], [878, 11.2, 5.6], [891, 15, 5.6], [854, -18.5, 5.2], [886.3, 0.2, 6], [897.5, -6, 5.6]];
+  for (const [x, y, h] of LAN) put(x * 10, y * 10, (x * 7 + y * 13) & 255, 0, h * 1.3, h * .36); { const p = new Int32Array(t.p.length + LAN.length * 2); p.set(t.p); LAN.forEach((q, i) => p.set([Math.round(q[0] * 10), Math.round(q[1] * 10)], t.p.length + i * 2)); t.p = p; }
   await pause(); const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), side = verge(t.net);
   for (const sets of m.values()) { await pause(); sets.forEach((s, c) => {
     if (!s.length) return; const g = c ? con : dec, hi = new T.InstancedMesh(g[0], mat, s.length), lo = new T.InstancedMesh(g[1], mat, 0); let cx = 0, cy = 0, b = [1e9, 1e9, -1e9, -1e9];
@@ -276,6 +284,21 @@ export async function plantTrees({world, cells, patch, std, U, zat, decks, t, ex
     const o = {hi, lo, x: cx / s.length, z: -cy / s.length, d: 620, con: c, box: b}; cells.push(o); tc.push(o);
   }); }
   await pause(); const mats = await treeMaterials(patch, std, U, true); await pause(); return new NearTrees(world, tc, mats, mobile);
+}
+
+// Les u Zavadilky: data mají jen zlomek stromů, ze snímku je porost souvislý. Obrys lesa, paseky [x, y, poloměr] a cesty jsou podle snímku a mapy,
+// jednotlivé stromy mezi změřenými jsou odhad, druh a výšku berou od nejbližších změřených.
+const WOOD = [-3900, 1114, -3829, 1136, -3750, 1164, -3664, 1193, -3621, 1229, -3536, 1321, -3450, 1414, -3407, 1450, -3371, 1498, -3335, 1508, -3300, 1490, -3250, 1457, -3200, 1447, -3193, 1329, -3207, 1221, -3157, 1136, -3164, 993, -3229, 886, -3245, 850, -3900, 850], GLADE = [[-3340, 1458, 27], [-3275, 1390, 30], [-3500, 1000, 13], [-3479, 950, 13], [-3843, 850, 45]],
+  TRACK = [[-3565, 830, -3299, 1432], [-3807, 1116, -3627, 1037, -3592, 1022, -3224, 866], [-3356, 1508, -3394, 1462, -3494, 1356, -3575, 1264, -3659, 1175, -3678, 1166, -3718, 1077, -3807, 850], [-3593, 1244, -3252, 1087, -3209, 1070, -3177, 1077], [-3160, 1000, -3166, 1053, -3217, 1214, -3232, 1347, -3251, 1376, -3298, 1432, -3351, 1503], [-3459, 1235, -3450, 1272, -3439, 1305], [-3549, 1222, -3524, 1232, -3500, 1260, -3488, 1269, -3371, 1275, -3306, 1272], [-3340, 1342, -3357, 1381, -3356, 1394, -3330, 1426], [-3491, 1000, -3362, 946, -3293, 925, -3240, 887], [-3807, 1116, -3678, 1166]];
+function thicket(t, D, n, put, mobile) {
+  const S = mobile ? 14 : 10.5, L = [], hs = i => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }, seg = (x, y, p) => { let m = 1e9; for (let i = 2; i < p.length; i += 2) { const u = p[i] - p[i - 2], v = p[i + 1] - p[i - 1], q = Math.min(1, Math.max(0, ((x - p[i - 2]) * u + (y - p[i - 1]) * v) / (u * u + v * v))); m = Math.min(m, Math.hypot(x - p[i - 2] - u * q, y - p[i - 1] - v * q)); } return m; };
+  for (let i = 0; i < n; i++) { const x = t.p[i * 2] / 10, y = t.p[i * 2 + 1] / 10; if (t.k?.[i] == 1 && D[i] < 8 && x > -3930 && x < -3130 && y > 820 && y < 1540) L.push([x, y, i]); } if (!L.length) return;
+  for (let a = 0, k = 1; a * S < 750; a++) for (let c = 0; c * S < 660; c++, k++) {
+    const x = -3900 + (a + (c & 1) / 2 + (hs(k) - .5) * .75) * S, y = 850 + (c + (hs(k + .3) - .5) * .75) * S; let q = false; for (let i = 0, j = WOOD.length - 2; i < WOOD.length; j = i, i += 2) if (WOOD[i + 1] > y != WOOD[j + 1] > y && x < (WOOD[j] - WOOD[i]) * (y - WOOD[i + 1]) / (WOOD[j + 1] - WOOD[i + 1]) + WOOD[i]) q = !q;
+    if (!q || GLADE.some(g => Math.hypot(x - g[0], y - g[1]) < g[2] * (.85 + .3 * hs(k + .6))) || TRACK.some(p => seg(x, y, p) < 2.6)) continue;
+    let d = 1e9, b = 0; const w = 1 + hs(k + .9) * .8; for (const [u, v, i] of L) { const e = Math.hypot(u - x, v - y), f = t.s[i] & 1 ? e * w : e; if (e < 4) { d = 0; break; } if (f < d) { d = f; b = i; } } if (!d) continue;
+    put(Math.round(x * 10), Math.round(y * 10), k * 37 & 255, D[b], Math.max(9, t.h[b] / 6 * (.72 + .3 * hs(k + .1))), Math.max(2.4, D[n + b] / 10 * .85));
+  }
 }
 
 // volné místo mezi kmenem a krajem vozovky (do 6 m): jehličnan má větve až u země, do jízdního pruhu nesmějí

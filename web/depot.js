@@ -40,7 +40,9 @@ export class Depot {
         // rampa: u některých vrat stojí návěs zadkem k budově
         if (r.f == 2 && h.kd == 3) { const n = Math.max(1, Math.floor((r.L - 2) / 4.6)), cw = (r.L - 2) / n; for (let k = 0; k < n; k++) if (k % 9 != 8 && R() < .42) put(0, r, 1 + (k + .5) * cw, 7.55, 0, 1.3, 6.8, R()); continue; }
         // na stěně: potrubí nad střechu, žebřík, kondenzační jednotka, skříň, kabelový žlab
-        for (let u = 3 + R() * 6; u < r.L - 2; u += 9 + R() * 16) { const k = back ? R() * 5 | 0 : 3 + (R() * 2 | 0); if (h.kd || k > 2) W.push([k, r, u, Hh, R(), h]); }
+        for (let u = 3 + R() * 6; u < r.L - 2; u += 9 + R() * 16) { const k = back ? R() * 5 | 0 : 3 + (R() * 2 | 0), n = Math.max(1, Math.floor(r.L / 6)), cw = r.L / n, c = Math.min(n - 1, u / cw | 0), h2 = H.hash(h.s & 255, 2); let v = u;
+          if (h.kd == 2 && r.f && (r.f == 2 ? (c + Math.floor(h2 * 3)) % 3 == 0 : c < 2 || (c + Math.floor(h2 * 4)) % 4 == 0)) { if (n < 2) continue; v = (c < n - 1 ? c + 1 : c) * cw; }   // před vraty a dveřmi nic nevisí, věc se posune na jejich kraj
+          if (h.kd || k > 2) W.push([k, r, v, Hh, R(), h]); }
         // u zdi mimo vrata a dveře
         if (h.kd == 0 && r.f != 2) continue; const n = Math.max(1, Math.floor(r.L / 6)), cw = r.L / n, h2 = H.hash(h.s & 255, 2); for (let k = 0; k < n && left > 0; k++) {
           if (h.kd == 2 && ((r.f == 2 ? (k + Math.floor(h2 * 3)) % 3 == 0 : r.f == 1 && (k + Math.floor(h2 * 4)) % 4 == 0) || k % 4 == 1 || r.f == 1 && k < 2) || r.f == 2 && !h.kd && (k + 1) * cw < 17 || R() < (back ? .45 : .8)) continue;

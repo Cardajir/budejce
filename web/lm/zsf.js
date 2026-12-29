@@ -94,7 +94,7 @@ function ochoz(K, z) {
 // ---------- kašna s potůčkem uprostřed náměstí
 const KS = {A: [-1419.4, 1730], u: [1, 0], box: [4, 18, -12, 2], at: [2, 10, 18], gone: [[-1408, 1734]], solid: [[14.6, 19.6, -11.8, 0]]};
 function kasna(K, z) {
-  site(K, KS, z)(0, 0, 1, 0); const co = hex(0xb9b7b0), wa = hex(0x57adbb), pv = hex(0x8d8175), al = hex(0x8f9497), sa = hex(0xcfcfcc), rk = hex(0x6d5a4c);
+  site(K, KS, z)(0, 0, 1, 0); const co = hex(0xb9b7b0), wa = hex(0x7fa8a6), pv = hex(0x8d8175), al = hex(0x8f9497), sa = hex(0xcfcfcc), rk = hex(0x6d5a4c);
   K.box(-.05, 14.55, -12, 0, -.5, .06, pv, M.STONE); for (const [a, b, c, d] of [[14.5, 19.6, -12, -11.7], [14.5, 19.6, -.3, 0], [19.3, 19.6, -11.7, -.3], [14.5, 14.8, -11.7, -.3]]) K.box(a, b, c, d, -.5, .55, co, M.STONE); K.box(14.8, 19.3, -11.7, -.3, -.4, .42, wa, M.GOLD);
   // potůček mezi vlnitými zídkami
   const f = u => -5.6 + Math.sin(u * .62) * .9; for (let i = 0; i < 24; i++) { const a = .4 + i * 14.1 / 24, b = a + 14.1 / 24, p = f(a), q = f(b), h = .3 + .25 * Math.sin(i * .5) ** 2; K.quad(K.w(a, p - .35, .12), K.w(b, q - .35, .12), K.w(b, q + .35, .12), K.w(a, p + .35, .12), K.n(0, 0, 1), wa, M.GOLD); for (const e of [-1, 1]) { const o = e * .35, w = e * .6, A = [K.w(a, p + o, h), K.w(b, q + o, h), K.w(b, q + w, h), K.w(a, p + w, h)]; K.quad(...A, K.n(0, 0, 1), co, M.STONE); K.quad(K.w(a, p + w, -.2), K.w(b, q + w, -.2), A[2], A[3], K.n(0, e, 0), co, M.STONE); K.quad(K.w(a, p + o, .1), K.w(b, q + o, .1), A[1], A[0], K.n(0, -e, 0), co, M.STONE); } }

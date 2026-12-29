@@ -40,6 +40,66 @@ import teplarna from './lm/teplarna.js';
 import poliklinika from './lm/poliklinika.js';
 import sochy from './lm/sochy.js';
 import lidicka from './lm/lidicka.js';
+import q201 from './lm/q201.js';
+import q202 from './lm/q202.js';
+import q203 from './lm/q203.js';
+import q204 from './lm/q204.js';
+import q205 from './lm/q205.js';
+import q206 from './lm/q206.js';
+import q207 from './lm/q207.js';
+import q208 from './lm/q208.js';
+import q209 from './lm/q209.js';
+import q210 from './lm/q210.js';
+import q211 from './lm/q211.js';
+import q212 from './lm/q212.js';
+import q213 from './lm/q213.js';
+import q214 from './lm/q214.js';
+import q215 from './lm/q215.js';
+import q216 from './lm/q216.js';
+import q217 from './lm/q217.js';
+import q218 from './lm/q218.js';
+import q219 from './lm/q219.js';
+import q220 from './lm/q220.js';
+import q221 from './lm/q221.js';
+import q222 from './lm/q222.js';
+import q223 from './lm/q223.js';
+import q224 from './lm/q224.js';
+import q225 from './lm/q225.js';
+import q226 from './lm/q226.js';
+import q227 from './lm/q227.js';
+import q228 from './lm/q228.js';
+import q229 from './lm/q229.js';
+import q230 from './lm/q230.js';
+import t301 from './lm/t301.js';
+import t302 from './lm/t302.js';
+import t303 from './lm/t303.js';
+import t304 from './lm/t304.js';
+import t305 from './lm/t305.js';
+import t306 from './lm/t306.js';
+import t307 from './lm/t307.js';
+import t308 from './lm/t308.js';
+import t309 from './lm/t309.js';
+import t310 from './lm/t310.js';
+import t311 from './lm/t311.js';
+import t312 from './lm/t312.js';
+import t313 from './lm/t313.js';
+import t314 from './lm/t314.js';
+import t315 from './lm/t315.js';
+import t316 from './lm/t316.js';
+import t317 from './lm/t317.js';
+import t318 from './lm/t318.js';
+import t319 from './lm/t319.js';
+import t320 from './lm/t320.js';
+import t321 from './lm/t321.js';
+import t322 from './lm/t322.js';
+import t323 from './lm/t323.js';
+import t324 from './lm/t324.js';
+import t325 from './lm/t325.js';
+import t326 from './lm/t326.js';
+import t327 from './lm/t327.js';
+import t328 from './lm/t328.js';
+import t329 from './lm/t329.js';
+import t330 from './lm/t330.js';
 
 // ---------- vlakové nádraží (1908, architekt Gustav Kulhavý), podoba po opravě z roku 2024
 // osa u běží od severu k jihu podél Nádražní, d ven do ulice; dům je souměrný kolem u = 58,4
@@ -279,7 +339,7 @@ function waterTower(K, z) {
   for (const f of all(0)) { const l = F(...f), m = l / 2; K.box(m - .55, m + .55, -3, -.75, 34.6, 36.3, tb, M.WOOD); K.glass(m, 35, .7, 1, -.73, 5, .4, 2); steep(K, m - .55, m + .55, -2.6, -.7, 36.3, 39.3, .02, sl, {o: .35, kick: .5}); K.lathe(m, -1.65, 39.2, [[.05, 0], [.03, 1], [0, 1.02]], 5, tb, 8); }
 }
 
-const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], ...[jirsik, lannova3, lannova45, lannova57, lannova55, prior, solnice, masnekramy, klaster, divadlo, slavie, justice, kohinoor, arena, stadion, mercury, zelena, husova, resslova, lannuv, skuherskeho, rijna, matice, fara, vtp, campus, zsf, sumava, vltava, prazske, elektrarna, cevak, senovazne, teplarna, poliklinika, sochy, lidicka].flat()];
+const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], ...[jirsik, lannova3, lannova45, lannova57, lannova55, prior, solnice, masnekramy, klaster, divadlo, slavie, justice, kohinoor, arena, stadion, mercury, zelena, husova, resslova, lannuv, skuherskeho, rijna, matice, fara, vtp, campus, zsf, sumava, vltava, prazske, elektrarna, cevak, senovazne, teplarna, poliklinika, sochy, lidicka, q201, q202, q203, q204, q205, q206, q207, q208, q209, q210, q211, q212, q213, q214, q215, q216, q217, q218, q219, q220, q221, q222, q223, q224, q225, q226, q227, q228, q229, q230, t301, t302, t303, t304, t305, t306, t307, t308, t309, t310, t311, t312, t313, t314, t315, t316, t317, t318, t319, t320, t321, t322, t323, t324, t325, t326, t327, t328, t329, t330].flat()];
 export class Landmarks {
   constructor(o) {
     Object.assign(this, o); this.solids = [];
@@ -288,8 +348,8 @@ export class Landmarks {
     const b = this.bld.b; for (const [{A, u: [ux, uy], box: [u0, u1, d0, d1], solid, flat = [], gone = []}] of SITES) {
       await pause();
       for (let i = 0; i < b.st.length; i++) { const x = b.c[i * 2] / 100 - A[0], y = b.c[i * 2 + 1] / 100 - A[1], u = x * ux + y * uy, d = x * uy - y * ux; if (u > u0 && u < u1 && d > d0 && d < d1) { this.bld.own.add(i); (this.bld.lm ??= new Set()).add(i); } }
-      // přístavek, kterému výškopis přičetl výšku věže: nejbližší dům k [x, y] dostane výšku h a rovnou střechu
-      for (const [x, y, h, deck] of flat) { let m = 9, k = -1; for (let i = 0; i < b.st.length; i++) { const d = Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y); if (d < m && !this.bld.own.has(i)) { m = d; k = i; } } if (k >= 0) { if (deck) (this.bld.deck ??= new Set()).add(k); b.eave[k] = b.base[k] + h * 100; b.st[k] = 16; for (let v = this.bld.VI[k]; v < this.bld.VI[k] + b.nv[k]; v++) b.rv[v * 3 + 2] = 0; } }
+      // přístavek, kterému výškopis přičetl výšku věže: nejbližší dům k [x, y] dostane výšku h a rovnou střechu; deck = nic na střeše, t druh, fl podlaží (dlouhá zeď zakrytá špatně vysokým sousedem se odkryje)
+      for (const [x, y, h, deck, t = 0, fl = 0] of flat) { let m = 9, k = -1; for (let i = 0; i < b.st.length; i++) { const d = Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y); if (d < m && !this.bld.own.has(i)) { m = d; k = i; } } if (k >= 0) { if (deck) (this.bld.deck ??= new Set()).add(k); b.eave[k] = b.base[k] + h * 100; b.st[k] = 16 | t; if (fl) { b.fl[k] = fl; for (let n = b.rl[this.bld.RI[k]], o = this.bld.RP[k], e = 0; e < n; e++) { const p = (o + e) * 2, q = (o + (e + 1) % n) * 2; if (Math.hypot(b.rp[q] - b.rp[p], b.rp[q + 1] - b.rp[p + 1]) > 2500) b.we[o + e] &= 254; } } for (let v = this.bld.VI[k]; v < this.bld.VI[k] + b.nv[k]; v++) b.rv[v * 3 + 2] = 0; } }
       // dům z mapy, který ve skutečnosti nestojí nebo se pod ním chodí: chodci nepřekáží
       for (const [x, y] of gone) for (const i of this.bld.lm || []) if (Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y) < 6) b.eave[i] = b.base[i] + 50;
       // překážky pro chodce tam, kde stavba přečnívá půdorys z mapy

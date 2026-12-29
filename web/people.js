@@ -30,7 +30,7 @@ export class People {
   reg(p, i) { for (let q = 0; q < p.length; q += 2) { const c = Math.floor(p[q] / 100) * 1000 + Math.floor(p[q + 1] / 100); let s = this.grid.get(c); if (!s) this.grid.set(c, s = []); if (s.at(-1) !== i) s.push(i); } }
   // zbytek města, až stojí: stěny domů, pevné překážky, cesty pro pěší, lampy, stromy a provoz
   link(e) {
-    this.env = e; const r = e.roads, F = []; let o = 0; for (let q = 0; q < r.n.length; q++) { const n = r.n[q], c = r.c[q]; if (c > 9 && c < 15 && n > 1) { const p = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) p[i] = r.p[o * 2 + i] / 100; F.push([p, c]); } o += n; }
+    this.env = e; const r = e.roads, F = []; let o = 0; for (let q = 0; q < r.n.length; q++) { const n = r.n[q], c = r.c[q]; if (c > 9 && c < 15 && n > 1) { const p = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) p[i] = r.p[o * 2 + i] / 100; const f = [p, c]; f.up = r.b?.[q]; F.push(f); } o += n; }
     const n = this.R.length; this.R = this.R.concat(F); F.forEach((r, i) => this.reg(r[0], n + i)); this.px = null; this.list.length = 0;
   }
   // skutečná místa laviček [x, y, natočení] a hřišť [x, y]; kdo tam je, je odhad
@@ -111,8 +111,8 @@ export class People {
     const l = w.wp.at(-1) || [w.x, w.y], r = this.R[i]; if (r[1] < 8 && !from) { const d = this.env ? this.env.gs.nearest(f[0], f[1], q => q == r)[0] : 9; if (d < this.half(i) - .1) return false; }
     if (!from && w.wp.length && Math.hypot(f[0] - l[0], f[1] - l[1]) < .9) return true;
     // roh domu mezi dvěma body se obejde
-    if (!from && this.env) for (const t of Math.hypot(f[0] - l[0], f[1] - l[1]) > 5 ? [.33, .67] : [.5]) { const X = l[0] + (f[0] - l[0]) * t, Y = l[1] + (f[1] - l[1]) * t; if (!this.env.solid(X, Y, .15)[2]) continue; const m = this.fix(X, Y, i); if (!m) return false; w.wp.push([...m, this.surf(...m), undefined, r[9] ? Math.atan2(w.u[1], w.u[0]) : undefined]); }
-    const h = r[9] ? Math.atan2(w.u[1], w.u[0]) : undefined; w.wp.push([f[0], f[1], this.surf(...f), from, h]); return true;
+    if (!from && this.env) for (const t of Math.hypot(f[0] - l[0], f[1] - l[1]) > 5 ? [.33, .67] : [.5]) { const X = l[0] + (f[0] - l[0]) * t, Y = l[1] + (f[1] - l[1]) * t; if (!this.env.solid(X, Y, .15)[2]) continue; const m = this.fix(X, Y, i); if (!m) return false; w.wp.push([...m, this.surf(...m), undefined, r[9] || r.up ? Math.atan2(w.u[1], w.u[0]) : undefined]); }
+    const h = r[9] || r.up ? Math.atan2(w.u[1], w.u[0]) : undefined; w.wp.push([f[0], f[1], this.surf(...f), from, h]); return true;
   }
   back(w) { const d = w.d; if (++w.bad > 3) { w.end = 1; return; } const t = w.L - lim(w.t, 0, w.L); this.enter(w, w.i, w.k + d, -d); w.t = t; w.s *= -1; }
   next(w) {
@@ -129,7 +129,7 @@ export class People {
   spawn(x, y, R, fill) {
     const {S, W, sum} = this; if (!W.length) return; const z = Math.random() * sum; let a = 0, b = W.length - 1; while (a < b) { const m = a + b >> 1; W[m] < z ? a = m + 1 : b = m; } const i = S[a * 2], k = S[a * 2 + 1], fw = Math.random() < .5, q = Math.random();
     const w = {...this.look(), s: Math.random() < .5 ? 1 : -1, v: 1.08 + Math.random() * .52, o: Math.random(), wp: [], bad: 0, vv: 0, h: 0}; this.enter(w, i, fw ? k : k + 2, fw ? 2 : -2); w.t = Math.random() * w.L; w.wt = 0;
-    const o = this.off(w, i) * w.s; w.x = w.A[0] + w.u[0] * w.t - w.u[1] * o; w.y = w.A[1] + w.u[1] * w.t + w.u[0] * o; const D = Math.hypot(w.x - x, w.y - y); if (D > R || !fill && D < R * .6) return; const f = this.fix(w.x, w.y, i); if (!f) return; [w.x, w.y] = f; w.h = Math.atan2(w.u[1], w.u[0]); w.e = this.surf(...f); w.lh = this.R[i][9] ? w.h : undefined;
+    const o = this.off(w, i) * w.s; w.x = w.A[0] + w.u[0] * w.t - w.u[1] * o; w.y = w.A[1] + w.u[1] * w.t + w.u[0] * o; const D = Math.hypot(w.x - x, w.y - y); if (D > R || !fill && D < R * .6) return; const f = this.fix(w.x, w.y, i); if (!f) return; [w.x, w.y] = f; w.h = Math.atan2(w.u[1], w.u[0]); w.e = this.surf(...f); w.lh = this.R[i][9] || this.R[i].up ? w.h : undefined;   // up: cesta po mostě, jinak by šel po hladině
     // kdo to je: sám, dvojice, trojice, rodič s dítětem, s kočárkem, se psem
     this.kit(w); const L = this.list, add = (lat, fw, o) => { const c = {...this.look(), f: w.f + (w.fr = (w.fr || 0) + 1), v: w.v, wp: null, ld: w, lat, fw, h: w.h, vv: 0, tk: 0, e: w.e, lh: w.lh, ...o}; c.x = w.x - Math.sin(w.h) * lat + Math.cos(w.h) * fw; c.y = w.y + Math.cos(w.h) * lat + Math.sin(w.h) * fw; this.kit(c); c.po = 0; L.push(c); return c; }, late = this.hour < 6 || this.hour > 21, side = w.s, ps = this.school ? pupils(this.hour) : 0, sc = ps > .05 ? SCHOOL.find(z => Math.hypot(z[0] - w.x, z[1] - w.y) < 330) : null;
     // cestou do školy a ze školy: děti s batohem samy, ve dvou nebo s rodičem, u střední školy studenti

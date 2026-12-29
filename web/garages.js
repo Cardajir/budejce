@@ -4,6 +4,16 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const WALL = [0xb9b5aa, 0xc9c2ae, 0xa9a7a1, 0xd2c9b2, 0xb7a992, 0xc6c6c0, 0x9f9a90, 0xcfc0a0];   // nátěr má celá řada stejný
 const LIP = [[.23, .24, .24], [.24, .235, .22], [.12, .095, .075], [.3, .31, .31]];
 
+// stejná stání vedle sebe mají jednu rovnou střechu; šikmina a výška přes tři metry u nich pocházejí z koruny stromu nad nimi
+export function level(bld) {
+  const b = bld.b, G = new Map(), L = [], seen = new Set(), key = (x, y) => Math.floor(x / 10) * 8192 + Math.floor(y / 10); for (let i = 0; i < bld.N; i++) { if ((b.st[i] & 15) != 4 || b.rl[bld.RI[i]] != 4 || bld.canopy.has(i) || bld.shops.has(i)) continue; const A = bld.areaOf(i, bld.RP[i]); if (A < 12 || A > 30) continue; const q = {i, A, x: b.c[i * 2] / 100, y: b.c[i * 2 + 1] / 100}, k = key(q.x, q.y); L.push(q); (G.get(k) || G.set(k, []).get(k)).push(q); }
+  for (const q of L) {
+    if (seen.has(q)) continue; const g = [q]; seen.add(q); for (const a of g) for (let p = -1; p < 2; p++) for (let r = -1; r < 2; r++) for (const c of G.get(key(a.x + p * 10, a.y + r * 10)) || []) if (!seen.has(c) && Math.abs(c.A / a.A - 1) < .06 && Math.hypot(c.x - a.x, c.y - a.y) < 4.2) { seen.add(c); g.push(c); }
+    if (g.length < 4) continue; const H = ({i}) => b.eave[i] - b.base[i], h = g.map(H).sort((a, c) => a - c)[(g.length - 1) >> 1], m = Math.min(290, Math.max(220, h));
+    for (const c of g) { const i = c.i; if (!(b.st[i] & 16)) { b.st[i] |= 16; for (let k = 0; k < b.nv[i]; k++) b.rv[(bld.VI[i] + k) * 3 + 2] = 0; } else if (H(c) < h + 60) continue; b.eave[i] = b.base[i] + m; }
+  }
+}
+
 export class Garages {
   // of: číslo domu -> [hrana s vraty, číslo řady 0-255, hloubka plochy před vraty]
   constructor(bld) {

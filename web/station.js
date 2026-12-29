@@ -5,6 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {tiled, box, cyl, thin} from './street.js';
 import {freeGeo} from './mem.js';
 import {STONE} from './railside.js';
+import {under} from './lavka.js';
 
 // střechy nástupišť z mapy domů, které nahrazuje zastřešení odsud: [číslo domu, osa střechy ax, ay, bx, by, šířka]
 export const ROOFS = [[30240, 1018, 18.4, 1056.3, -109.3, 6.4], [30241, 1033.4, 23.1, 1071.3, -105, 8], [30244, 1049.5, 28.2, 1087.3, -100.4, 8], [30246, 1065.8, 34.3, 1104.1, -95.2, 7.6]];
@@ -141,7 +142,7 @@ export class Station {
   // ---------- trakční vedení
   wires() {
     const H = RAIL + 5.38, seg = new Map(), D = this.D, y = (a, b) => this.zat(a, b, null, 2);
-    for (const p of D.wire) for (let i = 2; i < p.length; i += 2) { const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1], L = Math.hypot(bx - ax, by - ay); if (L < .1) continue; const za = y(ax, ay) + H, zb = y(bx, by) + H, k = Math.floor(ax / 400) * 1000 + Math.floor(ay / 400); let s = seg.get(k); if (!s) seg.set(k, s = []); const n = Math.max(2, Math.ceil(L / 7)), sag = Math.min(.95, L * L / 3000), at = t => [ax + (bx - ax) * t, -(ay + (by - ay) * t), za + (zb - za) * t], m = t => 1.35 - sag * 4 * t * (1 - t);
+    for (const p of D.wire) for (let i = 2; i < p.length; i += 2) { const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1], L = Math.hypot(bx - ax, by - ay); if (L < .1) continue; const za = y(ax, ay) + H, zb = y(bx, by) + H, k = Math.floor(ax / 400) * 1000 + Math.floor(ay / 400); let s = seg.get(k); if (!s) seg.set(k, s = []); const n = Math.max(2, Math.ceil(L / 7)), sag = Math.min(.95, L * L / 3000), at = t => [ax + (bx - ax) * t, -(ay + (by - ay) * t), za + (zb - za) * t], m = t => under(ax + (bx - ax) * t, ay + (by - ay) * t) ? .15 : 1.35 - sag * 4 * t * (1 - t);
       s.push(ax, za, -ay, bx, zb, -by); for (let q = 0; q < n; q++) { const u = q / n, v = (q + 1) / n, a = at(u), b = at(v); s.push(a[0], a[2] + m(u), a[1], b[0], b[2] + m(v), b[1]); if (q) s.push(a[0], a[2], a[1], a[0], a[2] + m(u), a[1]); } }
     const lm = thin(new T.LineBasicMaterial({color: 0x22262a, transparent: true, opacity: .6}), 90); for (const s of seg.values()) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(s, 3)); const l = new T.LineSegments(freeGeo(g), lm); l.visible = false; this.group.add(l); this.cells.push({hi: l, x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, d: 650}); }
     // stožár s konzolou: osa x míří ke koleji 3 m daleko, výška od temene

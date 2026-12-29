@@ -4,6 +4,8 @@ export const CIV = {BAND: 1, CLAD: 2, WARD: 3, GLASS: 4, SMALL: 5, DORM: 6, GRID
 // rozteč oken podle druhu, stejná v shaderu
 export const CSP = [0, 2.4, 2.8, 3.2, 1.5, 3, 3, 1.5];
 const KNOWN = [[-1785, 299, 6], [-1592, 355, 6], [-1655, 339, 6], [-1191, 1475, 6], [-1753, 462, 4], [-1809, 338, 1], [-1349, 482, 1], [292, 1170, 1], [-116, 777, 7], [-104, 773, 7], [-54, 920, 4], [-49, 955, 4], [-1918, 292, 1], [-189, -1324, 3]];   // koleje, knihovna, fakulta, škola, hotel, kanceláře
+// kulturní dům Metropol, jeho kanceláře a sousední stavby ze 70. let: styl v datech je historický dům
+export const MODERN = [[308, -350, 2], [260, -337, 2], [258, -328, 2], [279, -358, 1], [358, -268, 1], [344, -310, 1], [368, -332, 1], [230, -327, 2], [317, -438, 3]]; KNOWN.push(...MODERN);
 const PAL = [null, [0xe6e0d0, 0xdad6ca, 0xe0d1ae, 0xd6d6d1, 0xe4d8c2, 0xcdc7b8], [0xb7b1a4, 0x8d5b49, 0xa8a7a3, 0xc6b491, 0x737270, 0xd3d0c7], [0xe8e2d2, 0xe4d2a8, 0xebe7dc, 0xdac9b2, 0xd7d9c8], [0x5a5b5b, 0x4a4b4c, 0x6c6a65], [0xd6cfbe, 0xc9c1ae, 0xdedacd, 0xbdb7a8], [0xe6dfcb, 0xe1ddd2, 0xe5d2ac, 0xdad7cc], [0xb7b09a, 0x9ca799, 0xa59d8d, 0xbdbbb2]];
 export const civCol = (k, sd) => PAL[k][sd % PAL[k].length];
 export function civKind(x, y, glass, A, H, fl, flat, sd) {

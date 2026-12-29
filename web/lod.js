@@ -21,9 +21,9 @@ class Out extends Kit {
     const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], p = c[0] - a[0], q = c[1] - a[1], r = c[2] - a[2], m = Array.isArray(n[0]) ? n : [n, n, n], g = m[0], s = (y * r - z * q) * g[0] + (z * p - x * r) * g[1] + (x * q - y * p) * g[2], {P, N, C} = this.B; C.need(12);
     for (let j = 0; j < 3; j++) { const i = s < 0 && j ? 3 - j : j, v = i ? i < 2 ? b : c : a, w = m[i]; put(P, v, N); N.a[N.n] = by(w[0]); N.a[N.n + 1] = by(w[1]); N.a[N.n + 2] = by(w[2]); N.n += 4; C.a[C.n++] = co(col[0]); C.a[C.n++] = co(col[1]); C.a[C.n++] = co(col[2]); C.a[C.n++] = k || 0; }
   }
-  pane(u, h0, w, h, d, type = 0, seed = this.i * .618 % 1, mull = 1) {
+  pane(u, h0, w, h, d, type = 0, seed = this.i * .618 % 1, mull = 1, kd = 0) {
     const n = this.n(0, 1, 0), {gP, gN, gU, gI} = this.B; gU.need(24); gI.need(24);
-    for (const i of [0, 1, 2, 0, 2, 3]) { const x = i == 0 || i == 3 ? -w / 2 : w / 2, y = i < 2 ? -h / 2 : h / 2; put(gP, this.w(u + x, d, h0 + h / 2 + y), gN); for (const v of n) gN.a[gN.n++] = by(v); gN.n++; gU.a.set([x, y, w / 2, h / 2], gU.n); gU.n += 4; gI.a.set([seed * 255, type, mull, 0], gI.n); gI.n += 4; }
+    for (const i of [0, 1, 2, 0, 2, 3]) { const x = i == 0 || i == 3 ? -w / 2 : w / 2, y = i < 2 ? -h / 2 : h / 2; put(gP, this.w(u + x, d, h0 + h / 2 + y), gN); for (const v of n) gN.a[gN.n++] = by(v); gN.n++; gU.a.set([x, y, w / 2, h / 2], gU.n); gU.n += 4; gI.a.set([seed * 255, type, mull, kd], gI.n); gI.n += 4; }
   }
 }
 // celý dům: přeskočí hotové díly a po vypršení času se zastaví
@@ -54,7 +54,7 @@ class Far extends Out {
   solid(c, holes, d0, d1, col, k, back) { if (d0 != d1) return super.prism(c, holes, d0, d1, col, k, null, back); const V = q => q.map(p => new T.Vector2(p[0], p[1])), A = [c, ...holes].flat(), n = this.n(0, 1, 0), g = i => this.w(A[i][0], d1, A[i][1]); if (T.ShapeUtils.area(V(c)) < 0) { c = [...c].reverse(); A.splice(0, c.length, ...c); } for (const [i, j, l] of T.ShapeUtils.triangulateShape(V(c), holes.map(V))) this.emit(g(i), g(j), g(l), n, col, k); }
   lathe(u, d, h, r, seg, col, k, rot = 0, flat = false) { const R = ext(r, 0)[1], H = ext(r, 1); if (R < .12 || R * 2 * (H[1] - H[0]) < .8) return; super.lathe(u, d, h, thin(r, .08), Math.min(seg, R > 3 ? 20 : R > 1 ? 12 : 8), col, k, rot, flat); }
   limb(a, b, r0, r1, col, k) { if (Math.hypot(...b.map((v, i) => v - a[i])) * 2 * Math.max(r0, r1) > .7) super.limb(a, b, r0, r1, col, k, 4); }
-  glass(u, h0, w, h, d, type = 0, seed = this.i * .618 % 1, mull = 1) { if (w * h > .35) this.panes.push({f: this.f, su: this.su, sv: this.sv, c: this.w(u, d, h0 + h / 2), n: this.n(0, 1, 0), a: [u, h0, w, h, d, type, seed, mull]}); }
+  glass(u, h0, w, h, d, type = 0, seed = this.i * .618 % 1, mull = 1, kd = 0) { if (w * h > .35) this.panes.push({f: this.f, su: this.su, sv: this.sv, c: this.w(u, d, h0 + h / 2), n: this.n(0, 1, 0), a: [u, h0, w, h, d, type, seed, mull, kd]}); }
   // čtyřhranný otvor, za kterým je sklo, se zacelí a sklo se posune před zeď
   close() {
     for (const s of this.walls) {
