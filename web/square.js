@@ -82,7 +82,8 @@ export function materials(patch, std) {
     else if(k==10.){float t=dot(texture2D(tPla,q*.6).rgb,vec3(.333))/.62;c*=mix(1.,clamp(t,.5,1.35),.8*nr);float s=ns(vec2(q.x*3.1,q.y*.35));c*=.7+.45*ns(q*1.2);c=mix(c,c*vec3(.3,.31,.3),smoothstep(.42,.8,s)*.8);xR=mix(.8,.4,smoothstep(.42,.8,s));xB=t*.008*nr;}else if(k==5.){c*=.8+.3*ns(vec2(q.x*24.,q.y*1.5));xR=.6;}else if(k==8.){c*=.9+.15*ns(q*2.);xR=.5;}
     if(k!=6.&&k!=7.)c=mix(c,vec3(.88,.91,.95),snow*smoothstep(.55,.9,vG.y)*.9);
     if(k!=6.&&k!=7.)c*=mix(1.,.82,wet*smoothstep(.3,.9,vG.y));
-    xE=c*lampL(vW.y)*1.1;if(k==6.)xE=c*vec3(1.,.72,.42)*night*.55;if(k==7.)xE=vec3(1.,.8,.5)*(.05+night*3.2);
+    xE=c*lampL(vW.y)*1.1;if(k==6.&&night>.01){   // podloubí: světlo luceren a výloh z mapy světla, je bělejší než v ulici
+     vec2 a=(vec2(vW.x,-vW.z)+vec2(vG.x,-vG.z)*1.1-locB.xy)/max(locB.z,1e-3);float s=mix(textureLod(locMap,a*.5+.5,0.).b,.34,smoothstep(.8,.97,max(abs(a.x),abs(a.y))));xE=c*vec3(1.,.77,.48)*night*(.16+.95*min(s,1.1));}if(k==7.)xE=vec3(1.,.8,.5)*(.05+night*3.2);
     // v noci svítí na radnici a kašnu reflektory
     if(k!=6.&&k!=7.&&night>.01){xE+=c*floodL();vec2 w=vec2(vW.x,-vW.z);if(w.x>-67.&&w.x<-52.&&w.y>-71.&&w.y<-35.8&&w.x*.985-w.y*.168>-51.5)xE+=c*vec3(.8,.88,1.)*night*.75*(.35+.65*max(vG.x,0.))*smoothstep(-2.,10.,vW.y);{vec2 a=w-vec2(998.2,4.1);float su=dot(a,vec2(.2836,-.9589)),sd=dot(a,vec2(-.9589,-.2836));if(su>-1.&&su<118.&&sd>-21.&&sd<5.)xE+=c*vec3(1.,.86,.62)*night*.6*(.25+.75*max(0.,dot(vG.xz,vec2(-.9589,.2836))))*(k==13.||k==12.?.35:1.)*smoothstep(26.,4.,vW.y);}if(length(w-vec2(16.2,-21.5))<3.)xE+=c*vec3(1.,.93,.66)*night*.7*smoothstep(1.,6.,vW.y)*(.4+.6*max(0.,.5-vG.y));}diffuseColor=vec4(c,1.);`});
   const glass = patch(std({}), {
@@ -172,7 +173,7 @@ export function arcade(K, u0, u1, dep, hc, bays, [wall, floor], back) {
   // valená klenba ve směru chodby s pasy mezi domy
   const N = 6, y = t => { const r = t > .5 ? .25 : .9; return hc - r + Math.sin(Math.acos(1 - 2 * t)) * r; };   // u zadní stěny je plochá, aby nezakryla štíty podniků
    for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, A = d0 - a * (dep + d0), B = d0 - b * (dep + d0), m = (a + b) / 2, q = 1 - 2 * m; K.quad(K.w(u0, A, y(a)), K.w(u1, A, y(a)), K.w(u1, B, y(b)), K.w(u0, B, y(b)), K.n(0, -q, -Math.sqrt(1 - q * q) - .2), mix(wall, [0, 0, 0], .2), 6); }
-  for (let i = 0; i < bays; i++) { const u = u0 + (i + .5) * w; back?.(u, i, w); if (i % 2 == 0) { K.box(u - .012, u + .012, -dep / 2 - .012, -dep / 2 + .012, hc - .6, hc - .05, [.05, .05, .05], 8); K.lathe(u, -dep / 2, hc - 1, [[.1, 0], [.17, .3], [.05, .42], [0, .45]], 6, [1, .85, .6], 7); } }
+  for (let i = 0; i < bays; i++) { const u = u0 + (i + .5) * w; back?.(u, i, w); if (i % 2 == 0) { K.box(u - .012, u + .012, -dep / 2 - .012, -dep / 2 + .012, hc - .6, hc - .05, [.05, .05, .05], 8); K.lathe(u, -dep / 2, hc - 1, [[.1, 0], [.17, .3], [.05, .42], [0, .45]], 6, [1, .85, .6], 7); const q = K.w(u, -dep / 2, 0); (K.lan ??= []).push([q[0], -q[2]]); } }
 }
 export function statue(K, u, d, h, s, c, i = 0) {
   const q = r => r.map(([a, b]) => [a * s, b * s]); K.box(u - .17 * s, u + .17 * s, d - .17 * s, d + .17 * s, h, h + .1 * s, c, 1); K.lathe(u, d, h + .1 * s, q([[.14, 0], [.15, .1], [.11, .3], [.13, .42], [.1, .5], [.145, .62], [.13, .7], [.05, .74], [.045, .77]]), 8, c, 1, i);
@@ -460,7 +461,7 @@ export class Square {
       const [nx, ny] = [k.f.nx, k.f.ny]; k.frame(h.q[0], h.q[1], h.q[0] - nx, h.q[1] - ny, z); cross(k, h.hc + .02, w, !h.party[1]); k.frame(h.p[0] - nx * 3.7, h.p[1] - ny * 3.7, ...h.p, z); if (!h.party[0]) cross(k, h.hc + .02, w, true);
     }
     for (const [r, H, i] of this.cover) { const z = b.z[i] / 100, V = r.map(p => new T.Vector2(...p)); for (const f of T.ShapeUtils.triangulateShape(V, [])) K.tri(...f.map(j => [r[j][0], z + H + .01, -r[j][1]]), [0, 1, 0], hex(0x6d5148), M.TILE); }
-    this.tris = K.P.length / 9; for (const m of K.meshes(wall, glass)) this.world.add(m); this.world.add(paving(this.zat, this.patch, this.std));
+    this.lan = K.lan; this.tris = K.P.length / 9; for (const m of K.meshes(wall, glass)) this.world.add(m); this.world.add(paving(this.zat, this.patch, this.std));
     // hladina a proudy; v zimě je kašna bez vody
     const wa = new T.Mesh(new T.CircleGeometry(8.12, 8, Math.PI / 8).rotateX(-Math.PI / 2).rotateY(RING), this.std({color: 0x263634, roughness: .06, envMapIntensity: 1.5})); wa.position.set(F[0], fz + 1.32, -F[1]); wa.receiveShadow = true; const top = new T.Mesh(new T.CircleGeometry(2.05, 20).rotateX(-Math.PI / 2), wa.material); top.position.set(F[0], fz + 10.1, -F[1]);
     this.water = new T.Group(); this.water.add(wa, top, new T.Mesh(jets(...F, fz), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: {time: this.U.time, night: this.U.night}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float time,night;varying vec2 u;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}void main(){vec2 q=vec2(u.x*26.-time*9.,u.y*5.);float a=mix(h(floor(q)),h(floor(q)+vec2(1.,0.)),fract(q.x));float e=smoothstep(.5,.1,abs(u.y-.5));gl_FragColor=vec4(vec3(mix(.92,.3,night)),e*(.35+.5*a)*(1.-u.x*.7));}'})));

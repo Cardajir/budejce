@@ -16,7 +16,7 @@ export class Air {
     this.qs = new T.Scene(); this.qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); const q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({uniforms: this.cu, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `uniform float cloud;uniform vec2 off;uniform vec3 sd;uniform vec4 bnd;varying vec2 u;${hash}${CLOUDS}
       void main(){vec2 w=mix(bnd.xz,bnd.yw,u)*vec2(1.,-1.);gl_FragColor=vec4(vec3(cov((w/${CLOUD_H}.+sd.xz/(max(sd.y,.04)+.12))*1.5+off,4)),1.);}`})); q.frustumCulled = false; this.qs.add(q);
     // kouř: 56 obláčků z komína teplárny, zbytek z domovních komínů poblíž
-    this.big = [[838, -827, 120]].map(([x, y, h]) => [x, y, zat(x, y) + h]); this.nh = mobile ? 14 : 34; const NB = 64, NS = 16, n = NB + this.nh * NS; this.NB = NB; this.NS = NS;
+    this.big = [[832.4, -827, 120]].map(([x, y, h]) => [x, y, zat(x, y) + h]); this.nh = mobile ? 14 : 34; const NB = 64, NS = 16, n = NB + this.nh * NS; this.NB = NB; this.NS = NS;
     const g = new T.BufferGeometry(); this.src = new T.BufferAttribute(new Float32Array(n * 3), 3); const ph = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { const b = i < NB; ph[i * 2] = b ? i / NB : ((i - NB) % NS) / NS + ((i - NB) / NS | 0) * .137; ph[i * 2 + 1] = b ? 1 : 0; if (b) this.src.setXYZ(i, this.big[0][0], this.big[0][2], -this.big[0][1]); else this.src.setXYZ(i, 0, -9999, 0); }
     g.setAttribute('position', this.src); g.setAttribute('ph', new T.BufferAttribute(ph, 2));

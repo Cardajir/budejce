@@ -282,10 +282,12 @@ const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU,
 export class Landmarks {
   constructor(o) {
     Object.assign(this, o); const b = this.bld.b; this.solids = [];
-    for (const [{A, u: [ux, uy], box: [u0, u1, d0, d1], solid, flat = []}] of SITES) {
+    for (const [{A, u: [ux, uy], box: [u0, u1, d0, d1], solid, flat = [], gone = []}] of SITES) {
       for (let i = 0; i < b.st.length; i++) { const x = b.c[i * 2] / 100 - A[0], y = b.c[i * 2 + 1] / 100 - A[1], u = x * ux + y * uy, d = x * uy - y * ux; if (u > u0 && u < u1 && d > d0 && d < d1) { this.bld.own.add(i); (this.bld.lm ??= new Set()).add(i); } }
       // přístavek, kterému výškopis přičetl výšku věže: nejbližší dům k [x, y] dostane výšku h a rovnou střechu
       for (const [x, y, h, deck] of flat) { let m = 9, k = -1; for (let i = 0; i < b.st.length; i++) { const d = Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y); if (d < m && !this.bld.own.has(i)) { m = d; k = i; } } if (k >= 0) { if (deck) (this.bld.deck ??= new Set()).add(k); b.eave[k] = b.base[k] + h * 100; b.st[k] = 16; for (let v = this.bld.VI[k]; v < this.bld.VI[k] + b.nv[k]; v++) b.rv[v * 3 + 2] = 0; } }
+      // dům z mapy, který ve skutečnosti nestojí nebo se pod ním chodí: chodci nepřekáží
+      for (const [x, y] of gone) for (const i of this.bld.lm || []) if (Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y) < 6) b.eave[i] = b.base[i] + 50;
       // překážky pro chodce tam, kde stavba přečnívá půdorys z mapy
       for (const [u0, u1, d0, d1] of solid) this.solids.push([...xy({A, u: [ux, uy]}, (u0 + u1) / 2, (d0 + d1) / 2), Math.atan2(uy, ux), (u1 - u0) / 2, (d1 - d0) / 2]);
     }

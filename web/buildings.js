@@ -332,7 +332,7 @@ ${ROOFING}
       else{ // kazetové dveře
        float w=orn?h.x*.5:h.x,x=orn?abs(q.x)-w:q.x,z=y<.85?.5:1.45,hz=y<.85?.27:.5;vec2 k=vec2(w*.66,hz)-abs(vec2(x,y-z));float m=min(k.x,k.y);dc=wd*(.95+.1*(ns(vec2(q.x*40.,q.y*2.))-.5));dc*=1.-.42*ln(m,.014,fw.x)-.1*step(.02,m);if(orn)dc*=1.-.6*ln(q.x,.012,fw.x);bool gz=dk>.45&&y>.85&&m>.02;tl=max(gz?1.:0.,orn?step(2.14,y)*step(.06,min(e.x,e.y)):0.);if(abs(q.x-(orn?.09:h.x*.78))<.02&&abs(y-1.05)<.09){dc=vec3(.5,.48,.42);tl=0.;}}
       dc*=1.-.25*smoothstep(.12,.0,y);}dc=mix(dc,mix(vec3(.05,.06,.07),vec3(.17,.17,.16),ald?.35*ns(q*2.+sd):.4),tl);xS=.2*win*tl;c=mix(c,dc,win);xR=mix(xR,mix(.6,.1,tl),win);
-     xE+=win*tl*night*vec3(1.,.8,.52)*(ald?.24:.5);
+     xE+=win*tl*night*vec3(1.,.74,.42)*(ald?.24:(.025+.3*step(.55,h1(vec2(sd,33.))))*(.45+.55*smoothstep(ce.y-h.y,ce.y+h.y,q.y)));   // na chodbě se svítí jen někde
     }else{
      float fr=max(smoothstep(.075+fw.x,.075-fw.x,min(e.x,e.y)),0.);if(mull>.5)fr=max(fr,shop&&row<.5&&st!=10.?max(ln(q.y-ce.y-h.y+.42,.035,fw.y),dr?max(ln(abs(q.x-dx)-.53,.04,fw.x),abs(q.x-dx)<.53?max(ln(abs(q.x-dx)-.46,.045,fw.x)*step(q.y,ce.y+h.y-.42),step(q.y,.3)):step(q.y,.5)):h.x>1.15?ln(q.x,.03,fw.x):0.):mull>2.5?ln(fract(q.x/1.2)-.5,.03,fw.x/1.2):mull>1.5?0.:ln(q.x-ce.x,.045,fw.x));float hb=0.,grl=0.;if(trans>.5)fr=max(fr,ln(q.y-ce.y-h.y*.32,.04,fw.y));fr*=mix(1.,.6,far);
      if(shop&&row<.5&&dr&&st!=10.){vec2 g=p+pv*(dp-.055);float s=pc==2?-1.:1.;hb=ln(g.x-dx+s*.37,.016,fw.x)*step(abs(g.y-1.12),.26);fr=max(fr,hb);}if(shut&&row<.5&&(kd==12||h1(vec2(sd+ci,19.))>.82)){grl=max(ln(fract(q.y/.11)-.5,.1,fw.y/.11),ln(fract(q.x/.34+.5*step(.5,fract(q.y/.22)))-.5,.05,fw.x/.34));fr=max(fr,grl*.85);}

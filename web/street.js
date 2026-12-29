@@ -177,6 +177,7 @@ export function stops({G, PL, mhd, tr, zat, patch, std, cells, vm, up, lift, sol
     if (p[5] & 1) {
       // místo za označníkem: volné od zdí i vozovky, otevřenou stranou k ulici
       let b = null; for (const u of [-3.6, 3, -5.5, 5]) { for (const d of [1.75, 1.45, 1.15, .95]) { const q = [[-2.1, .72], [0, .72], [2.1, .72], [-2.1, -.6], [2.1, -.6]].map(([a, c]) => at(u + a, d + c)); if (q.every(v => !solid(...v, .08)[2] && !road(...v, .15))) { b = [u, d]; break; } } if (b) break; }
+      if (Math.hypot(x - 262, y + 277) < 14) { b = null; p[5] &= ~1; }   // skutečný přístřešek z mapy staví lm/senovazne.js
       if (!b) n.none++; else { n.shelter++; const [u, d] = b, [X, Y] = at(u, d), Z = zat(X, Y) + lift(X, Y), a = (u, w) => [X + cs * u + sn * w, Y + sn * u - cs * w]; sh.push([X, Y, h]); if (p[5] & 4) bn.push([X, Y, h]); quad(...a(0, -.842), Z + 2.47, -cs, -sn, 2.6, .17, p[0], 1); block(...a(0, .66), h, 2, .06); take(X, Y, 2.2); for (const q of [-1.95, 1.95]) block(...a(q, .1), h, .05, .5);
         quad(...a(1.2, .612), Z + 1.45, -cs, -sn, .5, .7, null, 3); if (pl.lines.size > 2) { city.push([X, Y, h]); for (const s of [1, -1]) quad(...a(1.95 + s * .071, .05), Z + 1.3, -sn * s, cs * s, 1.02, 1.6, null, 4 + (i * 7 + (s > 0 ? 2 : 0)) % 4); } }
     } else if (p[5] & 4 && !benches.some(q => Math.hypot(q[0] - x, q[1] - y) < 12)) { const q = [[-2.2, 1.5], [-2.2, .95], [2, 1.5]].map(v => at(...v)).find(v => !solid(...v, .5)[2] && !road(...v, .5)); if (q) bn.push([q[0] - sn * .3, q[1] + cs * .3, h]); }
@@ -223,7 +224,7 @@ export async function lampPosts({G, P, poles, known, tr, zat, lift, solid, take,
     if (t != 4) { const q = solid(x, y, .28); if (q[2]) { a = Math.atan2(q[1] - y, q[0] - x); x = q[0]; y = q[1]; if (old || Math.hypot(x - 16, y + 22) < 420) t = 5; } if (t != 5 && !free(x, y) || t == 5 && solid(x, y, .2)[2] || t != 5 && !take(x, y, .35)) t = -1; }
     if (t < 0) { A[i * 3 + 1] = -900; continue; } const [h, w] = LAMP[t]; L[t].push([x, y, a]); A.set([x + Math.cos(a) * w, zat(x, y) + lift(x, y) + h, -(y + Math.sin(a) * w)], i * 3);
   }
-  P.needsUpdate = true; const m = patch(std({vertexColors: true, metalness: .15}), {k: 'lmp', c: 'xR=.5;if(diffuseColor.r>.97){diffuseColor.rgb=vec3(.62,.61,.57);xR=.2;xE=vec3(1.,.72,.42)*night*2.2;}else xE=diffuseColor.rgb*(lampL(2.)*1.2);'});
+  P.needsUpdate = true; const m = patch(std({vertexColors: true, metalness: .15}), {k: 'lmp', c: 'xR=.5;if(diffuseColor.r>.97){diffuseColor.rgb=vec3(.62,.61,.57);xR=.2;xE=vec3(1.,.68,.35)*night*2.2;}else xE=diffuseColor.rgb*(lampL(2.)*1.2);'});
   LAMP.forEach(([, , g], t) => L[t].length && G.add(tiled(L[t], mergeGeometries(g()), m, cells, [260, 420, 560, 260, 560, 220][t] * (k < 1 ? .75 : 1), up, k == 1, 400))); return L.map(l => l.length);
 }
 // rozvodná skříň: betonový sokl, dvoje dveře, větrání a stříška

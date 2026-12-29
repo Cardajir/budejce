@@ -96,7 +96,7 @@ export class Walk {
   solid(x, y, r = .38) {
     const b = this.bld.b, B = this.bld; let hit = false;
     { const dx = x - FOUNT[0], dy = y - FOUNT[1], d = Math.hypot(dx, dy) || .1; if (d < 8.9) { x = FOUNT[0] + dx / d * 8.9; y = FOUNT[1] + dy / d * 8.9; hit = true; } }
-    if (this.tree?.()) { const dx = x + 9, dy = y + 2, d = Math.hypot(dx, dy) || .1; if (d < 3) { x = -9 + dx / d * 3; y = -2 + dy / d * 3; hit = true; } }   // vánoční strom
+    { const q = this.tree?.(x, y, r); if (q) { [x, y] = q; hit = true; } }   // vánoční strom a stánky
     const q = this.sqr.pass(x, y, r); if (q === true) return [x, y, hit]; if (q) return [...q, true]; { const p = this.gates.at(x, y, r); if (p) return p; }
     for (let pass = 0; pass < 3; pass++) {
       let best = null;

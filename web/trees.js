@@ -292,6 +292,8 @@ export function plantTrees({world, cells, patch, std, U, zat, decks, t, extra, X
   const put = (px, py, s, sp, h, r) => { let x = px / 10, y = py / 10; if (sp > 7 || decks.on(x, y, 1)) return; { const o = inRoad(x, y); if (o) { if (inRoad(...o)) return; [x, y] = o.map(v => Math.round(v * 10) / 10); } } const q = ((x - X0) / TS | 0) + W * ((y - Y0) / TS | 0); (m.get(q) || m.set(q, [[], []]).get(q))[sp > 5 ? 1 : 0].push([x + (sp + .5) / 100, y, s, h, r]); };
   for (let i = 0; i < n; i++) put(t.p[i * 2], t.p[i * 2 + 1], t.s[i], D[i], t.h[i] / 6, D[n + i] / 10);
   for (let i = 0; i < k; i++) if (!mobile || Math.hypot(P[i * 2], P[i * 2 + 1]) < 15000) put(P[i * 2], P[i * 2 + 1], (P[i * 2] * 7 + P[i * 2 + 1] * 13) & 255, D[n * 2 + k + i], D[n * 2 + i] / 6, D[n * 2 + k * 2 + i] / 10);
+  // Senovážné náměstí: koruny, které jsou na snímku i ve výškopisu, ale v datech chybí [x, y, výška, druh, poloměr], druh je odhad
+  for (const [x, y, h, sp, r] of [[249.5, -173.8, 7.2, 0, 4], [251, -185, 5.9, 0, 3], [268, -192, 5.1, 0, 2.4], [219, -241, 14, 6, 3.2], [224, -248, 10.8, 6, 3], [229, -259, 10.2, 0, 4], [311.5, -191, 7.5, 0, 4.4], [332.5, -207, 5.2, 0, 3.5], [313.5, -240.5, 9.3, 7, 1.5]]) put(x * 10, y * 10, (x * 7 + y * 13) & 255, sp, h, r);
   const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), side = verge(t.net);
   for (const sets of m.values()) sets.forEach((s, c) => {
     if (!s.length) return; const g = c ? con : dec, hi = new T.InstancedMesh(g[0], mat, s.length), lo = new T.InstancedMesh(g[1], mat, 0); let cx = 0, cy = 0, b = [1e9, 1e9, -1e9, -1e9];
