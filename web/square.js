@@ -408,7 +408,7 @@ const HOUSES = [
   {at: [78, 36.3], H: 12.6, c: 0xe8c08c, t: W, n: 4, F: 2, ar: 2, o: 0, band: 1, g: 'wav', gh: 1, gn: 0, r: {k: 'hip', h: 1.8, c: SLA}},
   {at: [88.6, 34.8], H: 13.2, c: 0xd3cfbf, t: 0xe4e1d6, n: 4, F: 2, ar: 2, o: 0, even: 1, w: 1.3},
   // východ, od severu k jihu
-  {at: [95.1, 26.4], H: 11, c: 0xb98153, t: 0xe9dcc4, n: 2, F: 2, ar: 1, o: 0, band: 1, w: 1.25, r: {k: 'hip', h: 1.8, c: RED}},
+  {at: [95.1, 26.4], H: 11, c: 0xb98153, t: 0xe9dcc4, n: 2, F: 2, ar: 1, o: 0, band: 1, w: 1.25},
   {at: [94, 20.8], H: 11.2, c: 0xe9e8e0, t: 0xf4f3ee, n: 2, F: 2, ar: 1, o: 0, band: 1, g: 'wav', gh: 1.2, gn: 0, r: {k: 'hip', h: 2, c: RED}},
   {at: [92.6, 13.5], H: 13.2, c: 0xecdda0, t: 0xf3eedb, n: 3, F: 2, ar: 2, o: 2, p: 2, rndT: 1, r: {k: 'par', h: 4.3, c: 0x574038, dm: 1}},
   {at: [90.8, 5.3], H: 10.6, c: 0xd77a78, t: 0xf1dcd4, n: 3, F: 2, ar: 2, o: 3, band: 1, even: 1, sig: 0xe8e0c8, r: {k: 'par', h: 4.2, c: RED}},

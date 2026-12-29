@@ -65,7 +65,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 - Paměť na telefonu: iPhone stránku zavře, když si vezme moc. Obrázky a sítě se po nahrání na kartu uvolňují (`freeTex`, `freeGeo` v `mem.js`), po nahrání se proto nedají číst ani měnit. Proměnlivá pole posílat přes `part()`. Telefon bere snímky z `web/orto/m` (`tools/build_mobile.py`), nejvýš `NTEX` dlaždic. Cíl na telefonu: do 450 MB na kartě a při dlouhé chůzi bez růstu.
 - Úspory paměti: `tiled()` staví síť čtverce, až je na dohled (`Lazy.show`), a po čase ji uvolní, proto nečekat, že skupina má hned potomky. Domy a detaily mají polohy v celých číslech (`pack`) a `buv` v 1/64 m (rozsah ±512 m, na střechách tedy jen relativní souřadnice). Atributy zarovnávat na 4 bajty (`nor4`). Mapa stínů má barevnou vrstvu jen jednobajtovou.
 - `guard()` v `mem.js` pozná pád z minula a spustí úsporný režim (`LITE`, ručně `?lite`), drží se týden nebo do „Zkusit plnou kvalitu“.
-- Složka `web/lm` jsou známé domy po souborech (Lannova, Prior, Solnice, Masné krámy, klášter, divadlo, Slavie, justiční palác, Koh-i-noor, aréna, stadion). Bez předlohy zůstává kostel Nejsvětějšího srdce Páně, pivovar Samson, reliéfy na Otakarově a sídlo ČEVAK. Nový soubor přidat do importu v `landmarks.js` i do `modulepreload`.
+- Složka `web/lm` jsou známé domy po souborech (Lannova, Prior, Solnice, Masné krámy, klášter, divadlo, Slavie, justiční palác, Koh-i-noor, aréna, stadion). Soubory `t3xx.js` jsou domy podle fotografií. Bez předlohy zůstává pivovar Samson, reliéfy na Otakarově a sídlo ČEVAK. Nový soubor přidat do importu v `landmarks.js` i do `modulepreload`.
 - Štěrk, pražce a kolejnice kreslí shader kolejí v `main.js`, pole a lesy za městem shader v `horizon.js` (odhad). `roadsMesh` dělí vozovku na jemném terénu i napříč, jinak jí prosvítá zem.
 - Funkci domu v `lm` volá `lod.js` opakovaně a po částech (zdálky jen hmota, zblízka celek), proto musí být pokaždé stejná a kreslit jen díly `Kit`. `gone` v záznamu je dům z mapy, který ve skutečnosti nestojí nebo se pod ním chodí.
 - V `inf.w` domů je 6 až 239 druh obchodu, 243 slepý štít paneláku, 250 a 251 hladká zeď. `cell()` v `buildings.js` je generátor a píše jen přes `tri` a `quad`.
@@ -85,7 +85,7 @@ Realistický model Českých Budějovic, který působí „jako teď a tady“:
 - `pack_data.py`: seznam `JS` musí být stejný jako `PACKED` v `main.js`.
 - Mraky čtou texturu `tCl` a uniformy `CLOUD_U` z `air.js`, stejně obloha i stíny.
 - Kola v `check_overlap.mjs` řídí `KOLA=0/3`. Kontrola startu nepozná chybu shaderu, po změně shaderu vždy udělat snímek.
-- Soubory `lm/q2xx.js` jsou místní stavby a opravy jednotlivých čtvrtí, většinou bez fotografie (odhad průčelí). `flat` v `landmarks.js` umí i druh domu a počet podlaží.
+- Soubory `lm/q2xx.js` jsou místní stavby a opravy jednotlivých čtvrtí, většinou bez fotografie (odhad průčelí). Evangelický kostel v `q208.js` neodpovídá skutečnosti (má být žlutý, se štítem, dvojicemi půlkruhových oken a štíhlou věžičkou), přestavět. `flat` v `landmarks.js` umí i druh domu a počet podlaží.
 - `DLAZ` v `ground.js` dláždí staré město i tam, kde snímek vypadá zeleně; čtou ho i `main.js`, `grass.js` a `water.js`.
 - Šum země v `gnd` a `grass.js` má `mod(p,512.)`, jinak se daleko od středu slévá do pruhů. Měnit společně.
 - Délka stěny jde do shaderu zaokrouhlená dolů (`fitL`), jinak osy oken na celém násobku rozteče blikají.

@@ -28,7 +28,7 @@ import{Tour}from'./tour.js';
 import{Weather}from'./weather.js';import{SIGHTS}from'./sights.js';
 import{makePost,PUDDLE}from'./post.js';
 import{River}from'./water.js';import{PAVE,plant}from'./lm/q210.js';
-import{dials}from'./lm/q206.js';
+import{dials}from'./lm/q206.js';import{dials as towerDials}from'./lm/t302.js';
 import{Night,LAMP}from'./night.js';import{Xmas}from'./xmas.js';
 import{Passages}from'./passages.js';import{order,tiles as lean,TreeShade,view}from'./lean.js';import{Decks}from'./bridges.js';import{stairs}from'./rails.js';
 import{crossing,streetNames,wires,Lights,plates}from'./street.js';
@@ -242,7 +242,7 @@ function landmarks(){
  const tx=116.05,ty=86.19,mt=new T.MeshStandardMaterial({map:clockTex,transparent:true,emissiveMap:clockTex,emissive:0xffffff,emissiveIntensity:0});clockM=mt;const b=B.buildings;let ang=0;
  for(let i=0,rp=0,ri=0;i<b.st.length;i++){let n=0;for(let k=0;k<b.nr[i];k++)n+=b.rl[ri++];if(Math.hypot(b.c[i*2]/100-tx,b.c[i*2+1]/100-ty)<3&&b.eave[i]==4500){let best=0;for(let e=0;e<n;e++){const t=(e+1)%n,dx=(b.rp[(rp+t)*2]-b.rp[(rp+e)*2])/100,dy=(b.rp[(rp+t)*2+1]-b.rp[(rp+e)*2+1])/100;if(Math.hypot(dx,dy)>best){best=Math.hypot(dx,dy);ang=Math.atan2(dy,dx)}}}rp+=n}
  for(let i=0;i<4;i++){const a=ang+i*Math.PI/2,q=new T.Mesh(new T.CircleGeometry(1.9,32),mt),r=5.95;q.position.set(tx+Math.cos(a)*r,zat(tx,ty)+41,-(ty+Math.sin(a)*r));q.rotation.y=Math.PI/2+a;world.add(q)}
- {const c=sqr.clock,q=new T.Mesh(new T.CircleGeometry(1.05,32),mt);q.position.set(...c.p);q.rotation.y=c.a;world.add(q);for(const[x,y,h,r]of dials(zat)){const f=new T.Mesh(q.geometry,mt);f.scale.setScalar(1.08);f.position.set(x,h,-y);f.rotation.y=r;world.add(f)}}   // hodiny na radnici
+ {const c=sqr.clock,q=new T.Mesh(new T.CircleGeometry(1.05,32),mt);q.position.set(...c.p);q.rotation.y=c.a;world.add(q);for(const[x,y,h,r]of[...dials(zat),...towerDials(zat)]){const f=new T.Mesh(q.geometry,mt);f.scale.setScalar(h==towerDials(zat)[0][2]?.88:1.08);f.position.set(x,h,-y);f.rotation.y=r;world.add(f)}}   // hodiny na radnici
  {const q=new T.Mesh(mergeGeometries(CLOCKS.flatMap(([x,y])=>[1,3,5].map(i=>{const a=i*Math.PI/3;return new T.CircleGeometry(.35,24).rotateY(Math.PI/2-a).translate(x+Math.cos(a)*.282,zat(x,y)+3.25,-y+Math.sin(a)*.282)}))),mt);world.add(q)}}   // sloupové hodiny v Lannově třídě
 let clockTex,clockC,clockM,clockMin=-1;
 function drawClock(s){const m=s/60|0;if(m==clockMin)return;clockMin=m;const c=clockC;c.clearRect(0,0,256,256);c.save();c.translate(128,128);c.fillStyle='rgba(28,26,24,.82)';c.beginPath();c.arc(0,0,124,0,7);c.fill();c.strokeStyle='#d0a245';c.lineWidth=5;c.stroke();c.beginPath();c.arc(0,0,82,0,7);c.stroke();for(let i=0;i<12;i++){c.rotate(Math.PI/6);c.lineWidth=9;c.beginPath();c.moveTo(0,-108);c.lineTo(0,-86);c.stroke()}for(const[a,l,w]of[[m/720,62,13],[m/60,94,8]]){c.save();c.rotate(a*Math.PI*2);c.lineWidth=w;c.beginPath();c.moveTo(0,12);c.lineTo(0,-l);c.stroke();c.restore()}c.restore();clockTex.needsUpdate=true}
