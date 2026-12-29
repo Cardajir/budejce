@@ -1,6 +1,7 @@
 // Známé domy mimo náměstí, vymodelované podle fotografií. Stejná stavebnice (Kit) a materiály jako square.js.
 // Místo a půdorys jsou z mapy, výšky z ČÚZK a z fotografií, drobná výzdoba odhadem od oka.
 import {Kit, M, hex, mix, arch, rect, statue, text, face, trim, bands, slope, urn, obelisk, xy, site, balustrade, crest, finial, cols, along, frustum, hip} from './kit.js';
+import {Lods} from './lod.js';
 import jirsik from './lm/jirsik.js';
 import lannova3 from './lm/lannova3.js';
 import lannova45 from './lm/lannova45.js';
@@ -268,8 +269,7 @@ export class Landmarks {
     }
   }
   *near(x, y) { for (const q of this.solids) if (Math.abs(q[0] - x) + Math.abs(q[1] - y) < 30) yield q; }
-  // každý dům je vlastní síť, aby se mimo záběr nekreslil
-  build() {
-    this.tris = []; for (const [S, make] of SITES) { const z = Math.min(...S.at.map(u => this.zat(...xy(S, u, 5)))) + .12, K = new Kit(); make(K, z); this.tris.push(K.P.length / 9); for (const m of K.meshes(this.sqr.mats.wall, this.sqr.mats.glass)) this.world.add(m); }
-  }
+  // z dálky stojí jen hmota domů, celý dům se postaví, až je kamera na dohled (lod.js)
+  build() { this.lod = new Lods(this.world, this.sqr.mats, 280); for (const [S, make] of SITES) this.lod.add(make, Math.min(...S.at.map(u => this.zat(...xy(S, u, 5)))) + .12); }
+  update(cam, reach, force) { return this.lod.update(cam, reach, force); }
 }

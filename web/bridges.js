@@ -50,7 +50,7 @@ export class Decks {
     const L = this.grid.get(Math.floor(x / 40) * 4096 + Math.floor(y / 40)); if (!L) return null; let best = null;
     for (const D of L) {
       if (m < 2 && D.k == 'rail' || m == 2 && D.k != 'rail' || x < D.box[0] || y < D.box[1] || x > D.box[2] || y > D.box[3]) continue;
-      const q = this.loc(D, x, y); if (h != null && Math.abs(Math.cos(h) * q[2] + Math.sin(h) * q[3]) < .72) continue; if (q[1] < D.o[0] - .4 || q[1] > D.o[1] + .4) continue;
+      const q = this.loc(D, x, y); if (h != null && Math.abs(Math.cos(h) * q[2] + Math.sin(h) * q[3]) < (m == 2 ? .93 : .72)) continue; if (q[1] < D.o[0] - .4 || q[1] > D.o[1] + .4) continue;
       const [a, b] = this.span(D, q[1]), out = Math.max(a - q[0], q[0] - b); if (out > ap || m == 1 && out < -7) continue; const z = this.top(D, clamp(q[0], a, b)); let v = z; if (out > 0) { const g = this.land(x, y); v = Math.max(g, lerp(z, g, out / ap)); } if (best == null || v > best) best = v;
     }
     return best;
@@ -71,9 +71,9 @@ export class Decks {
       else if(k<4.5){c=pow(vC.rgb/255.,vec3(2.2))*(.8+.25*ns(wq*1.1));c=mix(c,vec3(.12,.05,.02),smoothstep(.68,.82,ns(wq*.9+3.)*.6+ns(wq*6.)*.4)*.22);xR=.5;xS=.05;s=up*.8;}
       else if(k<5.5){float p=vG.y/.16,j=smoothstep(.42,.49,abs(fract(p)-.5))*smoothstep(.12,.02,fw);c=mix(vec3(.25,.185,.12),vec3(.33,.29,.24),h1(vec2(floor(p),2.)))*(.75+.4*ns(vec2(vG.x*1.5,vG.y*14.)))*(1.-.65*j);s=.7;}
       else if(k<6.5){c=vec3(.3,.27,.25)*(.55+.8*ns(vW.xz*6.));s=.5;xR=.95;}
-      else if(k<7.5){c=texture2D(tCob,wq*vec2(.3,.42)).rgb*1.25*(.8+.35*ns(wq*.4));xB=dot(texture2D(tCob,wq*vec2(.3,.42),1.).rgb,vec3(1.))*.03;s=up;}
+      else if(k<7.5){c=texture2D(tCob,wq*vec2(.3,.42)).rgb*1.2*(.8+.35*ns(wq*.4));c=mix(c,vec3(dot(c,vec3(.34)))*vec3(1.03,1.,.94),.75);xB=dot(texture2D(tCob,wq*vec2(.3,.42),1.).rgb,vec3(1.))*.03;s=up;}
       else{c=mix(vec3(.2,.1,.055),vec3(.1,.055,.035),ns(wq*2.))*(.8+.3*ns(wq*13.));xR=.85;s=up;}
-      if(k<3.5&&k>.5||k>5.5&&k<6.5)c*=mix(1.,.7,wet);if(k<3.5&&k>.5)xR=mix(xR,.3,wet);diffuseColor.rgb=mix(c,vec3(.85,.88,.92),snow*s*smoothstep(.2,.6,ns(vW.xz*.8)+.3));xE=diffuseColor.rgb*lampL(0.)*1.25;`});
+      if(k<3.5&&k>.5||k>5.5&&k<6.5)c*=mix(1.,.7,wet);if(k<3.5&&k>.5)xR=mix(xR,.3,wet);diffuseColor.rgb=mix(c,vec3(.85,.88,.92),snow*s*(k>.5&&k<1.5?.2+.8*uSl:1.)*smoothstep(.2,.6,ns(vW.xz*.8)+.3));xE=diffuseColor.rgb*lampL(0.)*1.25;`});
     const rail = patch(std({side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor}), {k: 'brr', vd: 'attribute vec4 col;attribute vec2 guv;flat varying vec4 vC;varying vec2 vG;', v: 'vC=col;vG=guv;', fd: 'flat varying vec4 vC;varying vec2 vG;', c: `float h=vG.y,x=vG.x,w=fwidth(x),wh=fwidth(h),k=vC.w,a=max(smoothstep(.035+wh,.035,abs(h-1.06)),step(abs(fract(x/2.)-.5)*2.,.045+w*.5));
       if(k<.5)a=max(a,max(step(abs(h-.12),.02+wh*.5),step(abs(fract(x/.13)-.5),.09)*step(.1,h)));else if(k<1.5)a=max(a,max(step(abs(h-.4),.022+wh*.5),step(abs(h-.73),.022+wh*.5)));else{vec2 q=vec2(x+h,x-h)*14.,g=abs(fract(q)-.5);a=max(a,step(.38,max(g.x,g.y)));}
       float fade=smoothstep(.018,.06,w),cov=k<.5?.26:k<1.5?.12:.38;a=mix(a,max(smoothstep(.06+wh,.06,abs(h-1.05))*min(1.,.07/wh),cov*step(.08,h)),fade);if(a<.02)discard;diffuseColor=vec4(pow(vC.rgb/255.,vec3(2.2))*.9,a);xR=.5;xS=.04;xE=diffuseColor.rgb*lampL(1.)*1.2;`});
@@ -96,16 +96,20 @@ export class Decks {
     const ez = foot ? dk : isRail ? .28 : kr;
     // boky a spodek
     strip(o[0], -t, o[0], ez, side, sc); strip(o[1], ez, o[1], -t, side, sc);
+    // římsa přes okraj mostovky
+    if (!foot) for (const [v, g] of [[o[0], -.13], [o[1], .13]]) { const S = (z0, v0, z1, v1) => g < 0 ? strip(v0, z0, v1, z1, CON) : strip(v1, z1, v0, z0, CON); S(ez - .24, v + g, ez + .02, v + g); S(ez + .02, v + g, ez + .02, v - g); S(ez - .24, v, ez - .24, v + g); }
     if (big) { strip(o[1], -t, o[0], -t, side == RUST ? RUST : CON); if (W > 5 && q > 2.4 && !isRail) { const m = Math.round(W / 2.6); for (let i = 0; i <= m; i++) { const v = lerp(o[0] + 1, o[1] - 1, i / m), d = -t - Math.min(.7, t * .7); strip(v - .25, d, v - .25, -t, CON); strip(v + .25, -t, v + .25, d, CON); strip(v + .25, d, v - .25, d, CON); } } }
     // opěry: zeď pod oběma konci až do svahu, s krátkými křídly
     if (q > .5 || L < 14) for (const u of [0, 1]) { const w = .9 / Math.max(L, 3), z = v => { const p = P(u, v, 0); return Math.min(this.land(p[0], -p[2]), P(clamp(u + (u ? -1 : 1) * 3 / L, 0, 1), v, 0)[1] - Math.min(q, 4)) - 1; }, f = sp.stone || D.y && D.y < 1940 ? STO : CON, a = u ? u - w : u + w, b = u ? u + w * .5 : u - w * .5; const box = (v0, v1) => { const T0 = [P(a, v0, -t * .5), P(a, v1, -t * .5), P(b, v1, -t * .5), P(b, v0, -t * .5)], y0 = Math.min(z(v0), z(v1)); K.prism(T0, y0, f); }; box(o[0] + .05, o[1] - .05); }
     // pilíře stojí na dně nebo v terénu
     const base = (x, y) => { const l = this.water(x, y), g = this.land(x, y); return Math.min(g, l != null && wet(x, y) ? l - 2.5 : g) - .8; }, under = (s, v) => this.top(D, s) - t;
     for (const s of D.pier) {
-      if (D.id == 72 || D.t.includes('suspension') || !big) continue; const bw = foot ? Math.min(W * .5, 1.6) : isRail ? W * .8 : W * .82, m = (o[0] + o[1]) / 2, d = foot ? .32 : isRail ? .9 : .55, sk = (this.span(D, o[1] - .1)[0] - this.span(D, o[0] + .1)[0]) / W, k1 = clamp(sk, -.7, .7); const c0 = at(s, m), y0 = base(...c0), y1 = this.top(D, s) - t + .02;
+      if (D.id == 72 || D.t.includes('suspension') || !big) continue; const bw = foot ? Math.min(W * .5, 1.6) : isRail ? W * .8 : W * .82, m = (o[0] + o[1]) / 2, d = foot ? .32 : isRail ? .9 : .55, sk = (this.span(D, o[1] - .1)[0] - this.span(D, o[0] + .1)[0]) / W, k1 = clamp(sk, -.7, .7); const c0 = at(s, m), y0 = base(...c0), gd = W > 5 && q > 2.4 && !isRail ? Math.min(.7, t * .7) : 0, y2 = this.top(D, s) - t + .02, y1 = foot ? y2 : y2 - gd - .2;
       if (y1 - y0 < 1) continue; const water = wet(...c0), rect = (h0, dd, w2) => [[-dd, -w2], [-dd, w2], [dd, w2], [dd, -w2]].map(([a, v]) => { const p = at(s + a + v * k1, m + v); return [p[0], h0, -p[1]]; });
       if (!foot && !isRail && W > 9 && !water && !sp.stone) { const cn = Math.max(2, Math.round(bw / 4.5)); for (let i = 0; i < cn; i++) { const v = m + (i / (cn - 1) - .5) * bw * .86, p = at(s + (v - m) * k1, v); K.cyl(p[0], base(...p), y1 - .7, -p[1], .48, CON); } K.prism(rect(y1, .65, W * .46), y1 - .8, CON); }
-      else { const f = sp.stone || isRail && D.y && D.y < 1940 ? STO : CON; K.prism(rect(y1, d, bw / 2), y0, f); if (water && !foot) K.prism(rect((this.water(...c0) ?? y0) + .5, d + .45, bw / 2 + .5), y0, f); }
+      // ocelová ložiska mezi pilířem a nosníky
+      if (!foot) { const m2 = gd ? Math.round(W / 2.6) : 3; for (let i = 0; i <= m2; i++) { const v = gd ? lerp(o[0] + 1, o[1] - 1, i / m2) : m + (i / m2 - .5) * bw * .86; if (Math.abs(v - m) > bw / 2) continue; K.prism([[-.24, -.24], [-.24, .24], [.24, .24], [.24, -.24]].map(([a, u]) => { const p = at(s + a + (v - m) * k1, v + u); return [p[0], y1 + .22, -p[1]]; }), y1 - .02, MET, DARK); } }
+      if (!foot && !isRail && W > 9 && !water && !sp.stone); else { const f = sp.stone || isRail && D.y && D.y < 1940 ? STO : CON; K.prism(rect(y1, d, bw / 2), y0, f); if (water && !foot) K.prism(rect((this.water(...c0) ?? y0) + .5, d + .45, bw / 2 + .5), y0, f); }
     }
     // oblouky pod mostovkou
     if (D.t == 'arch' && !sp.up && !arc && q > 2.2) {

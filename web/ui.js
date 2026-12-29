@@ -8,7 +8,7 @@ export class Panel {
   constructor(o) {
     Object.assign(this, o); const ix = this.ix = [], seen = new Map();
     for (const [n, x, y, , r] of o.NET.labels) { const q = seen.get(n), e = {n: o.NET.names[n], x, y, r, i: n, sub: 'ulice', w: 1}; if (!q) { seen.set(n, e); ix.push(e); } else if (r < q.r) Object.assign(q, e); }
-    for (const s of o.mhd.names.values()) ix.push({n: s.n, x: s.x, y: s.y, s, sub: 'zastávka', w: 2}); for (const p of o.places.list) ix.push({n: p.n, x: p.x, y: p.y, p, sub: o.KIND[p.k], w: 0}); for (const e of ix) { e.k = plain(e.n); e.q = ' ' + e.k; }
+    for (const s of o.mhd.names.values()) ix.push({n: s.n, x: s.x, y: s.y, s, sub: 'zastávka', w: 2}); for (const p of o.places.list) ix.push({n: p.n, x: p.x, y: p.y, p, sub: o.KIND[p.t], w: 0}); for (const e of ix) { e.k = plain(e.n); e.q = ' ' + e.k; }
     const q = $('q'), out = $('found');
     q.oninput = () => { const v = plain(q.value); $('pl').hidden = $('conn').hidden = !!v; if (!v) return out.replaceChildren(); const m = this.find(v, 8); out.replaceChildren(...m.map(e => { const b = mk('button', e.n), st = e.p && o.places.state(e.p, o.now()); b.append(mk('small', e.p ? e.sub + (st.open == null ? '' : ', ' + st.txt) : e.sub, st && st.open != null ? st.open ? 'ok' : 'no' : '')); b.onclick = () => o.pick(e); return b; })); if (!m.length) out.append(mk('p', 'Nic takového v modelu není.')); };
     q.onkeydown = e => { if (e.key == 'Enter') out.querySelector('button')?.click(); e.stopPropagation(); };

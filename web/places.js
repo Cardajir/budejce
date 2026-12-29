@@ -3,11 +3,19 @@ const easter = y => { const a = y % 19, b = y / 100 | 0, c = y % 100, d = b >> 2
 const FIX = ['1-1', '5-1', '5-8', '7-5', '7-6', '9-28', '10-28', '11-17', '12-24', '12-25', '12-26'];
 export const holiday = (y, m, d) => { if (FIX.includes(m + '-' + d)) return true; const k = (Date.UTC(y, m - 1, d) - easter(y)) / 864e5; return k == -2 || k == 1; };
 const hm = m => (m = Math.round(m) % 1440, String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
-export const KIND = ['obchod', 'restaurace', 'kavárna, občerstvení', 'lékárna', 'banka'];
+export const KIND = ['obchod', 'restaurace', 'kavárna', 'lékárna, drogerie', 'banka, služby', 'pekárna, cukrárna', 'oděvy, obuv', 'knihy, papírnictví', 'rychlé občerstvení', 'kadeřnictví, péče o tělo', 'elektro', 'potraviny', 'šperky, optika'];
+// druhy z shops.json (tools/build_shops.py); když soubor nesedí s detail.json, zůstane hrubé dělení
+export const kinds = (D, K) => D.shops.map((s, j) => K && K.n == D.shops.length ? K.k.charCodeAt(j) - 97 : s[4]);
+// otevírací doba do řádků na dveře: [dny, hodiny]
+const DAY = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'], sh = m => (m % 1440 / 60 | 0) + (m % 60 ? ':' + String(m % 60).padStart(2, '0') : '');
+export function hoursTable(h) {
+  const o = [], f = q => !q || !q.length ? 'zavřeno' : q.map(([a, b]) => b - a >= 1440 ? 'nonstop' : sh(a) + '–' + (b % 1440 ? sh(b) : 24)).join(', ');
+  for (let a = 0, b; a < 7; a = b + 1) { const t = f(h[a]); b = a; while (b < 6 && f(h[b + 1]) == t) b++; o.push([a == b ? DAY[a] : a == 0 && b == 6 ? 'Denně' : DAY[a] + (b == a + 1 ? ', ' : '–') + DAY[b], t]); } return o;
+}
 
 export class Places {
   constructor(D, bld) {
-    const b = bld.b; this.list = D.shops.map(([i, e, t, n, k, h]) => { const c = b.rl[bld.RI[i]], o = bld.RP[i], cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, ax = b.rp[(o + e) * 2] / 100, ay = b.rp[(o + e) * 2 + 1] / 100, f = (e + 1) % c, bx = b.rp[(o + f) * 2] / 100, by = b.rp[(o + f) * 2 + 1] / 100, L = Math.hypot(bx - ax, by - ay) || 1, nx = (by - ay) / L, ny = -(bx - ax) / L; return {n: D.names[n], k, h, i, e, x: cx + ax + (bx - ax) * t / L + nx * .8, y: cy + ay + (by - ay) * t / L + ny * .8, nx, ny}; });
+    const b = bld.b; this.list = D.shops.map(([i, e, t, n, k, h], j) => { const c = b.rl[bld.RI[i]], o = bld.RP[i], cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, ax = b.rp[(o + e) * 2] / 100, ay = b.rp[(o + e) * 2 + 1] / 100, f = (e + 1) % c, bx = b.rp[(o + f) * 2] / 100, by = b.rp[(o + f) * 2 + 1] / 100, L = Math.hypot(bx - ax, by - ay) || 1, nx = (by - ay) / L, ny = -(bx - ax) / L; return {n: D.names[n], k, t: bld.kd[j], j, h, i, e, x: cx + ax + (bx - ax) * t / L + nx * .8, y: cy + ay + (by - ay) * t / L + ny * .8, nx, ny}; });
   }
   // stav: {open: true|false|null, txt}
   state(s, p) {

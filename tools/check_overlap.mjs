@@ -1,11 +1,16 @@
 // Kontrola provozu bez prohlížeče: kolik vozidel se překrývá, jak se zpožďují autobusy a kde vznikají zácpy.
 // node tools/check_overlap.mjs hodina sekundy zrychlení x y okruh den   (EX=bus-bus vypíše příklady, JAM=1 kdo na koho čeká)
 // Potřebuje three: npm i --no-save three@0.186.0
-import fs from 'fs';import {Mhd} from '../web/mhd.js';import {Traffic} from '../web/traffic.js';import {oddLane} from '../web/lanes.js';
+import fs from 'fs';import {Mhd} from '../web/mhd.js';import {Traffic} from '../web/traffic.js';import {oddLane} from '../web/lanes.js';import {Decks} from '../web/bridges.js';
 const D=new URL('../web/data/',import.meta.url),NET=JSON.parse(fs.readFileSync(new URL('net.json',D))),M=JSON.parse(fs.readFileSync(new URL('mhd.json',D))),JN=JSON.parse(fs.readFileSync(new URL('junctions.json',D)));NET.lane=JN.lane;NET.bar=JN.bar;
 const [hh='7.5',secs='240',sp='1',cx='0',cy='0',reach='1800',day='21']=process.argv.slice(2);
 let sd=7;Math.random=()=>(sd=sd*16807%2147483647)/2147483647;
-const mhd=new Mhd(M,oddLane(NET)),tr=new Traffic(NET,1100);mhd.tr=tr;const dir=(q,w)=>Math.atan2(q[1]-w[1],q[0]-w[0]);
+const mhd=new Mhd(M,oddLane(NET)),tr=new Traffic(NET,1100);mhd.tr=tr;
+// výšky mostů, aby si vozidla na mostě a pod ním nepřekážela
+const bin=n=>{const b=fs.readFileSync(new URL(n,D));return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)},C=JSON.parse(fs.readFileSync(new URL('city.json',D))),HT=new Int16Array(bin('terrain.bin')),NX=C.nx,NY=C.ny,X0=C.bounds[0],Y0=C.bounds[2],CELL=C.cell;
+const ground=(x,y)=>{const fx=Math.min(NX-1.001,Math.max(0,(x-X0)/CELL)),fy=Math.min(NY-1.001,Math.max(0,(y-Y0)/CELL)),i=fx|0,j=fy|0,u=fx-i,v=fy-j,k=j*NX+i;return(HT[k]*(1-u)*(1-v)+HT[k+1]*u*(1-v)+HT[k+NX]*(1-u)*v+HT[k+NX+1]*u*v)/100};
+const decks=new Decks(JSON.parse(fs.readFileSync(new URL('bridges.json',D))),bin('fine.bin'),new Int16Array(bin('level.bin')),{X0,Y0,CELL,NX,NY,ground});tr.zat=(x,y,h)=>decks.at(x,y,h)??decks.land(x,y);
+const dir=(q,w)=>Math.atan2(q[1]-w[1],q[0]-w[0]);
 const pose=b=>b.parts.map((q,i)=>[...q,b.boxes[i].l,2.5]);
 const pen=(a,b)=>{let m=9;for(const h of[a[2],a[2]+Math.PI/2,b[2],b[2]+Math.PI/2]){const c=Math.cos(h),s=Math.sin(h),r=q=>Math.abs(Math.cos(q[2]-h))*q[3]/2+Math.abs(Math.sin(q[2]-h))*q[4]/2,p=r(a)+r(b)-Math.abs((b[0]-a[0])*c+(b[1]-a[1])*s);if(p<=0)return 0;m=Math.min(m,p)}return m};
 const N={},ep={},ex={},wh=new Map();let steps=0,nb=0,nc=0,late=0,maxlate=0,vs=0,st0=0;const dt=.1*(+sp);let s=+hh*3600;const t00=performance.now();
@@ -15,7 +20,7 @@ for(let k=0;k<+secs/dt;k++){s+=dt;const p={y:2026,m:12,d:+day,s};const live=mhd.
  if(k*dt<20||k%5)continue;steps++;nb+=live.length;nc+=tr.cars.length;for(const b of live){late+=b.late||0;maxlate=Math.max(maxlate,b.late||0)}for(const c of tr.cars){vs+=c.v;if(c.v<.3)st0++}
  const V=[];for(const b of live)b.pp.forEach((q,i)=>V.push({q,id:'B'+b.id,b,i}));tr.cars.forEach(c=>V.push({q:[c.x,c.y,c.h,c.len,1.75],id:'C'+(c.id??=(globalThis.CI=(globalThis.CI||0)+1)),c}));
  const G=new Map();for(const v of V){const c=Math.floor(v.q[0]/14)*4096+Math.floor(v.q[1]/14);(G.get(c)||G.set(c,[]).get(c)).push(v)}
- for(const [c,l] of G)for(const a of l)for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const b of G.get(c+i*4096+j)||[]){if(a.id>=b.id)continue;const z=pen(a.q,b.q);if(z<.25)continue;const dh=Math.cos(a.q[2]-b.q[2]),t=(a.b?'bus':'auto')+'-'+(b.b?'bus':'auto')+(dh>.8?' stejný směr':dh<-.8?' proti':' křížem');N[t]=(N[t]||0)+1;(ep[t]??=new Set).add(a.id+b.id);if(z>1)(ep[t+' >1m']??=new Set).add(a.id+b.id);(ex[t]??=[]).length<400&&ex[t].push([a.id,b.id,a.q.map(v=>+v.toFixed(1)).join(' '),b.q.map(v=>+v.toFixed(1)).join(' '),z.toFixed(1),(s/3600).toFixed(4)]);const wk=t+' '+Math.round(a.q[0]/15)*15+','+Math.round(a.q[1]/15)*15;wh.set(wk,(wh.get(wk)||0)+1)}
+ for(const [c,l] of G)for(const a of l)for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const b of G.get(c+i*4096+j)||[]){if(a.id>=b.id)continue;const az=(a.c?a.c.box:a.b.boxes[a.i]).z,bz=(b.c?b.c.box:b.b.boxes[b.i]).z;if(Math.abs(az-bz)>2.2)continue;const z=pen(a.q,b.q);if(z<.25)continue;const dh=Math.cos(a.q[2]-b.q[2]),t=(a.b?'bus':'auto')+'-'+(b.b?'bus':'auto')+(dh>.8?' stejný směr':dh<-.8?' proti':' křížem');N[t]=(N[t]||0)+1;(ep[t]??=new Set).add(a.id+b.id);if(z>1)(ep[t+' >1m']??=new Set).add(a.id+b.id);(ex[t]??=[]).length<400&&ex[t].push([a.id,b.id,a.q.map(v=>+v.toFixed(1)).join(' '),b.q.map(v=>+v.toFixed(1)).join(' '),z.toFixed(1),(s/3600).toFixed(4)]);const wk=t+' '+Math.round(a.q[0]/15)*15+','+Math.round(a.q[1]/15)*15;wh.set(wk,(wh.get(wk)||0)+1)}
 }
 const J=[...mhd.run.values()];console.log("přemístěno",mhd.moved||0,"ztraceno v zácpě",tr.lost||0);console.log(`h=${hh} busů ${(nb/steps).toFixed(0)} aut ${(nc/steps).toFixed(0)} v ${(vs/nc).toFixed(1)} stojí ${(st0/nc*100).toFixed(0)}% zpoždění ø ${(late/nb).toFixed(1)} max ${maxlate.toFixed(0)}  ${((performance.now()-t00)/(+secs/dt)).toFixed(2)} ms/krok`);
 for(const k of Object.keys(N).sort())console.log(' ',k,'průměr naráz',(N[k]/steps).toFixed(2),'dvojic',ep[k].size,'>1m',ep[k+' >1m']?.size||0);

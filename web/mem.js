@@ -12,9 +12,9 @@ export function freeGeo(g, skip = []) {
 }
 // polohy uložené jako celá čísla kolem středu sítě (8 místo 12 bajtů na bod); síť se pak posune a zvětší, u je nejmenší krok v metrech
 export function pack(m, P, u) {
-  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
-  u = Math.max(u, ...lo.map((v, k) => (hi[k] - v) / 65000)); const o = lo.map((v, k) => Math.round((v + hi[k]) / 2 / u) * u), n = P.length / 3, A = new Int16Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) A[i * 4 + k] = Math.round((P[i * 3 + k] - o[k]) / u);
-  m.geometry.setAttribute('position', new T.BufferAttribute(A, 4)); m.position.set(...o); m.scale.setScalar(u); m.updateMatrix(); return m;
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { const v = P[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+  u = Math.max(u, ...lo.map((v, k) => (hi[k] - v) / 65000)); const o = lo.map((v, k) => Math.round((v + hi[k]) / 2 / u) * u), n = P.length / 3, A = new Int16Array(n * 4); let r = 0; const [ox, oy, oz] = o; for (let i = 0, j = 0; j < A.length; i += 3, j += 4) { const x = A[j] = Math.round((P[i] - ox) / u), y = A[j + 1] = Math.round((P[i + 1] - oy) / u), z = A[j + 2] = Math.round((P[i + 2] - oz) / u), d = x * x + y * y + z * z; if (d > r) r = d; }
+  m.geometry.boundingSphere = new T.Sphere(new T.Vector3(), Math.sqrt(r) + 1); m.geometry.setAttribute('position', new T.BufferAttribute(A, 4)); m.position.set(...o); m.scale.setScalar(u); m.updateMatrix(); return m;
 }
 // normály po čtyřech bajtech, tři by karta iPhonu musela přerovnat do další kopie
 export function nor4(N, k = 127) { const n = N.length / 3, A = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) A[i * 4 + j] = Math.max(-127, Math.min(127, N[i * 3 + j] * k)); return new T.BufferAttribute(A, 4, true); }

@@ -12,9 +12,9 @@ export class Passages {
     const grow = (p, r) => { // p končí v bodě, kde navazuje nejrovnější další cesta
       const n = p.length, x = p[n - 2], y = p[n - 1], hx = x - p[n - 4], hy = y - p[n - 3], h = Math.hypot(hx, hy) || 1; let b = null; for (const [q, e] of ends.get(kk(x, y)) || []) { if (q == r) continue; const s = q[0], dx = s[e ? e - 2 : 2] - x, dy = s[e ? e - 1 : 3] - y, c = (dx * hx + dy * hy) / (Math.hypot(dx, dy) || 1) / h; if (c > .3 && (!b || c > b[0])) b = [c, q, e]; }
       if (!b) return p; const s = b[1][0], o = p.slice(); if (b[2]) for (let i = b[2] - 2; i >= 0; i -= 2) o.push(s[i], s[i + 1]); else for (let i = 2; i < s.length; i += 2) o.push(s[i], s[i + 1]); return o;
-    }, rev = p => { const o = []; for (let i = p.length - 2; i >= 0; i -= 2) o.push(p[i], p[i + 1]); return o; };
+    }, far = (p, r) => { for (let k = 0; k < 3; k++) { const n = p.length, q = grow(p, r); if (q.length == n) break; p = q; if (long(p.slice(n - 2)) > 24) break; } return p; }, rev = p => { const o = []; for (let i = p.length - 2; i >= 0; i -= 2) o.push(p[i], p[i + 1]); return o; };
     for (const r of net.roads) {
-      if (rest && ++done_ % 120 == 0) await rest(); if (!ok(r)) continue; const p = grow(rev(grow(rev(r[0]), r)), r), seen = new Map(); let s = 0; const at = [0]; for (let i = 2; i < p.length; i += 2) at.push(s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]));
+      if (rest && ++done_ % 120 == 0) await rest(); if (!ok(r)) continue; const p = far(rev(far(rev(r[0]), r)), r), seen = new Map(); let s = 0; const at = [0]; for (let i = 2; i < p.length; i += 2) at.push(s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]));
       for (let i = 2; i < p.length; i += 2) {
         const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1], ln = at[i / 2] - at[i / 2 - 1]; if (ln < .1) continue; const ids = new Set(), m = Math.ceil(ln / 40);
         for (let k = 0; k <= m; k++) for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (const q of bld.near.get(bld.key(ax + (bx - ax) * k / m + u * 100, ay + (by - ay) * k / m + v * 100)) || []) ids.add(q);
@@ -29,7 +29,7 @@ export class Passages {
       for (const [q, c] of seen) {
         c.sort((a, z) => a.s - z.s); const [x0, y0] = [p[0], p[1]]; let ins = false; { const px = x0 - b.c[q * 2] / 100, py = y0 - b.c[q * 2 + 1] / 100; for (const [o, n] of rings(q)) for (let e = 0, f = n - 1; e < n; f = e++) { const ay = b.rp[(o + f) * 2 + 1] / 100, by = b.rp[(o + e) * 2 + 1] / 100, ax = b.rp[(o + f) * 2] / 100, bx = b.rp[(o + e) * 2] / 100; if (ay > py != by > py && px < (bx - ax) * (py - ay) / (by - ay) + ax) ins = !ins; } }
         for (let i = ins ? 1 : 0; i + 1 < c.length; i += 2) {
-          const A = c[i], B = c[i + 1], len = B.s - A.s; if (len < .8 || len > 60 || sqr.pass(A.x, A.y, .3) || sqr.pass(B.x, B.y, .3)) continue; const id0 = [q, ...[kk(A.x / 5, A.y / 5), kk(B.x / 5, B.y / 5)].sort()].join(); if (done.has(id0)) continue; done.add(id0); const pts = [[A.x, A.y]]; for (let k = 0; k < at.length; k++) if (at[k] > A.s && at[k] < B.s) pts.push([p[k * 2], p[k * 2 + 1]]); pts.push([B.x, B.y]);
+          const A = c[i], B = c[i + 1], len = B.s - A.s; if (len < (A.tx * B.tx + A.ty * B.ty < -.95 ? .12 : .8) || len > 60 || sqr.pass(A.x, A.y, .3) || sqr.pass(B.x, B.y, .3)) continue; const id0 = [q, ...[kk(A.x / 5, A.y / 5), kk(B.x / 5, B.y / 5)].sort()].join(); if (done.has(id0)) continue; done.add(id0); const pts = [[A.x, A.y]]; for (let k = 0; k < at.length; k++) if (at[k] > A.s && at[k] < B.s) pts.push([p[k * 2], p[k * 2 + 1]]); pts.push([B.x, B.y]);
           const id = L.push({pts, q}) - 1; for (const [x, y] of pts.flatMap((a, k) => k ? Array.from({length: Math.ceil(Math.hypot(a[0] - pts[k - 1][0], a[1] - pts[k - 1][1]) / 8) + 1}, (_, j, n = Math.ceil(Math.hypot(a[0] - pts[k - 1][0], a[1] - pts[k - 1][1]) / 8)) => [pts[k - 1][0] + (a[0] - pts[k - 1][0]) * j / (n || 1), pts[k - 1][1] + (a[1] - pts[k - 1][1]) * j / (n || 1)]) : [])) for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const k = this.key(x + u * 6, y + v * 6); (this.g.get(k) || this.g.set(k, new Set()).get(k)).add(id); }
           const H = (b.eave[q] - b.base[q]) / 100; if (H < 2.9) continue; const bp = bld.bump(q), off = bp && !bp[4] ? .24 : .07, old = [1, 8].includes(b.st[q]), hw = Math.min(r[1] == 9 ? 1.35 : 1.75, A.l / 2 - .15, B.l / 2 - .15), h = Math.min(old ? 3.7 : 3.4, H - .35); if (hw < .6) continue;
           for (const [w, z] of [[A, B], [B, A]]) {
@@ -52,7 +52,8 @@ export class Passages {
   // volno v průjezdu: null mimo, jinak poloha posunutá od bočních stěn
   at(x, y, r) {
     const s = this.g.get(this.key(x, y)); if (!s) return null; let b = null;
-    for (const i of s) { const p = this.list[i].pts; for (let k = 1; k < p.length; k++) { const [ax, ay] = p[k - 1], [bx, by] = p[k], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1e-3, u = ((x - ax) * dx + (y - ay) * dy) / l, t = Math.max(0, Math.min(l, u)), px = ax + dx / l * t, py = ay + dy / l * t, d = Math.hypot(x - px, y - py), out = k == 1 && u < 0 || k == p.length - 1 && u > l; if (out ? d < 1.2 : d < 2.6) if (!b || d < b[0]) b = [d, px, py, out]; } }
-    if (!b) return null; const m = 1.6 - Math.min(r, .5); if (b[3] || b[0] <= m) return [x, y, false]; return [b[1] + (x - b[1]) / b[0] * m, b[2] + (y - b[2]) / b[0] * m, true];
+    for (const i of s) { const p = this.list[i].pts; for (let k = 1; k < p.length; k++) { const [ax, ay] = p[k - 1], [bx, by] = p[k], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1e-3, u = ((x - ax) * dx + (y - ay) * dy) / l, t = Math.max(0, Math.min(l, u)), px = ax + dx / l * t, py = ay + dy / l * t, d = Math.hypot(x - px, y - py), out = k == 1 && u < 0 || k == p.length - 1 && u > l; if (d < 2.6 && (!b || d < b[0])) b = [d, px, py, out]; } }
+    if (!b || b[3] && b[0] > 1.7) return null;   // za ústím už průjezd nedrží
+    const m = 1.6 - Math.min(r, .5); if (b[3] || b[0] <= m) return [x, y, false]; return [b[1] + (x - b[1]) / b[0] * m, b[2] + (y - b[2]) / b[0] * m, true];
   }
 }

@@ -9,7 +9,7 @@ const NOSE = 1.2;   // předek vozu stojí kousek za označníkem
 // jeden vůz na trase: F je poloha předku v metrech od začátku trasy
 class Bus {
   constructor(M, q, F) {
-    Object.assign(this, {M, id: q.id, l: q.l, tm: q.tm, m: q.m, ty: q.ty, len: q.len, F, F0: q.F, v0: q.v, v: q.v, over: q.over, go: q.go, brake: 0, end: 0, rest: 0, by: null, lat: 0, lt: 0, jam: 0}); this.pr = -parseInt(q.id) - q.m * 1e-4;
+    Object.assign(this, {M, id: q.id, l: q.l, tm: q.tm, m: q.m, ty: q.ty, len: q.len, F, F0: q.F, v0: q.v, v: q.v, over: q.over, go: q.go, brake: 0, end: 0, rest: 0, by: null, lat: 0, lt: 0, jam: 0, op: 0}); this.pr = -parseInt(q.id) - q.m * 1e-4;
     const t = BUS[q.ty], j = t.joint; this.boxes = (j ? [j[0], t.L - j[1]] : [t.L]).map(l => ({x: 0, y: 0, h: 0, l, w: 2.5, o: this})); this.box = this.boxes[0]; this.S = q.l.stops.map((s, i) => Math.min(q.l.len, Math.max(s[1] + NOSE, q.len)));
     this.k = this.S.findIndex(s => s > F + 3); if (this.k < 0) this.k = this.S.length - 1; this.at = x => { const F = Math.min(this.F + x, this.l.len), q = this.M.body(this.l, this.ty, F)[0], r = this.F + x - F, y = shift(this, x), c = Math.cos(q[2]), s = Math.sin(q[2]); return [q[0] + c * r + s * y, q[1] + s * r - c * y, q[2]]; }; this.sync();
   }
@@ -27,7 +27,9 @@ class Bus {
     // dojíždí na místo podle řádu; zastávku nevynechá, ani když jede pozdě
     let e = this.F0 - this.F; const s = this.S[this.k], last = this.k == this.S.length - 1; if (this.F > s - 40 && this.v < .3) this.rest += dt;
     if (this.rest > 6 && this.F0 > s + .5 && !last) { this.k++; this.rest = 0; } if (this.F0 > s) e = s - this.F;
-    const w = Math.min(Math.max(this.v0 * 1.35, 9), e > 0 ? Math.min(this.v0 + e * .3, Math.sqrt(2.4 * e)) : 0); let a = clamp((w - this.v) / Math.max(dt, .4), -2.2, 1.3);
+    const w = Math.min(Math.max(this.v0 * 1.35, 9), Math.max(this.v0, 14.5), e > 0 ? Math.min(this.v0 + e * .3, Math.sqrt(2.4 * e)) : 0); let a = clamp((w - this.v) / Math.max(dt, .4), -2.2, 1.3);
+    // dveře se otevřou, až vůz stojí u zastávky, a dokud se nezavřou, nerozjede se
+    const at = this.v < .05 && this.S.some(q => Math.abs(q - this.F) < 2.5) && (Math.abs(this.S[this.k] - this.F) < 2.5 || this.F0 - this.F < .5); this.op = clamp(this.op + (at ? dt : -dt) / 1.4, 0, 1); if (this.op > .02) a = Math.min(a, 0);
     if (gap < 900) { const S = 1.8 + Math.max(0, this.v * .9 + this.v * (this.v - vb) / 4), f = 1.4 * (1 - (S / Math.max(.3, gap)) ** 2); a = Math.max(-8, Math.min(a, f)); }
     this.v = Math.max(0, this.v + a * dt); if (this.v * dt > gap - .5) this.v = Math.max(0, (gap - .5) / dt); this.brake += ((a < -.5 || this.v < .3 ? 1 : 0) - this.brake) * Math.min(1, dt * 8);
     // nikdy do cizího obrysu; když se dva vozy potkají příliš těsně, posune se pomalu ke kraji
@@ -79,8 +81,9 @@ export class Mhd {
   }
   // spoje na cestě podle řádu; mezi zastávkami se vůz rozjede a zase zabrzdí
   plan(p) {
-    const o = [];
-    for (const [add, ds] of [[0, 0], [-1, 86400]]) for (const t of this.trips(this.index(p, add))) {
+    // celý den se projde jednou za minutu, mezitím stačí spoje, které mohou být právě na cestě
+    const o = [], key = p.y * 1e4 + p.m * 100 + p.d, u = p.s / 60 | 0; if (this.pk != key || this.pu != u) { this.pk = key; this.pu = u; this.pt = []; for (const [add, ds] of [[0, 0], [-1, 86400]]) for (const t of this.trips(this.index(p, add))) { const e = u * 60 + ds - t.m * 60; if (e > t.tm[0] * 60 - 81 && e < t.tm[t.tm.length - 1] * 60 + 266) this.pt.push([add, ds, t]); } }
+    for (const [add, ds, t] of this.pt) {
       const e = p.s + ds - t.m * 60, tm = t.tm, z = tm.length - 1, id = t.li + '-' + t.m + '-' + add, late = this.run.has(id) ? 240 : 0; if (e < tm[0] * 60 - 20 || e > tm[z] * 60 + 25 + late) continue;
       const S = t.l.stops; let k = 0; while (k < z - 1 && e >= tm[k + 1] * 60) k++;
       const A = S[k], Z = S[k + 1], span = Math.max(20, (tm[k + 1] - tm[k]) * 60), t0 = tm[k] * 60 + (k ? Math.min(18, span * .25) : 0), T = tm[k] * 60 + span - t0, x = clamp((e - t0) / T, 0, 1), r = .12;
@@ -98,7 +101,7 @@ export class Mhd {
     for (const [id, b] of this.run) if (!keep.has(id) || b.jam > 25 && this.tr?.loop(b) || b.over > 0 && b.end > (b.over > 25 ? 0 : 9)) { this.run.delete(id); if (b.jam > 25) this.moved = (this.moved || 0) + 1; } else o.push(b);
     // nový vůz se objeví, jen když má místo; po skoku v čase se zařadí za ty, co už stojí
     wait.sort((a, b) => b.go - a.go || (a.id < b.id ? -1 : 1)); const cars = this.tr && !jump;
-    for (const q of wait) { if (q.over > 5) continue; for (let F = q.F; F >= Math.max(q.len, q.F - 70); F -= 1.5) { const b = new Bus(this, q, F); if (b.boxes.some(a => o.some(c => Math.abs(c.x - a.x) + Math.abs(c.y - a.y) < 45 && c.boxes.some(d => overlap({...a, l: a.l + 2}, d, d.x - a.x, d.y - a.y))))) { if (!jump && q.go > 30) continue; if (jump) continue; break; } if (cars && b.boxes.some(a => this.tr.hits(a, b)) && q.go < 15) break; this.run.set(q.id, b); o.push(b); this.tr?.clear(b.boxes); break; } }
+    for (const q of wait) { if (q.over > 5) continue; if (this.tr && !q.l.fit) this.tr.fit(q.l); for (let F = q.F; F >= Math.max(q.len, q.F - 70); F -= 1.5) { const b = new Bus(this, q, F); if (b.boxes.some(a => o.some(c => Math.abs(c.x - a.x) + Math.abs(c.y - a.y) < 45 && c.boxes.some(d => overlap({...a, l: a.l + 2}, d, d.x - a.x, d.y - a.y))))) { if (!jump && q.go > 30) continue; if (jump) continue; break; } if (cars && b.boxes.some(a => this.tr.hits(a, b)) && q.go < 15) break; this.run.set(q.id, b); o.push(b); this.tr?.clear(b.boxes); break; } }
     for (const b of o) b.sync(); return o;
   }
   // jezdí tudy některá linka? (pro zaparkovaná auta)

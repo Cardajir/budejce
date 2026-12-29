@@ -1,4 +1,4 @@
-// Psi na vodítku vedle chodců (ilustrační, stejně jako chodci). Jedna instancovaná síť, nohy hýbe shader podle fáze chůze pána.
+// Psi na vodítku vedle chodců a kočárky (ilustrační, stejně jako chodci). Jedna instancovaná síť, nohy hýbe shader podle fáze chůze pána.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -25,5 +25,24 @@ export class Dogs {
     if (this.n >= this.an.count) return; const s = .72 + .38 * (w.o * 7 % 1), a = w.h, X = w.x + Math.cos(a) * .72 * s + Math.sin(a) * .42 * s + Math.cos(a) * .15, Y = w.y + Math.sin(a) * .72 * s - Math.cos(a) * .42 * s + Math.sin(a) * .15;
     this.M.compose(this.P.set(X, z, -Y), this.Q.setFromAxisAngle(this.U, a + Math.PI / 2), this.S.setScalar(s)); this.mesh.setMatrixAt(this.n, this.M); this.an.setXY(this.n, w.ph * 1.9 / s, w.o * 13 % 1); this.n++;
   }
+  end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (this.n) this.mesh.instanceMatrix.needsUpdate = this.an.needsUpdate = true; }
+}
+
+// Kočárek před rodičem: podvozek, korba a boudička, barva podle semínka. Počátek je u nohou rodiče, rukojeť sahá k jeho rukám (POSE.push).
+function pram() {
+  const g = [], t = (p, q, r = .012, k = 1) => g.push(part(rod(p, q, r, r, 5), 0, k)); for (const s of [1, -1]) { t([s * .23, .2, .72], [s * .23, .62, 1.12]); t([s * .23, .13, 1.32], [s * .23, .99, .47], .014); for (const [z, r] of [[.7, .15], [1.34, .11]]) g.push(part(new T.TorusGeometry(r - .02, .022, 5, 14).rotateY(Math.PI / 2).translate(s * .27, r, z), 0, 1), part(new T.CylinderGeometry(r - .03, r - .03, .012, 12).rotateZ(Math.PI / 2).translate(s * .27, r, z), 0, 2)); }
+  t([-.23, 1, .47], [.23, 1, .47], .019); t([-.27, .15, .7], [.27, .15, .7]); t([-.27, .11, 1.34], [.27, .11, 1.34]);
+  const tub = new T.BoxGeometry(.38, .24, .78, 4, 3, 6), a = tub.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i) / .19, y = a.getY(i) / .12, z = a.getZ(i) / .39, k = 1 - .14 * (y < 0 ? y * y : 0) - .1 * x * x * z * z; a.setXYZ(i, a.getX(i) * k, a.getY(i) + .09 * z * z, a.getZ(i) * k); } tub.computeVertexNormals(); g.push(part(tub.translate(0, .68, 1.04)));
+  g.push(part(new T.SphereGeometry(.21, 12, 7, 0, 6.2832, 0, 1.6).scale(.96, 1.25, 1.1).translate(0, .8, .87)), part(ball(0, .83, 1.2, .16, .045, .24), 0, 3), part(new T.BoxGeometry(.34, .13, .36).translate(0, .29, 1), 0, 1)); return mergeGeometries(g);
+}
+export class Prams {
+  constructor(patch, std, cap) {
+    const g = pram(); this.an = new T.InstancedBufferAttribute(new Float32Array(cap), 1); this.an.setUsage(T.DynamicDrawUsage); g.setAttribute('an', this.an);
+    this.mesh = new T.InstancedMesh(g, patch(std({side: T.DoubleSide}), {k: 'pram', vd: 'attribute vec2 lg;attribute float an;flat varying vec2 vD;', v: 'vD=vec2(lg.y,an);', fd: 'flat varying vec2 vD;', c: 'float s=vD.y,k=vD.x;vec3 c=k>2.5?vec3(.45,.43,.4):k>1.5?vec3(.3):k>.5?vec3(.02):s<.3?vec3(.03,.032,.036):s<.5?vec3(.16,.165,.17):s<.65?vec3(.03,.05,.1):s<.8?vec3(.3,.26,.2):s<.9?vec3(.16,.03,.04):vec3(.07,.12,.1);diffuseColor.rgb=c*(.85+.25*ns(vW.xz*30.+vW.y*40.));xR=k==1.?.5:.85;xE=diffuseColor.rgb*lampL(.6)*1.2;'}), cap);
+    this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.count = 0; this.M = new T.Matrix4(); this.X = new T.Vector3(); this.Y = new T.Vector3(); this.Z = new T.Vector3();
+  }
+  begin() { this.n = 0; }
+  // z je výška pod rodičem, at(x, y) pod koly; kočárek se naklání podle svahu
+  put(w, z, at) { if (this.n >= this.an.count) return; const c = Math.cos(w.h), s = Math.sin(w.h), q = Math.max(-.3, Math.min(.3, at(w.x + c * 1.2, w.y + s * 1.2) - z)) / 1.2; this.Z.set(c, q, -s).normalize(); this.X.set(-s, 0, -c); this.Y.crossVectors(this.Z, this.X).normalize(); this.M.makeBasis(this.X, this.Y, this.Z).setPosition(w.x, z, -w.y); this.mesh.setMatrixAt(this.n, this.M); this.an.setX(this.n++, w.o * 7 % 1); }
   end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (this.n) this.mesh.instanceMatrix.needsUpdate = this.an.needsUpdate = true; }
 }
