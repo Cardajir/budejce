@@ -73,7 +73,7 @@ function dvanact(K, z) {
   // klínové spáry kolem oblouků a pískovcové pilíře se širší patou
   for (const u of AR) for (let i = 1; i < 10; i++) { const a = i / 10 * Math.PI, x = Math.cos(a), y = Math.sin(a), p = [u + x * (W / 2 + .02), Y0 + y * (R + .02)], e = Math.min(.62, (4.62 - p[1]) / Math.max(y, .15)), q = [p[0] + x * e * .72, p[1] + y * e]; if (q[0] < .03 || q[0] > L - .03) continue; const n = [-y * .013, x * .013]; K.quad(K.w(p[0] + n[0], .006, p[1] + n[1]), K.w(q[0] + n[0], .006, q[1] + n[1]), K.w(q[0] - n[0], .006, q[1] - n[1]), K.w(p[0] - n[0], .006, p[1] - n[1]), K.n(0, 1, 0), g); }
   for (const [u0, u1, k] of [[0, .35, 0], [3.75, 4.41, 1], [7.81, 8.47, 1], [11.87, L, 0]]) { K.box(u0 - .01, u1 + .01, -.62, .03, -1, Y0, k ? st : wh, k ? M.STONE : 0); K.box(u0 - .05, u1 + .05, -.66, .09, -1, .95, k ? dark(st, .12) : hex(0x70747a), M.STONE); if (k) for (const h of [1.42, 1.9, 2.4]) bar(K, u0 - .012, u1 + .012, 0, .034, h, h + .015, dark(st, .4), M.STONE); }
-  arcade(K, F, L, 3.3, 4.2, [{u: 2.65, y: .7, w: 2.3, h: 2.35, r: .5, t: 1, m: 1}, {u: 5.35, y: .06, w: .85, h: 2.55, r: .3, t: 2, m: 0}, {u: 7.75, y: .7, w: 2.3, h: 2.35, r: .5, t: 1, m: 1}, {u: 10.5, y: .06, w: 1.7, h: 2.6, r: .4, t: 3, m: 3}], wh);
+  arcade(K, F, L, 3.3, 4.2, [{u: 2.65, y: .7, w: 2.3, h: 2.35, r: .5, t: 1, m: 1}, {u: 5.35, y: .06, w: .85, h: 2.55, r: .3, t: 2, m: 0}, {u: 7.75, y: .7, w: 2.3, h: 2.35, r: .5, t: 1, m: 1}, {u: 10.5, y: .06, w: 1.7, h: 2.6, r: .4, t: 3, m: 3}], wh, [0, 0]);
   F(0, -3.3, L, -3.3); for (const u of [.42, 1.12]) bar(K, u - .3, u + .3, 0, .08, 1.05, 2.2, hex(0x35261d), M.WOOD, 't'); F(0, 0, L, 0);
   // patra
   const q1 = AX.map(u => ({u, y: 5.5, w: 1.08, h: 2.05, t: 0, m: 2})), q2 = AX.map(u => ({u, y: 9, w: 1.02, h: 1.52, t: 0, m: 2}));

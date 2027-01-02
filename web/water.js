@@ -8,6 +8,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {tiled, box, cyl} from './street.js';
 import {nor4, freeGeo} from './mem.js';
 import {places, reeds, stones, rocks} from './reeds.js';
+import {sedge} from './park432.js';
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const rnd = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -65,7 +66,7 @@ export class River {
 
   // ---------- břehy: 0 kamenná zeď, 1 dlážděný svah, 2 kamenný zához řeky, 3 hlinitý břeh rybníka
   async banks(patch, std, u0) {
-    const {rl, rp} = this.W, P = [], N = [], K = [], z0 = this.zat, W = (x, y) => this.level(x, y) ?? z0(x, y) - 1.1; this.runs = []; this.spots = []; this.edge = []; let o = 0, stair = 40;
+    const {rl, rp} = this.W, P = [], N = [], K = [], z0 = this.zat, W = (x, y) => this.level(x, y) ?? z0(x, y) - 1.1; this.runs = []; this.spots = []; this.lip = []; this.edge = []; let o = 0, stair = 40;
     const quad = (a, b, c, d, n, k, h) => { if (k == 4) { const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]]; let q = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const L = (Math.hypot(...q) || 1) * (q[1] < 0 ? -1 : 1); n = q.map(e => e / L); }
       const e = [0, 1, 2].map(i => b[i] - a[i]), f = [0, 1, 2].map(i => c[i] - a[i]), o = (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2] < 0 ? [2, 1, 0, 3, 2, 0] : [0, 1, 2, 0, 2, 3];   // lícem po směru normály, jinak ji oboustranný materiál otočí
       o.forEach(i => { P.push(...[a, b, c, d][i]); N.push(...n); K.push(k, clamp((h[[0, 1, 2, 5][i]] + .5) * 40, 0, 255), 0, 0); }); };
@@ -91,6 +92,7 @@ export class River {
           quad(V(a, ea, a.w - .4), V(b, eb, b.w - .4), V(b, 0, b.t + .02), V(a, 0, a.t + .02), A, k, [-.4, -.4, hb, -.4, hb, ha]); quad(V(a, 0, a.t + .02), V(b, 0, b.t + .02), V(b, 3.4, g(b)), V(a, 3.4, g(a)), [0, 1, 0], 4, [9, 9, 9, 9, 9, 9]);
         }
         if (k > 1 && a.L > 1.5 && Math.hypot(a.x, a.y) < 3300) { const e = Math.min(ha + .5, 4) * ha / (ha + .42); this.edge.push([a.x - nx * e, a.y - ny * e, nx, ny, a.L, a.w, a.v <= 0, a.v <= 0 || a.c > 900]); }   // místo, kde svah protíná hladinu
+        if (k == 1 && a.L > 1.5) this.lip.push([a.x, a.y, nx, ny, a.L, a.t, false, b.t]);   // travnatá hrana nad dlážděným svahem
         if (a.c < 2300 && a.L > 3) this.spots.push([a.x - nx * 6.5, a.y - ny * 6.5, a.w, Math.atan2(ny, nx)]);
       }
     }
@@ -174,7 +176,7 @@ export class River {
   }
   // rákos ne u mol, jezů, mostů ani domů postavených u vody
   shore(patch, std, decks, B, mobile) {
-    const S = stones(this.edge, mobile); this.group.add(rocks(S, patch, std, this.cells, mobile)); let O = places(this.edge, this.wet, (x, y) => this.foam(x, y) > 0 || decks.on(x, y, 3) || Math.hypot(x + 1201, y + 366.5) < 7 || this.J.pier.some(([, p]) => Math.hypot(p[0] - x, p[1] - y) < 14), mobile); this.edge = null; const G = new Set(), big = new Set(), hit = new Set(), key = (x, y, s) => Math.floor(x / s) * 8192 + Math.floor(y / s); for (const [x, y] of O) { G.add(key(x, y, 3)); big.add(key(x, y, 80)); }
+    const S = stones(this.edge, mobile); this.group.add(rocks(S, patch, std, this.cells, mobile)); let O = places(this.edge, this.wet, (x, y) => this.foam(x, y) > 0 || decks.on(x, y, 3) || Math.hypot(x + 1201, y + 366.5) < 7 || this.J.pier.some(([, p]) => Math.hypot(p[0] - x, p[1] - y) < 14), mobile); this.group.add(sedge(this.edge.concat(this.lip), this.zat, (x, y) => this.foam(x, y) > 0 || decks.on(x, y, 1), patch, std, this.cells, mobile)); this.lip = this.edge = null; const G = new Set(), big = new Set(), hit = new Set(), key = (x, y, s) => Math.floor(x / s) * 8192 + Math.floor(y / s); for (const [x, y] of O) { G.add(key(x, y, 3)); big.add(key(x, y, 80)); }
     for (let i = 0, ri = 0, o = 0; i < B.nr.length; i++) { const X = B.c[i * 2] / 100, Y = B.c[i * 2 + 1] / 100; let on = false; for (let a = -1; a < 2 && !on; a++) for (let b = -1; b < 2; b++) if (big.has(key(X + a * 80, Y + b * 80, 80))) { on = true; break; } for (let r = 0; r < B.nr[i]; r++) { const l = B.rl[ri++]; if (on) for (let e = 0; e < l; e++) { const f = (e + 1) % l, ax = X + B.rp[(o + e) * 2] / 100, ay = Y + B.rp[(o + e) * 2 + 1] / 100, bx = X + B.rp[(o + f) * 2] / 100, by = Y + B.rp[(o + f) * 2 + 1] / 100, n = Math.ceil(Math.hypot(bx - ax, by - ay) / 2); for (let q = 0; q < n; q++) { const k = key(lerp(ax, bx, q / n), lerp(ay, by, q / n), 3); for (const d of [0, 1, -1, 8192, -8192]) if (G.has(k + d)) hit.add(k + d); } } o += l; } }
     O = O.filter(q => !hit.has(key(q[0], q[1], 3))); this.nr = O.length; if (O.length) this.group.add(reeds(O, patch, std, this.cells, mobile));
   }

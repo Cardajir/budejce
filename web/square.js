@@ -234,7 +234,7 @@ const EXTRA = {
 const hcOf = (q, H) => { const g = q.g0 ?? Math.min(5.1, H * .34); return Math.min(g - .35, Math.min(g - .75, 4) + .35); };
 export const shopTop = (q, H) => Math.min(2.8, hcOf(q, H) - .8);
 // rozdělí podniky z mapy do polí podloubí; volné sousední pole připadne podniku, který je u něj
-function stalls(L, ar, S) {
+export function stalls(L, ar, S) {
   const w = L / ar, own = Array.from({length: ar}, () => 0); S.sort((a, b) => a.t - b.t);
   S.forEach((s, j) => { let i = Math.max(0, Math.min(ar - 1, Math.floor(s.t / w))); if (own[i]) { const f = [i - 1, i + 1].filter(k => k >= 0 && k < ar && !own[k] && !S.some(o => o != s && Math.floor(o.t / w) == k)); if (f.length) i = f.sort((a, b) => Math.abs((a + .5) * w - s.t) - Math.abs((b + .5) * w - s.t))[0]; } own[i]++; s.b = [i]; });
   for (const s of S) for (const k of [s.b[0] + 1, s.b[0] - 1]) if (s.b.length < 2 && ar > 2 && own[s.b[0]] == 1 && k >= 0 && k < ar && !own[k]) { own[k] = 1; s.b.push(k); }
@@ -456,7 +456,7 @@ export class Square {
   }
   // chůze podloubím: null = mimo, true = volno, jinak opravená poloha
   pass(x, y, r) {
-    for (const h of this.arcs ??= [...this.houses.map(h => ({p: h.p, nx: h.nx, ny: h.ny, L: h.L, w: h.L / h.s.ar, o: Math.min(h.L / h.s.ar - 1.15, 4.4) / 2, end: h.party})), (([A, B]) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]); return {p: A, nx: (B[1] - A[1]) / L, ny: -(B[0] - A[0]) / L, L, gates: [.2068, .7932].map(t => t * L), o: 1.3, end: [0, 1]}; })(this.TH)]) {
+    for (const h of this.arcs ??= [...[...this.houses, ...this.far || []].map(h => ({p: h.p, nx: h.nx, ny: h.ny, L: h.L, w: h.L / h.s.ar, o: Math.min(h.L / h.s.ar - 1.15, 4.4) / 2, end: h.party})), (([A, B]) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]); return {p: A, nx: (B[1] - A[1]) / L, ny: -(B[0] - A[0]) / L, L, gates: [.2068, .7932].map(t => t * L), o: 1.3, end: [0, 1]}; })(this.TH)]) {
       const X = x - h.p[0], Y = y - h.p[1], d = X * h.nx + Y * h.ny, u = -X * h.ny + Y * h.nx; if (u < -.05 || u > h.L + .05 || d > r || d < -4.6) continue;
       const at = (u, d) => [h.p[0] - h.ny * u + h.nx * d, h.p[1] + h.nx * u + h.ny * d], c = h.gates ? h.gates.reduce((a, b) => Math.abs(b - u) < Math.abs(a - u) ? b : a) : (Math.floor(u / h.w) + .5) * h.w, s = u - c, m = h.o - r;
       if (d > -.42 - r) { if (Math.abs(s) < m) return true; if (Math.abs(s) < h.o) return at(c + Math.sign(s) * m, d); return at(u, d > -.2 ? r + .01 : -.43 - r); }

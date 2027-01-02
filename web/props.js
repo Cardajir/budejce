@@ -2,33 +2,12 @@
 // kola ve skutečných stojanech. Skutečné je místo, podoba a počet věcí jsou odhad.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {freeTex} from './mem.js';
 import {tiled, box, cyl, stops, lampPosts} from './street.js';
 import {signage} from './signage.js';
+import {signKit, lean} from './znaceni429.js';
 import {Clutter} from './clutter.js';
 
 const rnd = (x, y, k = 0) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
-
-// značky v jednom obrázku (4 × 3): P4 dej přednost, IP6 přechod, IP4b jednosměrka, B2 zákaz vjezdu, P6 stop, P2 hlavní, B20a 30 a 70, zóna 30, obytná zóna, parkoviště s automatem
-const NS = 4, MS = 3;
-function signs(k) {
-  const S = 128, cv = document.createElement('canvas'); cv.width = S * NS * k; cv.height = S * MS * k; const c = cv.getContext('2d'), R = '#c4161c', B = '#1450a0', K = '#111', W = '#fff', path = p => { c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }, poly = (p, f) => { c.fillStyle = f; path(p); c.fill(); };
-  const rr = (f, m, x = m) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, m, S - 2 * x, S - 2 * m, 10); c.fill(); }, disc = (x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }, line = (w, l, f = K) => { c.strokeStyle = f; c.lineWidth = w; c.lineCap = 'round'; for (const p of l) { c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); } }, txt = (t, x, y, z, f = K) => { c.fillStyle = f; c.font = `800 ${z}px Overpass,system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, y); };
-  const oct = q => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [64 + q * Math.cos((i + .5) * Math.PI / 4), 64 + q * Math.sin((i + .5) * Math.PI / 4)]), limit = (x, y, r, t) => { disc(x, y, r, R); disc(x, y, r * .78, W); txt(t, x, y + r * .06, r * 1.02); };
-  c.lineJoin = 'round'; [
-    () => { c.lineWidth = 8; c.strokeStyle = R; path([[8, 14], [120, 14], [64, 112]]); c.fillStyle = R; c.fill(); c.stroke(); poly([[30, 26], [98, 26], [64, 86]], W); },
-    () => { rr(W, 3); rr(B, 7); poly([[64, 16], [114, 106], [14, 106]], W); for (let i = 0; i < 5; i++) poly([[31 + i * 14, 98], [38 + i * 14, 98], [38.5 + i * 13, 88], [32.5 + i * 13, 88]], K); line(6, [[[65, 54], [62, 70], [71, 81], [74, 93]], [[62, 70], [55, 81], [49, 92]], [[65, 56], [55, 66]], [[65, 56], [75, 65]]]); disc(66, 43, 5.5, K); },
-    () => { rr(W, 3); rr(B, 7); poly([[64, 16], [94, 52], [75, 52], [75, 110], [53, 110], [53, 52], [34, 52]], W); },
-    () => { disc(64, 64, 60, W); disc(64, 64, 58, R); c.fillStyle = W; c.fillRect(20, 52, 88, 24); },
-    () => { poly(oct(63), W); poly(oct(59), R); txt('STOP', 64, 67, 41, W); },
-    () => { const q = r => [[64, 64 - r], [64 + r, 64], [64, 64 + r], [64 - r, 64]]; c.lineWidth = 6; c.strokeStyle = W; poly(q(58), W); c.stroke(); poly(q(57), K); poly(q(53), W); poly(q(38), '#f0b400'); },
-    () => limit(64, 64, 61, '30'), () => limit(64, 64, 61, '70'),
-    () => { rr(K, 1, 21); rr(W, 3, 23); limit(64, 45, 36, '30'); txt('ZÓNA', 64, 104, 25); },
-    () => { rr(W, 3); rr(B, 7); poly([[70, 62], [94, 40], [118, 62]], W); c.fillStyle = W; c.fillRect(77, 60, 35, 34); c.fillStyle = B; c.fillRect(89, 74, 11, 20); disc(33, 32, 7, W); line(9, [[[33, 44], [33, 66]], [[33, 66], [25, 92]], [[33, 66], [42, 91]]], W); line(5, [[[33, 45], [20, 58]], [[33, 45], [47, 55]]], W); disc(60, 58, 5, W); line(6, [[[60, 67], [60, 79]], [[60, 79], [54, 95]], [[60, 79], [67, 94]]], W); c.fillStyle = W; c.beginPath(); c.roundRect(24, 104, 42, 9, 4); c.fill(); disc(33, 114, 4.5, W); disc(57, 114, 4.5, W); },
-    () => { rr(W, 3); rr(B, 7); txt('P', 50, 56, 84, W); c.fillStyle = W; c.fillRect(86, 30, 24, 40); c.fillStyle = B; c.fillRect(91, 36, 14, 10); disc(98, 57, 4, B); txt('AUTOMAT', 64, 106, 19, W); }
-  ].forEach((f, i) => { c.setTransform(k, 0, 0, k, i % NS * S * k, (i / NS | 0) * S * k); f(); });
-  const t = freeTex(new T.CanvasTexture(cv)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
-}
 
 export const tube = (a, b, r, c, s = 5) => { const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A), l = d.length(), g = cyl(r, l, 0, 0, 0, c, s); return g.applyMatrix4(new T.Matrix4().compose(A.add(B).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()), new T.Vector3(1, 1, 1))); };
 export const paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, k = new T.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
@@ -56,7 +35,7 @@ export class Props {
     const occ = new Map(), ck = (x, y) => Math.floor(x / 8) * 4096 + Math.floor(y / 8), put = (m, x, y, r) => { const q = ck(x, y); (m.get(q) || m.set(q, []).get(q)).push([x, y, r]); }, hit = (x, y, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of occ.get(ck(x + i * 8, y + j * 8)) || []) if (Math.hypot(q[0] - x, q[1] - y) < q[2] + r) return true; return false; }, take = (x, y, r) => { if (hit(x, y, r)) return false; put(occ, x, y, r); return true; };
     for (const s of places.list) put(occ, s.x + s.nx * .5, s.y + s.ny * .5, .75); for (const p of poles) put(occ, p[0], p[1], .3); for (const n of ['bench', 'waste_basket', 'post_box', 'street_cabinet', 'planter', 'flagpole']) for (const [x, y] of D.furn[n] || []) put(occ, x, y, n == 'bench' ? .7 : .35);
     const lane = (x, y, r) => tr.nigh(x, y, r), block = this.block.bind(this);
-    this.stops = stops({G, PL, mhd, tr, zat, patch, std, cells, vm, up, lift, solid, road: lane, take, block, bins: S.bin, baskets: D.furn.waste_basket || [], benches: D.furn.bench || [], k});
+    this.stops = stops({G, PL, mhd, tr, zat, patch, std, cells, vm, up, lift, solid, road: lane, take, block, bins: S.bin, baskets: D.furn.waste_basket || [], benches: D.furn.bench || [], k, gs});
     await rest(); const known = new Map(); for (const [x, y, t] of S.lamp) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) known.set(x + i + ',' + (y + j), t);
     // ---------- značky: o = natočení líce proti přijíždějícímu
     const sg = Array.from({length: 11}, () => []), free = (x, y) => !tr.jn?.(x, y) && !lane(x, y, .25) && !solid(x, y, .2)[2];
@@ -79,10 +58,8 @@ export class Props {
     G.add(tiled(tk, mergeGeometries([box(.4, .12, .5, 0, .06, 0, 0x55585a), box(.36, 1.55, .46, 0, .88, 0, 0xd48806), box(.38, .06, .48, 0, 1.68, 0, 0xb87404), box(.012, .3, .34, .182, 1.42, 0, 0xe4e2da), box(.012, .12, .16, .182, 1.16, -.06, 0x26302c), box(.012, .1, .06, .182, 1.16, .11, LG), box(.012, .13, .2, .182, .72, 0, 0x15171a)]), vm, cells, 160 * k, up, true, 320));
     G.add(tiled(ev, mergeGeometries([box(.45, .1, .55, 0, .05, 0, 0x77746c), box(.36, 1.55, .46, 0, .87, 0, 0xd6d9d8), box(.37, .2, .47, 0, 1.55, 0, 0x2f8f4e), box(.012, .2, .26, .182, 1.25, 0, 0x101416), ...[1, -1].map(s => box(.08, .16, .07, .1, 1.0, s * .26, DK)), ...[1, -1].flatMap(s => [tube([.12, .95, s * .28], [.2, .45, s * .33], .014, 0x121315), tube([.2, .45, s * .33], [.06, .3, s * .28], .014, 0x121315)])]), vm, cells, 150 * k, up, true, 320));
     G.add(tiled(bo, mergeGeometries([cyl(.045, .95, 0, .47, 0, DK, 10), cyl(.05, .07, 0, .82, 0, 0xd8d8d2, 10), cyl(.053, .03, 0, .95, 0, DK, 10)]), vm, cells, 110 * k, up, false, 320));
-    await rest(); const SZ = [.86, .66, .66, .66, .74, .84, .66, .66, 1, .86, .66];
-    const map = signs(mobile ? 1 : 1.5), face = SZ.map((z, i) => { const g = new T.PlaneGeometry(z, z).rotateY(-Math.PI / 2).translate(-.045, 2.45, 0), u = g.attributes.uv; for (let j = 0; j < 4; j++) u.setXY(j, (u.getX(j) + i % NS) / NS, (u.getY(j) + MS - 1 - (i / NS | 0)) / MS); return g; });
-    const fm = patch(std({map, side: T.DoubleSide, alphaTest: .5}), {k: 'zn', c: 'if(!gl_FrontFacing)diffuseColor.rgb=vec3(.36,.37,.38);xR=.45;xE=diffuseColor.rgb*(lampL(2.4)*1.3+night*.03);'});
-    this.signs = sg.map(l => l.length); const pole = mergeGeometries([cyl(.032, 2.85, 0, 1.42, 0, 0x8d9396, 7), cyl(.055, .12, 0, .04, 0, 0x6d7375, 7), ...[2.3, 2.6].map(y => box(.03, .035, .12, -.03, y, 0, 0x6d7375))]), all = sg.flat(); G.add(tiled(all, pole, vm, cells, 220 * k, up, true, 320)); sg.forEach((l, i) => l.length && G.add(tiled(l, face[i], fm, cells, 260 * k, up, true, 320)));
+    await rest(); const {faces: face, fm, pole, pm} = signKit(patch, std, mobile), tip = lean(up);
+    this.signs = sg.map(l => l.length); const all = sg.flat(); G.add(tiled(all, pole, pm, cells, 220 * k, tip, true, 320)); sg.forEach((l, i) => l.length && G.add(tiled(l, face[i], fm, cells, 260 * k, tip, true, 320)));
     await rest(); this.lamps = await lampPosts({G, P: lamps, poles, known, tr, zat, lift, solid, take, patch, std, cells, up, k, rest});
     this.board = await signage({G, D, tr, gs, zat, lift, up, patch, std, cells, vm, solid, take, block, lane, poles, lampL: this.lamps.L, k, rest}); this.posts = this.lamps.L.flatMap((l, t) => t == 5 ? [] : l); delete this.lamps.L;
     // hlavní a vedlejší směr na sloupku semaforu (odhad podle provozu)

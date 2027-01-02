@@ -211,7 +211,7 @@ const FORM = [
   {n: 17, y0: .22, y1: .92, up: [.7, 1.8], bend: .02, env: [.52, .25, .48, .32], droop: .05, tw: 1.05, lead: .96, r: .62, thin: .7},
   {n: 19, y0: .1, y1: .92, up: [1.6, 2.4], bend: .2, env: [.48, .16, .52, .4], droop: 0, tw: .85, lead: .96, r: .8, thin: .75},
   {n: 12, y0: .22, y1: .7, up: [.5, 1.7], bend: .02, env: [.56, .47, .44, .38], droop: .12, tw: 1.6, lead: .76, r: 1.15}];
-function leafTree(sd, light, F) {
+function leafTree(sd, light, F, fine) {
   seed = sd; const B = new Build(), c = new T.Vector3(0, F.env[0], 0), V = (x, y, z) => new T.Vector3(x, y, z), R = a => (rnd() - .5) * 2 * a, [E, W, U, D] = F.env, f1 = R(3), f2 = R(3);
   // kolik zbývá z bodu p směrem d k povrchu koruny; povrch je zvlněný do chomáčů
   const reach = (p, d) => { let s = .02; for (; s < .7; s += .02) { const x = p.x + d.x * s, y = p.y + d.y * s, z = p.z + d.z * s, a = Math.atan2(z, x); if (Math.hypot(x / W, z / W, (y - E) / (y > E ? U : D)) > .94 + .1 * Math.sin(a * 3 + y * 11 + f1) + .06 * Math.sin(a * 5 - y * 19 + f2)) break; } return s; };
@@ -220,7 +220,7 @@ function leafTree(sd, light, F) {
     for (let i = 1; i <= n; i++) { e.add(V(R(.17), R(.1) + F.bend, R(.17))).normalize(); q = q.clone().addScaledVector(e, len / n); pts.push(q); rad.push(r * (1 - .55 * i / n)); }
     B.tube(pts, rad, [7, 5, 3, 3][lv], lv);
     // normály napůl podle chomáče, napůl podle celé koruny
-    if (lv > 1) { const o = c.clone().lerp(p, .5); for (let i = lv > 2 ? 1 : 2; i <= n; i++) for (let k = 0; k < (light ? 1 : lv > 2 ? 2 : 1); k++) { const a = e.clone().add(V(R(.85), R(.55) + (F.droop > .03 ? -.35 - F.droop * 6 : .12), R(.85))).normalize(), l = (.085 + rnd() * .05) * F.tw * (light ? 1.35 : 1); B.card(pts[i], a, l, l * (F.droop > .1 ? .5 : .95), rnd() * 6.3, 0, 1, o, F.droop * (.6 + rnd() * .8)); } }
+    if (lv > 1) { const o = c.clone().lerp(p, .5); for (let i = lv > 2 ? 1 : 2; i <= n; i++) for (let k = 0; k < (light ? 1 : (lv > 2 ? 2 : 1) + (fine ? 1 : 0)); k++) { const a = e.clone().add(V(R(.85), R(.55) + (F.droop > .03 ? -.35 - F.droop * 6 : .12), R(.85))).normalize(), l = (.085 + rnd() * .05) * F.tw * (light ? 1.35 : fine ? .84 : 1); B.card(pts[i], a, l, l * (F.droop > .1 ? .5 : .95), rnd() * 6.3, 0, 1, o, F.droop * (.6 + rnd() * .8)); } }
     if (lv == 3) return;
     // poslední větev pokračuje, ostatní střídavě do stran od čtvrtiny délky
     const s = e.clone().cross(V(0, 1, 0)).normalize();
@@ -234,8 +234,8 @@ function leafTree(sd, light, F) {
 }
 // Stromy nejblíž kameře se vymění za podrobné; v původní skupině se zatím schovají.
 export class NearTrees {
-  constructor(world, cells, mats, mobile) {
-    this.cells = cells; this.max = mobile ? 14 : 48; this.R = mobile ? 34 : 62; this.kinds = [...FORM.map((F, i) => leafTree([41, 977, 5501, 311, 1723, 87][i], mobile, F)), spruceTree(new Build(), mobile), pineTree(new Build(), mobile), thujaTree(new Build(), mobile), spruceTree(new Build(), mobile, 1)];
+  constructor(world, cells, mats, mobile, film) {
+    this.cells = cells; this.max = mobile ? 14 : film ? 96 : 48; this.R = mobile ? 34 : film ? 92 : 62; this.kinds = [...FORM.map((F, i) => leafTree([41, 977, 5501, 311, 1723, 87][i], mobile, F, film)), spruceTree(new Build(), mobile), pineTree(new Build(), mobile), thujaTree(new Build(), mobile), spruceTree(new Build(), mobile, 1)];
     this.m = this.kinds.map(g => { const m = new T.InstancedMesh(g, mats[0], this.max); m.customDepthMaterial = mats[1]; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.all = m.see = 0; m.onBeforeRender = () => { m.count = m.see; }; m.onBeforeShadow = m.onAfterRender = () => { m.count = m.all; }; world.add(m); return m; }); this.hid = [];
   }
   update(x, z, h) {
@@ -258,12 +258,12 @@ export class NearTrees {
 const kindAt = x => { const q = x * 10; return Math.min(9, Math.floor((q - Math.floor(q)) * 10)); };
 
 // Rozmístění po čtvercích 420 m; Na telefonu jen blízké z přidaných stromů.
-export async function plantTrees({world, cells, patch, std, U, zat, decks, t, extra, X0, X1, Y0, mobile, net}) {
+export async function plantTrees({world, cells, patch, std, U, zat, decks, t, extra, X0, X1, Y0, mobile, net, ways, film}) {
   const {dec, con} = treeGeometries(), [mat, dep] = await treeMaterials(patch, std, U), TS = 420, W = Math.ceil((X1 - X0) / TS), m = new Map(), tc = [], [n, k] = new Uint32Array(extra, 0, 2), at = 8 + k * 8, P = new Int32Array(extra, 8, k * 2), D = new Uint8Array(extra, at);
   // výškopis zná vrchol koruny, ne kmen: strom, který by stál ve vozovce, se posune za obrubník; když tam je další ulice, vynechá se
   const G = new Map(), gk = (x, y) => Math.floor(x / 24) * 4096 + Math.floor(y / 24); for (const e of net.roads) { if (e[1] == 9) continue; const p = e[0], h = streetHalf(e); for (let i = 2; i < p.length; i += 2) { const s = [p[i - 2], p[i - 1], p[i], p[i + 1], h]; for (let a = Math.floor((Math.min(s[0], s[2]) - h) / 24); a <= (Math.max(s[0], s[2]) + h) / 24; a++) for (let b = Math.floor((Math.min(s[1], s[3]) - h) / 24); b <= (Math.max(s[1], s[3]) + h) / 24; b++) { const k = a * 4096 + b; (G.get(k) || G.set(k, []).get(k)).push(s); } } }
   await pause(); const inRoad = (x, y) => { let m = 0, o = null; for (const [a, b, c, d, h] of G.get(gk(x, y)) || []) { const u = c - a, v = d - b, L = Math.hypot(u, v) || 1, t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (L * L))), X = x - a - u * t, Y = y - b - v * t, D = Math.hypot(X, Y), e = h + .15 - D; if (e > m) { m = e; const w = (h + .8) / (D || 1); o = D > .05 ? [x - X + X * w, y - Y + Y * w] : [x - v / L * (h + .8), y + u / L * (h + .8)]; } } return o; };
-  const put = (px, py, s, sp, h, r, wood) => { let x = px / 10, y = py / 10; if (sp > 7 || decks.on(x, y, 1)) return; if (sp > 5 && Math.abs(x + 5) < 72 && y < -226 && y > -300) sp = 0; /* nábřeží u Malše: jen listnáče */ { const o = inRoad(x, y); if (o) { if (inRoad(...o)) return; [x, y] = o.map(v => Math.round(v * 10) / 10); } } if (sp == 6) { const u = Math.abs(px * 13 + py * 7 + s * 3) % 100; sp = h < 8 && !wood && u < 60 ? 8 : h > 13 && u > 92 ? 9 : 6; } const q = ((x - X0) / TS | 0) + W * ((y - Y0) / TS | 0); (m.get(q) || m.set(q, [[], []]).get(q))[sp > 5 ? 1 : 0].push([x + (sp + .5) / 100, y, s, h, r]); };
+  const put = (px, py, s, sp, h, r, wood) => { let x = px / 10, y = py / 10; if (sp > 7 || decks.on(x, y, 1) || px == 2275 && py == 2495 /* balvan ve fontáně v Sadech */) return; if (sp > 5 && Math.abs(x + 5) < 72 && y < -226 && y > -300) sp = 0; /* nábřeží u Malše: jen listnáče */ { const o = inRoad(x, y); if (o) { if (inRoad(...o)) return; [x, y] = o.map(v => Math.round(v * 10) / 10); } } if (sp == 6) { const u = Math.abs(px * 13 + py * 7 + s * 3) % 100; sp = h < 8 && !wood && u < 60 ? 8 : h > 13 && u > 92 ? 9 : 6; } const q = ((x - X0) / TS | 0) + W * ((y - Y0) / TS | 0); (m.get(q) || m.set(q, [[], []]).get(q))[sp > 5 ? 1 : 0].push([x + (sp + .5) / 100, y, s, h, r]); };
   // nemocnice: strojovny na střechách, které výškopis vydával za stromy
   for (const i of [17560, 17939, 18021, 18031, 18042, 18113, 18347, 18379, 18666]) D[i] = 255;
   // Lannova třída: stromořadí podle leteckého snímku a výškopisu [x, y, výška], druh je odhad; kmeny se přidají i chodcům do překážek
@@ -278,15 +278,16 @@ export async function plantTrees({world, cells, patch, std, U, zat, decks, t, ex
     [-64.5, -231.5, 5.5, 0, 2.5], [-38, -248, 5.8, 0, 2.6], [-12.5, -260.5, 5.6, 0, 2.6], [9, -271, 6, 0, 2.7]]) put(x * 10, y * 10, (x * 7 + y * 13) & 255, sp, h, r);
 
   for (const [x, y, h] of LAN) put(x * 10, y * 10, (x * 7 + y * 13) & 255, 0, h * 1.3, h * .36); { const p = new Int32Array(t.p.length + LAN.length * 2); p.set(t.p); LAN.forEach((q, i) => p.set([Math.round(q[0] * 10), Math.round(q[1] * 10)], t.p.length + i * 2)); t.p = p; }
-  await pause(); const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), side = verge(t.net);
+  await pause(); const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), side = verge(net), path = verge({roads: []}, ways);
   for (const sets of m.values()) { await pause(); sets.forEach((s, c) => {
     if (!s.length) return; const g = c ? con : dec, hi = new T.InstancedMesh(g[0], mat, s.length), lo = new T.InstancedMesh(g[1], mat, 0); let cx = 0, cy = 0, b = [1e9, 1e9, -1e9, -1e9];
-    s.forEach(([x, y, r, h, w], i) => { cx += x; cy += y; b = [Math.min(b[0], x), Math.min(b[1], -y), Math.max(b[2], x), Math.max(b[3], -y)]; h = Math.max(h, 3); w = Math.max(w * 2, h * .22); if (!c && w > h * .75) w = h * .75 + (w - h * .75) * .35; /* splývající koruny ve snímku jsou širší než jeden strom */ let cut = 0; if (c) { const k = kindAt(x); w = Math.max(w, h * (k == 8 ? .3 : .42)); const lim = side(x, y) * 2 + .6; if (k == 8) w = Math.min(w, h * .46, Math.max(h * .22, lim)); else if (lim < w) { w = Math.max(lim, Math.min(w, h * (h < 6 ? .26 : .38))); cut = k != 7 && w > lim ? .05 : 0; } } const e = 1 + (r % 8 - 3.5) * .03; hi.setMatrixAt(i, M.compose(new T.Vector3(x, zat(x, y) - .1, -y - cut), q.setFromAxisAngle(up, r * 2.7), new T.Vector3(w * e, h, w / e))); });
+    s.forEach(([x, y, r, h, w], i) => { cx += x; cy += y; b = [Math.min(b[0], x), Math.min(b[1], -y), Math.max(b[2], x), Math.max(b[3], -y)]; h = Math.max(h, 3); w = Math.max(w * 2, h * .22); if (!c && w > h * .75) w = h * .75 + (w - h * .75) * .35; /* splývající koruny ve snímku jsou širší než jeden strom */ let cut = 0; if (c) { const k = kindAt(x); w = Math.max(w, h * (k == 8 ? .3 : .42)); const lim = side(x, y) * 2 + .6; if (k == 8) w = Math.min(w, h * .46, Math.max(h * .22, lim)); else if (lim < w) { w = Math.max(lim, Math.min(w, h * (h < 6 ? .26 : .38))); cut = k != 7 && w > lim ? .05 : 0; }
+      const pl = path(x, y) * 2 + .6; if (pl < w) { if (k == 8) w = Math.min(w, Math.max(h * .22, pl)); else if (k != 7) cut = .05; } /* nad parkovou cestou jsou spodní větve odřezané */ } const e = 1 + (r % 8 - 3.5) * .03; hi.setMatrixAt(i, M.compose(new T.Vector3(x, zat(x, y) - .1, -y - cut), q.setFromAxisAngle(up, r * 2.7), new T.Vector3(w * e, h, w / e))); });
     // obě podrobnosti mají stejné místo v paměti
     lo.instanceMatrix = hi.instanceMatrix; lo.count = s.length; hi.castShadow = true; hi.customDepthMaterial = dep; hi.receiveShadow = lo.receiveShadow = true; hi.computeBoundingSphere(); lo.boundingSphere = hi.boundingSphere; hi.updateMatrixWorld(); hi.oBox = lo.oBox = boxOf(hi); hi.visible = false; world.add(hi, lo);
     const o = {hi, lo, x: cx / s.length, z: -cy / s.length, d: 620, con: c, box: b}; cells.push(o); tc.push(o);
   }); }
-  await pause(); const mats = await treeMaterials(patch, std, U, true); await pause(); return new NearTrees(world, tc, mats, mobile);
+  await pause(); const mats = await treeMaterials(patch, std, U, true); await pause(); return new NearTrees(world, tc, mats, mobile, film);
 }
 
 // Les u Zavadilky: data mají jen zlomek stromů, ze snímku je porost souvislý. Obrys lesa, paseky [x, y, poloměr] a cesty jsou podle snímku a mapy,
@@ -306,8 +307,10 @@ function thicket(t, D, n, put, mobile) {
 
 // volné místo mezi kmenem a krajem vozovky (do 6 m): jehličnan má větve až u země, do jízdního pruhu nesmějí
 import {streetHalf as roadHalf} from './lanes.js';
-function verge(net) {
-  const G = new Map(), S = 24, k = (x, y) => Math.floor(x / S) * 4096 + Math.floor(y / S); for (const e of net?.roads || []) { if (e[1] == 9) continue; const p = e[0], h = roadHalf(e), R = h + 6; for (let i = 2; i < p.length; i += 2) { const [a, b, c, d] = p.slice(i - 2, i + 2), s = [a, b, c, d, h]; for (let u = Math.floor((Math.min(a, c) - R) / S); u <= (Math.max(a, c) + R) / S; u++) for (let v = Math.floor((Math.min(b, d) - R) / S); v <= (Math.max(b, d) + R) / S; v++) { const q = u * 4096 + v; (G.get(q) || G.set(q, []).get(q)).push(s); } } }
+// cesta z paths.json: body jako rozdíly v decimetrech
+const walkway = e => { const p = []; let x = 0, y = 0; for (let i = 2; i < e.length; i += 2) p.push((x += e[i]) / 10, (y += e[i + 1]) / 10); return p; };
+function verge(net, ways = []) {
+  const G = new Map(), S = 24, k = (x, y) => Math.floor(x / S) * 4096 + Math.floor(y / S); for (const e of [...net?.roads || [], ...ways]) { if (e[1] == 9 && e[0].length) continue; const w = !e[0].length, p = w ? walkway(e) : e[0], h = w ? e[1] / 20 : roadHalf(e), R = h + 6; for (let i = 2; i < p.length; i += 2) { const [a, b, c, d] = p.slice(i - 2, i + 2), s = [a, b, c, d, h]; for (let u = Math.floor((Math.min(a, c) - R) / S); u <= (Math.max(a, c) + R) / S; u++) for (let v = Math.floor((Math.min(b, d) - R) / S); v <= (Math.max(b, d) + R) / S; v++) { const q = u * 4096 + v; (G.get(q) || G.set(q, []).get(q)).push(s); } } }
   return (x, y) => { let m = 6; for (const [a, b, c, d, h] of G.get(k(x, y)) || []) { const u = c - a, v = d - b, t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); m = Math.min(m, Math.hypot(x - a - u * t, y - b - v * t) - h); } return m; };
 }
 

@@ -56,7 +56,8 @@ export class Walk {
   span(x, y, r) {
     const G = this.decks, h = this.h; for (const D of G.grid.get(Math.floor(x / 40) * 4096 + Math.floor(y / 40)) || []) {
       const [s, v, dx, dy] = G.loc(D, x, y), o = D.o; if (v < o[0] - 1 || v > o[1] + 1) continue; const [a, b] = G.span(D, clamp(v, o[0], o[1])); if (s < a - 1.4 || s > b + 1.4) continue;
-      const top = G.top(D, clamp(s, a, b)), L = D.L, sp = D.sp, rail = D.k == 'rail', foot = D.k == 'foot', big = D.q > 1.2; let S = s, V = v; const out = (s0, v0, l, w) => { const p = S - s0, q = V - v0, i = l + r - Math.abs(p), j = w + r - Math.abs(q); if (i <= 0 || j <= 0) return; if (j < i) V += Math.sign(q || 1) * j; else S += Math.sign(p || 1) * i; };
+      const top = G.top(D, clamp(s, a, b)), L = D.L, sp = D.sp, rail = D.k == 'rail', foot = D.k == 'foot', big = D.q > 1.2; let S = s, V = v; const out = (s0, v0, l, w) => { const p = S - s0, q = V - v0; if (l < .5 && w < .5) { const d = Math.hypot(p, q) || 1e-3, m = l + r * .7; if (d < m) { S = s0 + (p * .94 - q * .34) / d * m; V = v0 + (q * .94 + p * .34) / d * m; } return; }   /* sloup se obejde */
+      const i = l + r - Math.abs(p), j = w + r - Math.abs(q); if (i <= 0 || j <= 0) return; if (j < i) V += Math.sign(q || 1) * j; else S += Math.sign(p || 1) * i; };
       if (Math.abs(h - top) < .6) {
         if (s < a || s > b) continue; const u = (s - a) / (b - a || 1);
         if (sp.sail) for (const q of [D.c[0] - .55, D.c[1] + .55]) out(a + (b - a) * .53, q, 31, .24);
@@ -74,9 +75,19 @@ export class Walk {
   // kmeny stromů kolem kamery a sloupy lamp
   *poles(x, y) {
     for (const [, , s] of this.trunks?.() || []) { const dx = s[12] - x, dy = -s[14] - y; if (dx * dx + dy * dy < 4) yield [s[12], -s[14], Math.min(.42, Math.hypot(s[0], s[1], s[2]) * .03)]; }
-    if (!this.lg) { const p = this.lamps, m = this.lg = new Map(); for (let i = 0; i < p.length; i += 2) { const k = Math.floor(p[i] / 200) * 4096 + Math.floor(p[i + 1] / 200), l = m.get(k); l ? l.push(i) : m.set(k, [i]); } }
-    const k = Math.floor(x / 20), j = Math.floor(y / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const i of this.lg.get((k + a) * 4096 + j + b) || []) { const X = this.lamps[i] / 10, Y = this.lamps[i + 1] / 10; if (Math.abs(X - x) + Math.abs(Y - y) < 1.5) yield [X, Y, .09]; }
+    if (!this.lg) this.posts([]);
+    const k = Math.floor(x / 20), j = Math.floor(y / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const i of this.lg.get((k + a) * 4096 + j + b) || []) { const X = this.ps[i], Y = this.ps[i + 1]; if (Math.abs(X - x) + Math.abs(Y - y) < 1.5) yield [X, Y, .09]; }
   }
+
+  // sloupy tam, kde opravdu stojí (lampPosts je odsouvá z vozovky), ne v bodech z dat; z těch platí jen lampy na náměstí
+  posts(l) {
+    const p = this.lamps, a = [], m = this.lg = new Map(); for (let i = 0; i < p.length; i += 2) if (Math.hypot(p[i] / 10 - 16, p[i + 1] / 10 + 22) < 85) a.push(p[i] / 10, p[i + 1] / 10); for (const q of l) a.push(q[0], q[1]);
+    this.ps = Float32Array.from(a); for (let i = 0; i < a.length; i += 2) { const k = Math.floor(a[i] / 20) * 4096 + Math.floor(a[i + 1] / 20), q = m.get(k); q ? q.push(i) : m.set(k, [i]); }
+  }
+
+  // drobné věci (sloupek, koš, označník, cedule): obcházejí se jako kmeny, čelní náraz nezastaví
+  *bits(x, y) { for (const l of [this.marks.near(x, y), this.yard?.near(x, y) || [], this.props?.near(x, y) || []]) for (const q of l) if (q[3] <= .5 && q[4] <= .5) yield [q[0], q[1], Math.max(q[3], q[4]) * .9]; }
+
   // za jízdy na telefonu jsou hledání, počasí, zvuk, čas a návrat na mapu pod tlačítkem Víc
   menu(v = !document.body.classList.contains('vic')) { document.body.classList.toggle('vic', v); $('vic').setAttribute('aria-expanded', v); }
   ring1() { if (!this.bike) return; this.rung = (this.rung || 0) + 1; this.snd.ring(); this.found?.('cink'); }
@@ -93,12 +104,13 @@ export class Walk {
   }
   // krok na nové místo: odstrčí od domů a vozidel, kmen nebo sloup obejde po bližší straně; false, když tam nejde
   move(x, y, r) {
-    const X = x, Y = y; for (const [px, py, w] of this.poles(x, y)) { const d = Math.hypot(x - px, y - py), m = w + r * .7; if (d < m) { const k = m / (d || 1e-3), nx = (x - px) / (d || 1), ny = (y - py) / (d || 1), t = (m - d) * .6 * (nx * (Y - this.y) < ny * (X - this.x) ? -1 : 1); x = px + (x - px) * k - ny * t; y = py + (y - py) * k + nx * t; } }
+    const X = x, Y = y; for (const [px, py, w] of [...this.poles(x, y), ...this.bits(x, y)]) { const d = Math.hypot(x - px, y - py), m = w + r * .7; if (d < m) { const k = m / (d || 1e-3), nx = (x - px) / (d || 1), ny = (y - py) / (d || 1), t = (m - d) * .6 * (nx * (Y - this.y) < ny * (X - this.x) ? -1 : 1); x = px + (x - px) * k - ny * t; y = py + (y - py) * k + nx * t; } }
     for (let n = 0; n < 2; n++) { [x, y] = this.solid(x, y, r); const b = this.span(x, y, r); if (!b) return false; [x, y] = b; [x, y] = this.nudge(x, y, r); }
     if (this.wet(x, y) || Math.abs(this.gz(x, y) - this.gz(this.x, this.y)) > 1.1 && Math.hypot(x - this.x, y - this.y) < 1.5 || x < this.bounds[0] + 30 || x > this.bounds[1] - 30 || y < this.bounds[2] + 30 || y > this.bounds[3] - 30 || Math.hypot(x - X, y - Y) > 1.2 && !this.solid(this.x, this.y, .05)[2]) return false; this.x = x; this.y = y; return true;
   }
   // odstrčí od vozidel a pevných věcí
-  nudge(x, y, r) { for (const [cx, cy, h, l, w] of this.near(x, y)) { const c = Math.cos(h), s = Math.sin(h), dx = x - cx, dy = y - cy, u = dx * c + dy * s, v = -dx * s + dy * c, a = l + r - Math.abs(u), b = w + r - Math.abs(v); if (a <= 0 || b <= 0) continue; if (b < a) { const t = Math.sign(v || 1) * b; x -= s * t; y += c * t; } else { const t = Math.sign(u || 1) * a; x += c * t; y += s * t; } } return [x, y]; }
+  nudge(x, y, r) { for (const [cx, cy, h, l, w] of this.near(x, y)) { if (l <= .5 && w <= .5) continue; const c = Math.cos(h), s = Math.sin(h), dx = x - cx, dy = y - cy, u = dx * c + dy * s, v = -dx * s + dy * c, a = l + r - Math.abs(u), b = w + r - Math.abs(v); if (a <= 0 || b <= 0) continue; const e = Math.min(.15, l / 2, w / 2), R = r + e; if (a < R && b < R) { const i = R - a, j = R - b, d = Math.hypot(i, j); if (d < R) { const k = (R - d) / (d || 1), p = i * k * (Math.sign(u) || 1), t = j * k * (Math.sign(v) || 1); x += c * p - s * t; y += s * p + c * t; } continue; }   /* roh je zaoblený, kolo po něm sklouzne */
+    if (b < a) { const t = Math.sign(v || 1) * b; x -= s * t; y += c * t; } else { const t = Math.sign(u || 1) * a; x += c * t; y += s * t; } } return [x, y]; }
   // odstup očí od zdí: kdo jde proti fasádě, zastaví se kousek před ní, kdo u ní stojí, od ní poodstoupí. V průchodech a úzkých uličkách se nic neděje
   room(dt) {
     const R = .85, p = this.solid(this.x, this.y, R); if (!p[2]) return; let dx = p[0] - this.x, dy = p[1] - this.y; const l = Math.hypot(dx, dy); if (l < .01 || l > .7) return; const q = this.solid(p[0], p[1], R - .03); if (Math.hypot(q[0] - p[0], q[1] - p[1]) > .05) return;

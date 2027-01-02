@@ -1,4 +1,4 @@
-// Lannova třída a okolí: kašna a sloupové hodiny v pěší zóně, osmipatrový dům ve dvoře za Lannovou a střechy Pedagogické fakulty.
+// Lannova třída a okolí: kašna a sloupové hodiny v pěší zóně, osmipatrový dům ve dvoře za Lannovou.
 // Místa a výšky jsou z mapy a výškopisu, tvar kašny a fasáda domu ve dvoře jsou odhad.
 import {M, hex, face, slope, site, text} from '../kit.js';
 
@@ -40,23 +40,6 @@ function tower(K, z) {
   K.box(33, 40.5, -9.4, -4.2, H, H + 2.5, g, M.SHEET); for (const u of [29.5, 31.3]) K.box(u, u + 1.1, -6, -4.6, H, H + 1.3, sill, M.SHEET);
 }
 
-// ---------- Pedagogická fakulta: nízké sedlové střechy podle výškopisu; body [x, y], výška nad nulou modelu
-const PF = {A: [600, -110], u: [1, 0], box, at: [0], solid: []};
-function faculty(K, z) {
-  K.frame(0, 0, 1, 0, z); const P = (q, h) => [q[0], -q[1], h - z];
-  // a, b okapní hrany od severu k jihu, H hřeben v půli, konce jsou valbové o délce e (0 = štít)
-  const wing = (a, b, h, H, col, k, e0, e1) => {
-    const m = i => [(a[i][0] + b[i][0]) / 2, (a[i][1] + b[i][1]) / 2], s = m(0), n = m(1), L = Math.hypot(n[0] - s[0], n[1] - s[1]), D = [(n[0] - s[0]) / L, (n[1] - s[1]) / L], p = [s[0] + D[0] * e0, s[1] + D[1] * e0], q = [n[0] - D[0] * e1, n[1] - D[1] * e1];
-    slope(K, [P(a[0], h), P(a[1], h), P(q, H), P(p, H)], col, k); slope(K, [P(b[1], h), P(b[0], h), P(p, H), P(q, H)], col, k); slope(K, [P(b[0], h), P(a[0], h), P(p, H)], col, k); slope(K, [P(a[1], h), P(b[1], h), P(q, H)], col, k);
-    // okap: svislý pás pod hranou, aby pod střechou nebyla škvíra
-    const N = (u, v) => { const l = Math.hypot(u[0] - v[0], u[1] - v[1]); return [(v[1] - u[1]) / l, (u[0] - v[0]) / l]; }; for (const [u, v, w] of [[a[1], a[0], b[0]], [b[0], b[1], a[1]], [a[0], b[0], b[1]], [b[1], a[1], a[0]]]) { let [x, y] = N(u, v); if (x * (w[0] - u[0]) + y * (w[1] - u[1]) > 0) { x = -x; y = -y; } K.quad(K.w(...P(u, h - .55)), K.w(...P(v, h - .55)), K.w(...P(v, h)), K.w(...P(u, h)), K.n(x, -y, 0), hex(0x6b6e70), M.SHEET); }
-  };
-  const gr = hex(0x6a6d70), br = hex(0x5f4a42);
-  wing([[588.7, -86.1], [598.8, -131.5]], [[601.2, -86], [611, -128.7]], 22.85, 25, gr, M.SEAM, 0, .1);
-  wing([[599.8, -134.6], [608.4, -170]], [[611.6, -132.2], [620, -166.4]], 20.2, 22.4, br, M.TILE, 5, 0);
-  wing([[628.4, -149], [635, -159.8]], [[643.4, -146.6], [646.3, -156.3]], 20.2, 22.2, br, M.TILE, 0, 3);
-}
-
 // ---------- tři stánky s jídlem u Dvořákovy (jména z mapy, vzhled odhad); výškopis jim přičetl korunu stromu nad nimi
 const KI = {A: [821.2, -20.5], u: [.9748, .2236], box: [-.5, 15.5, -7.5, .5], at: [1, 7, 13], gone: [[822.3, -16.8], [827.7, -15.6], [833.1, -14.4]], solid: [0, 1, 2].map(i => [i * 5.59, i * 5.59 + 3.65, -6.75, 0])};
 // písmena, která společné písmo nemá
@@ -77,4 +60,4 @@ function kiosks(K, z) {
   });
 }
 
-export default [[FO, fountain], [KI, kiosks], ...CLOCKS.map(clock), [TW, tower], [PF, faculty]];
+export default [[FO, fountain], [KI, kiosks], ...CLOCKS.map(clock), [TW, tower]];

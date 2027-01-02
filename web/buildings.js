@@ -11,7 +11,7 @@ import {LEAF, DWALL, DSIZE, carriage, doorSize, lampOn, entry} from './door.js';
 import {hoursTable} from './places.js';
 import {WALL} from './wall.js';
 import {tint, REVEAL, PATINA, spout, boxes, loadNumbers, CISLA, plates, numE} from './omitka.js';
-import {PANEL, lodge, loggia, cooler, entry as pEntry} from './panel.js';
+import {PANEL, LOGS, goods, lodge, loggia, cooler, entry as pEntry} from './panel.js';
 import {TEN, kindOf, win, facade, attic} from './tenement.js';
 import {Roofs, FLUE} from './roofs.js';
 import {freeTex, freeGeo, pack, packs, nor4, weld} from './mem.js';
@@ -34,7 +34,7 @@ const HPAL = {1: [0x9d9688, 0xaaa28f, 0x918c82, 0xb3a88f, 0x9c917d, 0xa9a59c, 0x
 const RPAL = [0xb4532f, 0xa54a2c, 0xc0633a, 0x8f4a35, 0x9c5a40, 0xb0603f], RDK = [0x5c5a5a, 0x6b5148, 0x4c4e52];
 const HS = {}, calm = (c, m, lo = .24) => { c.getHSL(HS, T.SRGBColorSpace); const warm = HS.h < .11 || HS.h > .97; c.setHSL(HS.h, Math.min(HS.s, warm ? m : m * .6), clamp(HS.l, lo, .86), T.SRGBColorSpace); };
 // výška přízemí a podlaží: stejný výpočet má i shader
-const ground = (st, fl, H) => (st == 1 || st == 8) && fl > 1 ? Math.min(4.3, H / fl * 1.2) : H / fl;
+export const ground = (st, fl, H) => (st == 1 || st == 8) && fl > 1 ? Math.min(4.3, H / fl * 1.2) : H / fl;
 // střešní krytina: p.x podél okapu, p.y po spádu nahoru (m); vrací odstín a jas, výšku hB a drsnost
 const ROOFING = `vec4 roofing(vec2 p,float mt,float sd,vec2 fw,out float hB,inout float ro){hB=0.;float f=max(fw.x,fw.y),nr=smoothstep(.16,.03,f),md=smoothstep(.5,.1,f);vec3 t=vec3(1.);float l=1.;
  float big=ns(p*.16+sd)*.6+ns(p*.6+sd*3.)*.4;
@@ -197,7 +197,7 @@ export class Buildings {
     for (let i = 0; i < N; i++) { if (this.own.has(i)) continue; const t = clamp((b.c[i * 2] / 100 - X0) / TW | 0, 0, 15) + W * clamp((b.c[i * 2 + 1] / 100 - Y0) / TH | 0, 0, 15); (grid.get(t) || grid.set(t, []).get(t)).push(i); }
     for (const t of this.tiles) t.mat = this.material(t.u); this.rf = new Roofs(b, this.VI, this.FI);
     for (const [tk, ids] of grid) {
-      let nv = 0, ni = 0; for (const i of ids) { const r = (b.nf[i] + b.ng[i]) * 3; if (this.arc.has(i)) { nv += 8; ni += 12; } nv += this.nW[i] * 4 + r; ni += this.nW[i] * 6 + r; if (this.canopy.has(i)) { nv += r; ni += r; } if (this.bump(i)) { nv += 20; ni += 30; } if (this.hip.has(i)) { nv += 18; ni += 18; } for (const e of new Set((this.shops.get(i) || []).map(q => q[1]))) { const k = this.bays(i, e).n - 1; nv += k * 4; ni += k * 6; } }
+      let nv = 0, ni = 0; for (const i of ids) { const r = (b.nf[i] + b.ng[i]) * 3; if (this.arc.has(i)) { nv += 8; ni += 12; } nv += this.nW[i] * 4 + r; ni += this.nW[i] * 6 + r; if (this.canopy.has(i)) { nv += r; ni += r; } if (this.bump(i)) { nv += 20; ni += 30; } if (this.hip.has(i)) { const k = this.hip.get(i).length * 3; nv += k; ni += k; } for (const e of new Set((this.shops.get(i) || []).map(q => q[1]))) { const k = this.bays(i, e).n - 1; nv += k * 4; ni += k * 6; } }
       const P = new Float32Array(nv * 3), NR = new Int8Array(nv * 4), CL = new Uint8Array(nv * 4), UV = new Int16Array(nv * 4), A = new Uint8Array(nv * 4), IX = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
       const open = [], put = (x, y, z, nx, ny, nz, u, w, l, h, c, a, f) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; NR[v * 4] = nx * 127; NR[v * 4 + 1] = ny * 127; NR[v * 4 + 2] = nz * 127; CL[v * 4] = c[0]; CL[v * 4 + 1] = c[1]; CL[v * 4 + 2] = c[2]; CL[v * 4 + 3] = c[3]; UV[v * 4] = Math.round(u * 64); UV[v * 4 + 1] = Math.round(w * 64); UV[v * 4 + 2] = Math.floor(l * 64); UV[v * 4 + 3] = Math.round(h * 64); A[v * 4] = a[0]; A[v * 4 + 1] = a[1]; A[v * 4 + 2] = a[2]; A[v * 4 + 3] = f; v++; };
       // stejný vrchol sousedního trojúhelníku střechy se neukládá podruhé
@@ -393,7 +393,7 @@ if(door){h=ds.xy;ce.y=h.y+ds.z;dp=ht==1&&(hv&1)==1||ht==4?.95:.28;skip=false;ra=
     if(log){vec2 lh=vec2(cw*.47,rh*.5-.09),lc=vec2(0.,rh*.5);float D=1.25,o=bx(p,lc,lh,fw);vec2 q=p+pv*D;vec2 k=(vec2(pv.x>0.?lh.x:-lh.x,pv.y>0.?rh-.09:.09)-p)/(pv+vec2(1e-5));float hd=min(k.x,k.y);vec3 lo;
      if(hd<D){vec2 g=p+pv*hd;lo=base*(k.y<k.x?(pv.y>0.?.42:.36):.56)*(1.-.5*hd/D);if(k.y<k.x&&pv.y<0.)lo=vec3(.2,.19,.18);}
      else{lo=base*.36*mix(1.1,.6,smoothstep(.45,1.,q.y/rh));float gd=0.;vec2 wc=vec2(-lh.x*.32,rh*.56),wh=vec2(lh.x*.5,rh*.24),dc2=vec2(lh.x*.52,rh*.41),dh=vec2(.38,rh*.39);vec2 e1=wh-abs(q-wc),e2=dh-abs(q-dc2);float i1=min(e1.x,e1.y),i2=min(e2.x,e2.y),ie=max(i1,i2);if(ie>0.){lo=vec3(.62);if(ie>.07&&!(i2>i1&&q.y<rh*.3)){float lit=step(1.-evn(hour),h1(vec2(rn,2.)));vec3 cu=vec3(.34,.33,.31)*(.8+.2*sin(q.x*40.));lo=mix(vec3(.05,.06,.07),cu,step(.45,h1(vec2(rn,floor(q.x*2.)))));xE+=o*lit*night*mix(vec3(1.,.5,.19),vec3(1.,.74,.45),h1(vec2(rn,3.)))*(.05+.42*h1(vec2(rn,1.))*h1(vec2(rn,16.)))*(.45+1.7*cu.r);xR=mix(xR,.25,o);}}
-      if(h1(vec2(rn,12.))>.6&&q.y<rh*.34&&abs(q.x+lh.x*.6)<.3)lo=mix(vec3(.35,.2,.13),vec3(.2,.3,.36),h1(vec2(rn,13.)));}
+      if(h1(vec2(rn,12.))>.6&&q.y<rh*.34&&abs(q.x+lh.x*.6)<.3)lo=mix(vec3(.35,.2,.13),vec3(.2,.3,.36),h1(vec2(rn,13.)));${LOGS}}
      int gs=(si/5)%4;bool bz=gs==1;if(h1(vec2(rn,14.))<(gs==0?.28:bz?1.:gs==2?.6:.08)&&p.y>1.05){float gw=lh.x*(bz?.4:.5),g=max(ln((fract((p.x+lh.x)/gw-.5)-.5)*gw,bz?.008:.026,fw.x),max(smoothstep(rh-.2,rh-.16,p.y),smoothstep(1.13,1.09,p.y)));lo=mix(lo*.8+vec3(.03,.034,.038),bz?vec3(.4):h1(vec2(rn,15.))<.2?vec3(.24,.14,.08):vec3(.62),g);xR=mix(xR,mix(.06,.5,g),o);xS=.2*o*(1.-g);} // zasklená lodžie
      c=mix(c,lo,o);xB=mix(xB,0.,o);wk*=1.-o;skip=true;}
    }
@@ -643,6 +643,7 @@ ${DWALL}
           const hw = Math.min(cw * .48, st == 8 ? 1 : 1.5), dp = st == 8 ? .85 : nw ? 1.5 : 1.15, u0 = uc - hw, u1 = uc + hw, sol = ty == 2 || st == 9 && s8 % 2, rail = nw ? [[.17, .18, .19], [.46, .53, .54], [.3, .31, .32], [.72, .72, .7]][s8 % 4] : ty == 2 ? wc.map(v => v * .75) : st == 8 ? [.07, .07, .07] : sol ? [[.55, .6, .62], acc, [.6, .59, .56], [.3, .31, .32]][s8 % 4] : [.45, .46, .47]; box(u0, u1, 0, dp, y - .16, y, st == 8 ? trim : [.68, .67, .65]);
           if (sol) { box(u0, u1, dp - .05, dp, y + .08, y + 1.02, rail); box(u0, u0 + .05, 0, dp, y + .08, y + 1.02, rail); box(u1 - .05, u1, 0, dp, y + .08, y + 1.02, rail); }
           else { box(u0, u1, dp - .04, dp, y + .98, y + 1.04, rail, 1); box(u0, u0 + .04, 0, dp, y + .98, y + 1.04, rail, 1); box(u1 - .04, u1, 0, dp, y + .98, y + 1.04, rail, 1); for (let a = u0; a <= u1 + .01; a += (u1 - u0) / 12) box(a - .012, a + .012, dp - .03, dp - .006, y, y + 1, rail, 1); }
+          if (st == 9 && !this.mobile) goods(K, (i * 7919 + q * 977 + r * 3571) % 9973, u0, u1, dp, y, !sol, true);
         }
         // tepelné čerpadlo u boční nebo zadní zdi zatepleného domu
         if (st == 0 && !front && L > 6 && (ht == 2 || ht == 4) && s8 % 4 == 1 && (e + s8) % 2 == 0) { const u = L - 1.6; box(u - .5, u + .5, .25, .62, base + .12, base + .85, [.62, .63, .63], 1); box(u - .38, u + .2, .62, .635, base + .2, base + .78, [.07, .07, .075], 1); box(u - .5, u + .5, .2, .66, base - .2, base + .12, [.4, .39, .37]); }

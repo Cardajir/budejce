@@ -92,15 +92,6 @@ function cube(K, z) {
   const h = [50.6, -15.2]; K.lathe(...h, -1, [[7, 0], [7, 12.4]], 18, DARK, M.SHEET); ring(h, 7.1, 18, (l, i) => { for (let k = 0; k < 3; k++) K.glass(l / 2, .3 + k * 3.8, l - .1, 3.6, .04, 5, clr(i * 3 + k), 0); }); K.lathe(...h, 11.4, [[7.2, -.35], [7.8, 0], [7.4, .5], [5, 1.1], [0, 1.5]], 24, WHITE, M.SHEET); K.box(42.5, 47, -20.5, -10, 0, 11.2, DARK, M.SHEET);
 }
 
-// ---------- evangelický kostel v řadě domů: věžička na hřebeni podle DMP, portál je odhad
-const EV = {A: [44.3, 773], u: [-.121, -.9927], box: [0, 0, 0, 0], at: [4, 16], solid: []};
-function church(K, z) {
-  const F = site(K, EV, z), u = 10.9, d = -1.3, st = hex(0xb9b3a4), sl = hex(0x4b4a49); F(0, 0, 1, 0);
-  K.box(u - .95, u + .95, d - .95, d + .95, 10.6, 17.2, st); for (const [a, b, c, e] of [[u - 1, d + .95, u + 1, d + .95], [u - .95, d - 1, u - .95, d + 1], [u + .95, d + 1, u + .95, d - 1]]) { const l = F(a, b, c, e); K.box(l / 2 - .38, l / 2 + .38, 0, .03, 14.9, 16.5, sl, M.WOOD, false); for (let i = 0; i < 6; i++) K.box(l / 2 - .38, l / 2 + .38, .02, .08, 15 + i * .25, 15.08 + i * .25, st, M.WOOD); K.box(-.1, l + .1, -.1, .16, 17, 17.25, st); }
-  F(0, 0, 1, 0); K.lathe(u, d, 17.2, [[1.6, 0], [.85, .9], [.1, 3.5], [0, 3.55]], 4, sl, M.SHEET, Math.PI / 4, true); K.box(u - .04, u + .04, d - .04, d + .04, 20.6, 21.8, sl, M.SHEET); K.box(u - .04, u + .04, d - .32, d + .32, 21.3, 21.38, sl, M.SHEET);
-  const p = 10.3; K.box(p - 1.3, p + 1.3, 0, .14, 0, 3, st, M.STONE); K.box(p - .85, p + .85, .1, .16, .12, 2.6, hex(0x4a3223), M.WOOD); K.box(p - .02, p + .02, .16, .19, .12, 2.6, sl, M.WOOD); K.box(p - 1.5, p + 1.5, 0, .34, 2.95, 3.12, st, M.STONE); K.box(p - 1.4, p + 1.4, 0, .6, -.4, .12, st, M.STONE);
-}
-
 // ---------- škola J. Š. Baara na rohu Jírovcovy: pět vysokých podlaží a taškové střechy podle DMP, členění a barva jsou odhad
 const SK = {A: [222, 472], u: [1, 0], box: [-6, 6, -8, 8], at: [21, 24], solid: []}, SP = [[193.3, 468.5], [205.3, 468.4], [205.8, 477.2], [227.8, 476.6], [226.6, 461], [221.2, 461], [220.5, 446.8], [240, 447.2], [244.3, 488.2], [242.8, 489.6], [205.1, 488.3], [193.9, 488.1]];
 function school(K, z) {
@@ -115,4 +106,4 @@ function school(K, z) {
   for (const [a, b, d, h] of [[[244.4, 489], [193.9, 488.2], 12.2, 27], [[240, 447.2], [244.3, 488.3], 16.6, 27.1], [[193.3, 468.5], [205.3, 468.4], 19.8, 28], [[220.5, 446.8], [240, 447.2], 14.4, 27.6]]) { const l = F(a, b); hip(K, [-.5, l + .5, -d, .5], H - .02, h, tl, M.TILE); }
   F([205.8, 462], [227, 461]); K.box(0, 21.8, -15.6, 0, -1.5, 7.6, c, 0, false); for (let i = 0; i < 5; i++) K.glass(2.6 + i * 4.1, 3, 2.8, 2.6, .04, 0, wh[i], 3);
 }
-export default [[HO, hotel], [IG, igy], [RA, ramp], [CU, cube], [EV, church], [SK, school]];
+export default [[HO, hotel], [IG, igy], [RA, ramp], [CU, cube], [SK, school]];

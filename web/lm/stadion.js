@@ -4,6 +4,7 @@ import {Kit, M, hex, mix, slope, xy} from '../kit.js';
 // střed a podélná osa hřiště (k jihu), e míří přes hřiště k východu
 const C = [-478.4, -870.7], lv = [-.452, -.892], ev = [.892, -.452];
 const P = (l, e) => [C[0] + lv[0] * l + ev[0] * e, C[1] + lv[1] * l + ev[1] * e];
+const BENCH = 6.4;   // odstup střídaček od tribuny
 const stand = (l, e, u, L, D) => ({A: P(l, e), u, box: [-1, L + 1, -D, 1], at: [2, L / 2, L - 2], solid: [], L});
 
 const conc = hex(0x9b9a94), dark = hex(0x3a3c3f), steel = hex(0x7d8286), tin = hex(0x8f9598), teal = hex(0x3f7a86), under = hex(0x34535a), white = hex(0xc4c4c0), black = hex(0x222326), red = hex(0x8e2a26), grey = hex(0x8b96a8), pale = hex(0xaab2c0), cream = hex(0xc4c0b2);
@@ -110,10 +111,10 @@ function west(K, z) {
   for (const u of [-.6, L + .6]) K.quad(K.w(u, d0, h0 - .2), K.w(u, d1, h1 - .7), K.w(u, d1, h1 + .35), K.w(u, d0, h0 + .35), K.n(u < 0 ? -1 : 1, 0, 0), steel, M.SHEET);
   for (let i = 0; i <= n; i++) { const u = Math.max(.15, Math.min(L - .15, i * w)); K.box(u - .15, u + .15, back + .1, back + .42, 12, 13.4, steel, M.SHEET, false); K.limb([u, back + .3, 11], [u, -1, 14.7], .17, .1, steel, M.SHEET, 4); K.box(u - .11, u + .11, last - .3, last - .08, top + 4, 13.8, steel, M.SHEET, false); }
   ads(K, L);
-  // střídačky u hřiště
-  for (const u of [W.L / 2 - 11, W.L / 2 + 11]) { K.box(u - 3, u + 3, 2.2, 2.35, -.1, 1.9, dark, M.SHEET); K.box(u - 3.1, u + 3.1, 2.2, 3.5, 1.9, 2, mix(tin, [1, 1, 1], .15), M.SHEET); for (let i = -5; i <= 5; i++) seat(K, u + i * .5, 2.9, -.05, red); for (const e of [-3, 3]) K.box(u + e - .05, u + e + .05, 2.35, 3.4, -.1, 1.9, steel, M.SHEET, false); }
+  // střídačky u hřiště, podle leteckého snímku až za cestou, která vede podél tribuny
+  for (const u of [W.L / 2 - 11, W.L / 2 + 11]) { const d = BENCH; K.box(u - 3, u + 3, d, d + .15, -.1, 1.9, dark, M.SHEET); K.box(u - 3.1, u + 3.1, d, d + 1.3, 1.9, 2, mix(tin, [1, 1, 1], .15), M.SHEET); for (let i = -5; i <= 5; i++) seat(K, u + i * .5, d + .7, -.05, red); for (const e of [-3, 3]) K.box(u + e - .05, u + e + .05, d + .15, d + 1.2, -.1, 1.9, steel, M.SHEET, false); }
 }
-for (const u of [W.L / 2 - 11, W.L / 2 + 11]) W.solid.push([u - 3.1, u + 3.1, 2.1, 3.5]);
+for (const u of [W.L / 2 - 11, W.L / 2 + 11]) W.solid.push([u - 3.1, u + 3.1, BENCH - .1, BENCH + 1.3]);
 
 // tenká vzpěra: proužek viditelný z obou stran
 function strut(K, a, b) {

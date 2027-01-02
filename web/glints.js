@@ -11,7 +11,7 @@ vec3 glint(vec3 w,vec3 c,vec3 n,float pu){vec3 E=normalize(c-w),s=vec3(0.);float
 // světlomet našeho kola: nahoře ostře oříznutý kužel, zem svítí asi od 1,5 do 15 m, zdi a auta jen pod úrovní světla
 export const BIKE = `uniform vec4 bkL;uniform vec3 bkD;
 vec3 bikeL(vec3 n){if(bkL.w<.01)return vec3(0.);vec3 L=vW-bkL.xyz;float f=dot(L.xz,bkD.xz),d=length(L);if(f<.2||d>24.)return vec3(0.);float s=(L.x*bkD.z-L.z*bkD.x)/f,v=L.y/f-bkD.y,
- g=(exp(-s*s*11.)+.22*exp(-s*s*1.8))*smoothstep(.03,-.035,v)*smoothstep(-1.,-.3,v)*smoothstep(24.,10.,d)/(1.+d*d*.026);return vec3(1.,.95,.86)*bkL.w*1.65*g*mix(max(0.,-dot(n,L)/d),1.,smoothstep(.35,.75,n.y));}`;
+ g=(exp(-s*s*11.)+.22*exp(-s*s*1.8))*smoothstep(.03,-.035,v)*smoothstep(-1.,-.3,v)*smoothstep(24.,10.,d)/(1.+d*d*.026);return vec3(1.,.95,.86)*bkL.w*1.2*g*mix(max(0.,-dot(n,L)/d),1.,smoothstep(.35,.75,n.y));}`;
 
 // světla na kole: vpředu bílé, vzadu červené, svítí jen v noci a za šera
 export class BikeLamp {

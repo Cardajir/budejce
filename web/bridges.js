@@ -4,7 +4,9 @@ import {pause} from './pace.js';
 import * as T from 'three';
 import {freeGeo, nor4, welded} from './mem.js';
 import {nearRails} from './rails.js';
+import {vysky} from './lavka71.js';
 import {lavka, cage, ramp} from './lavka.js';
+import {streetHalf} from './lanes.js';
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // druhy povrchu ve shaderu
 const CON = 0, ASP = 1, PAV = 2, SET = 3, MET = 4, WOO = 5, BAL = 6, STO = 7, RUST = 8;
@@ -23,7 +25,7 @@ export class Decks {
   constructor(J, fine, level, {X0, Y0, CELL, NX, NY, ground}) {
     Object.assign(this, {X0, Y0, CELL, NX, NY, M: J.m, level}); this.fi = new Int16Array(NX * NY).fill(-1); const m = (J.m + 1) ** 2, c = new Int16Array(fine, 0, J.nf * 2); this.fz = new Int16Array(fine, J.nf * 4); this.fine = Array.from({length: J.nf}, (_, k) => this.fz.subarray(k * m, k * m + m));
     for (let k = 0; k < J.nf; k++) this.fi[c[k * 2 + 1] * NX + c[k * 2]] = k; this.grid = new Map(); this.ground = ground;
-    this.D = lavka(J.decks).map((d, id) => this.deck(d, id));
+    this.D = vysky(lavka(J.decks), (x, y) => this.land(x, y)).map((d, id) => this.deck(d, id));
   }
   deck(d, id) {
     const p = d.p, n = p.length / 2, s = [0]; for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]));
@@ -60,8 +62,8 @@ export class Decks {
     const L = this.grid.get(Math.floor(x / 40) * 4096 + Math.floor(y / 40)); if (!L) return null; let best = null;
     for (const D of L) {
       if (m < 2 && D.k == 'rail' || m == 2 && D.k != 'rail' || x < D.box[0] || y < D.box[1] || x > D.box[2] || y > D.box[3]) continue;
-      const q = this.loc(D, x, y); if (h != null && Math.abs(Math.cos(h) * q[2] + Math.sin(h) * q[3]) < (m == 2 ? .93 : .72)) continue; if (q[1] < D.o[0] - .4 || q[1] > D.o[1] + .4) continue;
-      const [a, b] = this.span(D, q[1]), out = Math.max(a - q[0], q[0] - b); if (out > ap || m == 1 && out < -7) continue; const z = this.top(D, clamp(q[0], a, b)); let v = z; if (out > 0) { const g = this.land(x, y); v = Math.max(g, lerp(z, g, out / ap)); } if (best == null || v > best) best = v;
+      const q = this.loc(D, x, y); if (h != null && Math.abs(Math.cos(h) * q[2] + Math.sin(h) * q[3]) < (m == 2 ? .93 : .72)) continue; const sd = Math.max(D.o[0] - .4 - q[1], q[1] - D.o[1] - .4); if (sd > (m == 3 ? 2.4 : 0)) continue;   // vedle nájezdu chodec stoupá plynule, ne skokem
+      const [a, b] = this.span(D, q[1]), out = Math.max(a - q[0], q[0] - b); if (out > ap || m == 1 && out < -7 || sd > 0 && out <= 0) continue; const z = this.top(D, clamp(q[0], a, b)); let v = z; if (out > 0) { const g = this.land(x, y); v = Math.max(g, lerp(z, g, out / ap)); if (sd > 0) v = lerp(v, g, sd / 2.4); } if (best == null || v > best) best = v;
     }
     return best;
   }
@@ -69,7 +71,8 @@ export class Decks {
   on(x, y, pad = 0) { for (const D of this.grid.get(Math.floor(x / 40) * 4096 + Math.floor(y / 40)) || []) { const q = this.loc(D, x, y); if (q[1] < D.o[0] - pad || q[1] > D.o[1] + pad) continue; const [a, b] = this.span(D, q[1]); if (q[0] > a - pad && q[0] < b + pad) return D; } return null; }
 
   // ---------- stavba
-  async build({patch, std, world, cells, wet, mobile}) {
+  async build({patch, std, world, cells, wet, mobile, roads = []}) {
+    this.cross(roads); this.mob = mobile;
     this.group = new T.Group(); world.add(this.group); const Z = new Map(), NR = mobile ? 26 : 44; this.near = [];
     for (const D of this.D) { if (D.sp.own) continue; const m = D.p.length >> 2, k = Math.floor(D.p[m * 2] / 900) * 99 + Math.floor(D.p[m * 2 + 1] / 900); let K = Z.get(k); if (!K) Z.set(k, K = new Kit()); this.one(K, D, wet); await pause(); }
     const mat = patch(std({}), {k: 'br', b: 1, vd: 'attribute vec4 col;attribute vec2 guv;flat varying vec4 vC;varying vec2 vG;varying vec3 vN2;', v: 'vC=col;vG=guv;vN2=normal;', fd: 'flat varying vec4 vC;varying vec2 vG;varying vec3 vN2;', c: `float k=vC.w,d=distance(vW,cameraPosition),fw=max(fwidth(vG.x),fwidth(vG.y))+.0005,up=step(.7,vN2.y);vec3 c;xS=0.;float s=0.;
@@ -105,7 +108,7 @@ export class Decks {
     // bod mostu: u podél 0..1, v napříč, z nad mostovkou
     const P = (u, v, z) => { const [a, b] = this.span(D, v), s = lerp(a, b, u), [x, y] = at(s, v); return [x, this.top(D, s) + z, -y, s]; };
     const n = Math.max(1, Math.ceil(L / (Math.abs(D.h[0] - D.h[D.n >> 1]) > .3 || D.n > 4 ? 4 : 9))), arc = sp.up || D.id == 72 || D.t == 'arch' && foot && D.q > 2;
-    const th = D.cage ? .4 : sp.sail ? 1.5 : sp.mast ? 1.15 : D.t.includes('suspension') || arc ? .45 : foot ? clamp(L / 32, .3, 1.) : isRail ? clamp(L / 16, .7, 2.2) : clamp(L / (D.pier.length + 1) / 19, .55, 1.6), t = Math.max(.25, big ? Math.min(th, q * .42) : .5);
+    const th = D.cage ? .4 : D.slim ? .9 : sp.sail ? 1.5 : sp.mast ? 1.15 : D.t.includes('suspension') || arc ? .45 : foot ? clamp(L / 32, .3, 1.) : isRail ? clamp(L / 16, .7, 2.2) : clamp(L / (D.pier.length + 1) / 19, .55, 1.6), t = Math.max(.25, big ? Math.min(th, q * .42) : .5);
     // povrch: chodníky výš než vozovka
     const kd = D.w == 'wood' ? WOO : D.w == 'sett' || D.w == 'cobblestone' ? SET : D.w == 'paving_stones' || D.w == 'paved' ? PAV : foot && D.w == 'asphalt' ? ASP : foot ? CON : ASP;
     const strip = (v0, z0, v1, z1, f, col) => { for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, A = P(a, v0, z0), B = P(a, v1, z1), C = P(b, v1, z1), E = P(b, v0, z0); K.quad(B, A, E, C, f, col, [[v1 + z1, B[3]], [v0 + z0, A[3]], [v0 + z0, E[3]], [v1 + z1, C[3]]]); } };
@@ -166,7 +169,25 @@ export class Decks {
     if (D.t == 'truss') { const H = 1.5; for (const v of [o[0] + .1, o[1] - .1]) { const N = Math.round(L / 1.8); for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N; K.beam(P(a, v, H), P(b, v, H), .1, .1, WOO); K.beam(P(i % 2 ? a : b, v, H), P(i % 2 ? b : a, v, .1), .07, .07, WOO); } } }
     // zábradlí na obou okrajích; na krátkých propustcích bez skutečné mezery pod mostem chybí
     if (L > 5 && q > .6 || L > 40 && q > .4) { const f = isRail ? 1 : sp.sail ? 2 : foot && D.w != 'wood' ? (D.id % 3 ? 0 : 2) : D.w == 'wood' ? 1 : 0, col = D.w == 'wood' ? [112, 96, 78] : sp.rail || [GREY, DARK, GREEN, [120, 126, 128]][D.id * 7 % 4]; for (const v of [o[0] + .12, o[1] - .12]) { const m = Math.max(1, Math.round(L / 2)); for (let i = 0; i < m; i++) { const A = P(i / m, v, ez), B = P((i + 1) / m, v, ez); this.near.push([A[0], -A[2], A[1], B[0], -B[2], B[1], D.w == 'wood' ? 3 : f, col]); } const e = P(1, v, ez), pw = D.w == 'wood' ? .055 : .03; K.beam(e, [e[0], e[1] + 1.08, e[2]], pw, pw, D.w == 'wood' ? WOO : MET, col); }
+      for (const [A, B] of D.S || []) { const w = D.w == 'wood'; this.near.push([A[0], -A[2], A[1], B[0], -B[2], B[1], w ? 3 : f, col]); K.R.quad(A, B, [B[0], B[1] + 1.1, B[2]], [A[0], A[1] + 1.1, A[2]], f, col, [[0, 0], [2, 0], [2, 1.1], [0, 1.1]]); K.beam(B, [B[0], B[1] + 1.08, B[2]], w ? .055 : .03, w ? .055 : .03, w ? WOO : MET, col); } D.S = D.X = null;
       for (const v of [o[0] + .12, o[1] - .12]) for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, A = P(a, v, ez), B = P(b, v, ez), C = P(b, v, ez + 1.1), E = P(a, v, ez + 1.1); K.R.quad(A, B, C, E, f, col, [[A[3], 0], [B[3], 0], [B[3], 1.1], [A[3], 1.1]]); } if (sp.sail) for (const v of [o[0], o[1]]) for (let i = 0; i < n * 2; i++) K.beam(P(i / n / 2, v, ez + 1.1), P((i + 1) / n / 2, v, ez + 1.1), .13, .07, MET, col); }
+  }
+  // ulice kolem konců mostů: nájezd chodníku nesmí ležet přes příčnou ulici
+  cross(roads) {
+    const E = this.D.flatMap(D => [0, 1].map(u => [D.p[u ? D.p.length - 2 : 0], D.p[u ? D.p.length - 1 : 1], D.X ??= [[], []], u]));
+    for (const r of roads) { const p = r[0], w = streetHalf(r) + .5; for (let i = 2; i < p.length; i += 2) { const x0 = Math.min(p[i], p[i - 2]) - 18, x1 = Math.max(p[i], p[i - 2]) + 18, y0 = Math.min(p[i + 1], p[i - 1]) - 18, y1 = Math.max(p[i + 1], p[i - 1]) + 18; for (const e of E) if (e[0] > x0 && e[0] < x1 && e[1] > y0 && e[1] < y1) e[2][e[3]].push([p[i - 2], p[i - 1], p[i] - p[i - 2], p[i + 1] - p[i - 1], w]); } }
+  }
+  // nájezd chodníku z ulice na most: stejný sklon, po jakém jdou chodci (at), s bokem až do země a zábradlím nad srázem (odhad)
+  slope({K, D, at, ez, foot, u, g, f}) {
+    const {o, c, L} = D, e0 = D.a[u ? D.n - 1 : 0], z = this.top(D, u ? L : 0);
+    for (const e of c.length ? [0, 1] : [2]) {
+      const v0 = e == 1 ? c[1] : o[0], v1 = e == 0 ? c[0] : o[1]; if (v1 - v0 < .5) continue; const P = (d, v) => at(this.span(D, v)[u] + g * d, v), gap = d => Math.max(...[v0 + .2, v1 - .2].map(v => z - this.land(...P(d, v))));
+      const h = gap(.4); if (h < .22 || h > 4.6) continue; let R = 6; const hit = (x, y) => D.X[u].some(([a, b, i, j, w]) => { const l = i * i + j * j || 1, t = clamp(((x - a) * i + (y - b) * j) / l, 0, 1); return Math.abs(i * e0[0] + j * e0[1]) < .6 * Math.sqrt(l) && Math.hypot(x - a - i * t, y - b - j * t) < w; }); for (let d = .5; d < 6; d += .5) if (hit(...P(d, (v0 + v1) / 2))) { R = d - .3; break; } if (R < 1) continue;
+      const n = R > 3 ? 3 : 2, T = (i, v) => { const d = i * R / n, t = i / n, p = P(d - (i ? 0 : .05), v), l = this.land(...p); return [p[0], foot ? lerp(z, l, t) + lerp(ez - .03, -.3, t) /* lávku kryje povrch cesty */ : Math.max(l + .03, lerp(z, l, t) + lerp(ez, .04, t)), -p[1], l, d]; }, low = (a, y) => [a[0], y, a[2]], kd = foot ? CON : v1 - v0 > 1.1 ? PAV : CON;
+      const face = (a, b, out) => { const y = Math.min(a[3], b[3]) - .5, q = out == g > 0; q ? K.quad(low(a, y), low(b, y), b, a, f, PIER(3, -2)) : K.quad(low(b, y), low(a, y), a, b, f, PIER(3, -2)); };
+      for (let i = 0; i < n; i++) { const a = T(i, v0), b = T(i, v1), q = T(i + 1, v1), w = T(i + 1, v0), G = [[v0, a[4]], [v1, b[4]], [v1, q[4]], [v0, w[4]]]; g > 0 ? K.quad(b, a, w, q, kd, undefined, [G[1], G[0], G[3], G[2]]) : K.quad(a, b, q, w, kd, undefined, G); face(a, w, 1); face(b, q, 0);
+        for (const [v, k] of [[o[0] + .12, 0], [o[1] - .12, 1]]) if (e == 2 || e == k) { const A = T(i, v), B = T(i + 1, v); if (A[1] - A[3] > .55) (D.S ??= []).push([A, B]); } }
+    }
   }
   // konce mostu: křídla opěr podél náspu, mostní závěr přes jízdní dráhu a dlážděný svah pod krajním polem (odhad)
   ends({K, D, P, at, ez, dk, foot, isRail, wet, stone}) {
@@ -174,7 +195,8 @@ export class Decks {
       const g = u ? 1 : -1, len = Math.min(5, 1 + q * .8);
       for (const e of [0, 1]) { const v = o[e], n = e ? -1 : 1, [s0, s1] = this.span(D, v), s = (u ? s1 : s0) - g * .1, C = (d, w, z) => { const p = at(s + g * d, v + n * w); return [p[0], z, -p[1]]; }, out = d => { const p = at(s + g * d, v - n * .7); return this.land(...p); };
         const y1 = this.top(D, clamp(s, 0, L)) + ez - .26, l0 = out(0), l1 = out(len), y2 = Math.min(y1, Math.max(l1 + .2, y1 - len * .75)); if (y1 - Math.min(l0, l1) < .5 || y1 - Math.max(l0, l1) > 9) continue; const y0 = Math.min(l0, l1, y2 - .3) - .6; K.prism([C(0, -.03, y1), C(0, .34, y1), C(len, .34, y2), C(len, -.03, y2)], y0, f, f == CON ? PIER(y1 - y0, l0 - y0) : undefined); }
-      if (!isRail && L > 14) { const v0 = c.length ? c[0] : o[0] + .1, v1 = c.length ? c[1] : o[1] - .1, a = u ? 1 - .32 / L : 0, b = u ? 1 : .32 / L, z = dk + .025, m = (a + b) / 2, h = .05 / L; for (const [x, y, col] of [[a, m - h, [88, 90, 90]], [m - h, m + h, [16, 16, 16]], [m + h, b, [88, 90, 90]]]) K.quad(P(x, v1, z), P(x, v0, z), P(y, v0, z), P(y, v1, z), MET, col); }
+      if (!isRail && L > 14) { const v0 = c.length ? c[0] : o[0] + .1, v1 = c.length ? c[1] : o[1] - .1, a = u ? 1 - .32 / L : 0, b = u ? 1 : .32 / L, z = .178, m = (a + b) / 2, h = .05 / L; for (const [x, y, col] of [[a, m - h, [88, 90, 90]], [m - h, m + h, [16, 16, 16]], [m + h, b, [88, 90, 90]]]) K.quad(P(x, v1, z), P(x, v0, z), P(y, v0, z), P(y, v1, z), MET, col); }
+      if (!isRail && !(this.mob && Math.hypot(D.p[0], D.p[1]) > 2500)) this.slope({K, D, at, ez, foot, u, g, f});
       if (isRail || q < 1.8) continue; const N = 5, st = 1.5, X = i => { const v = lerp(o[0] + .2, o[1] - .2, i / N), [a, b] = this.span(D, v), t = u ? b : a; return d => { const p = at(t - g * d, v), z = this.land(...p); return [p[0], z + .09, -p[1], v, wet(...p)]; }; }, F = Array.from({length: N + 1}, (_, i) => X(i));
       for (let k = 0; k < 7; k++) { const d0 = .8 + k * st, d1 = d0 + st; if (d1 > L * .4) break; let ok = false; for (let i = 0; i < N; i++) { const A = F[i](d0), B = F[i + 1](d0), C = F[i + 1](d1), E = F[i](d1); if (A[4] || B[4] || C[4] || E[4] || A[1] - E[1] < .32 && B[1] - C[1] < .32 || this.top(D, u ? L : 0) - A[1] < .5) continue; ok = true; const G = [[A[3], d0], [B[3], d0], [C[3], d1], [E[3], d1]]; u ? K.quad(A, B, C, E, CON, SLP, G) : K.quad(B, A, E, C, CON, SLP, [G[1], G[0], G[3], G[2]]); } if (!ok) break; }
     }

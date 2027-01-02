@@ -14,7 +14,7 @@ export const PLACES = [
   ['rabsej', 'Rabenštejnská věž', 'Sloužila jako městská šatlava. Přízemí nemělo dveře, dovnitř se lezlo po žebříku z prvního patra.', 'Hradební věž na severu starého města.', -164, 318, 26],
   ['soutok', 'Tady končí Malše', 'Malše má 96 kilometrů a tady se vlévá do Vltavy.', 'Kde se potkají dvě řeky.', -150, -330, 60],
   ['hvezdy', 'Hvězdárna', 'Otevřeli ji roku 1937. Otočná kopule má napříč pět metrů.', 'Kopule blízko soutoku.', -265.5, -250.5, 34],
-  ['konka', 'Koňmo do Lince', 'Tohle je strážní domek číslo 1 koněspřežky. Trať do Lince se stavěla v letech 1825 až 1832, poslední koňský vlak jel v prosinci 1872.', 'Malý domek v Mánesově ulici.', 191, -651.5, 30],
+  ['konka', 'Koňmo do Lince', 'Tohle je strážní domek číslo 1 koněspřežky. Trať do Lince se stavěla v letech 1825 až 1832, poslední koňský vlak jel v prosinci 1872.', 'Malý domek v Mánesově ulici.', -169, -706, 30],
   ['tuzky', 'Koh-i-noor', 'Tady se dělaly tuhy do tužek ze směsi grafitu a jemného jílu.', 'Továrna, kterou zná každý školák.', -140.5, -596.5, 60],
   ['divadlo', 'Jihočeské divadlo', 'Budova je z roku 1819 a stojí na místě bývalého pivního skladu.', 'Divadlo na břehu Malše.', 55.5, -272.5, 32],
   ['muzeum', 'Jihočeské muzeum', 'Muzeum vzniklo roku 1877, tahle budova se stavěla v letech 1899 až 1901.', 'Dům s vycpanými zvířaty a pravěkem.', 200, -240, 42],

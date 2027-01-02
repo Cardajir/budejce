@@ -3,6 +3,8 @@ import {whole} from './pace.js';
 import * as T from 'three';
 import {freeTex} from './mem.js';
 import {streetHalf} from './lanes.js';
+import {offRoad, noButton} from './kriz428.js';
+import {stopLines, shelterGlass} from './stopline.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 
@@ -11,7 +13,7 @@ export function streetNames(net, zat, U) {
   const W = 4096, H = 2048, RH = 44, k = matchMedia('(pointer:coarse)').matches ? .5 : 1, cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k;
   const c = cv.getContext('2d'); c.scale(k, k); c.font = '700 31px Overpass,system-ui,sans-serif'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 7; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.strokeStyle = '#0f0'; c.fillStyle = '#ff0';   // červená = písmo, zelená = krytí
   const box = []; let x = 4, y = 0;
-  net.names.forEach(n => { const w = Math.ceil(c.measureText(n).width) + 14; if (x + w > W) { x = 4; y += RH; } box.push([x, y, w]); c.strokeText(n, x + 7, y + RH / 2 + 2); c.fillText(n, x + 7, y + RH / 2 + 2); x += w + 4; });
+  [...net.names, 'České Budějovice'].forEach(n => { const w = Math.ceil(c.measureText(n).width) + 14; if (x + w > W) { x = 4; y += RH; } box.push([x, y, w]); c.strokeText(n, x + 7, y + RH / 2 + 2); c.fillText(n, x + 7, y + RH / 2 + 2); x += w + 4; });
   const t = freeTex(new T.CanvasTexture(cv)); t.format = T.RGFormat; t.anisotropy = 8;
   const L = net.labels, g = new T.InstancedBufferGeometry(); g.instanceCount = L.length;
   g.setAttribute('position', new T.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -32,18 +34,7 @@ export function streetNames(net, zat, U) {
   }));
   m.frustumCulled = false; m.renderOrder = 5; m.userData = {t, box, W, H, RH}; return m;
 }
-// uliční cedule na nárožích: název z téhož plátna jako popisky
-export function plates(net, zat, patch, std, cells, atlas, half) {
-  const use = new Map(), k = (x, y) => Math.round(x) + ',' + Math.round(y), out = [], done = new Set(); for (const r of net.roads) if (r[2] >= 0) for (let i = 0; i < r[0].length; i += 2) { const q = k(r[0][i], r[0][i + 1]); (use.get(q) || use.set(q, new Set()).get(q)).add(r[2]); }
-  for (const r of net.roads) { if (r[2] < 0 || r[1] < 2 || r[1] > 9) continue; const p = r[0], n = p.length; for (const [i, j] of [[0, 2], [n - 2, n - 4]]) { if ((use.get(k(p[i], p[i + 1])) || new Set()).size < 2) continue; const id = r[2] + '|' + Math.round(p[i] / 30) + '|' + Math.round(p[i + 1] / 30); if (done.has(id)) continue; const dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], L = Math.hypot(dx, dy); if (L < 6) continue; done.add(id); const a = Math.atan2(dy, dx), o = half(r) + .7, d = Math.min(L * .8, 10); out.push([p[i] + Math.cos(a) * d + Math.sin(a) * o, p[i + 1] + Math.sin(a) * d - Math.cos(a) * o, a, r[2]]); } }
-  const G = new T.Group(), {t, box: B, W, H, RH} = atlas, M4 = (M, [x, y, a]) => M.makeRotationY(a).setPosition(x, zat(x, y) + .1, -y);
-  G.add(tiled(out, cyl(.03, 2.75, 0, 1.37, 0, 0x7d8488), std({vertexColors: true, metalness: .3, roughness: .5}), cells, 380, M4, true, 320));
-  const m = patch(std({side: T.DoubleSide, roughness: .4}), {k: 'pl', u2: {map2: {value: t}}, vd: 'attribute vec4 bx;varying vec2 vP;varying vec2 vQ;', v: 'vP=uv;vQ=bx.xy+uv*bx.zw;', fd: 'varying vec2 vP;varying vec2 vQ;uniform sampler2D map2;', c: 'vec2 e=min(vP,1.-vP)*vec2(8.,1.);float b=step(.05,min(e.x,e.y));vec4 t=texture2D(map2,vQ);diffuseColor.rgb=mix(vec3(.75),mix(vec3(.02,.07,.26),vec3(.85),t.r),b);xE=diffuseColor.rgb*lampL(1.)*1.3;xR=.4;'});
-  const cell = new Map(); for (const q of out) { const c = Math.floor(q[0] / 320) + ',' + Math.floor(q[1] / 320); (cell.get(c) || cell.set(c, []).get(c)).push(q); }
-  for (const l of cell.values()) { const P = [], N = [], uv = [], bx = []; let cx = 0, cz = 0; for (const [x, y, a, n] of l) { const b = B[n], w = b[2] / RH * .3, z = zat(x, y) + 2.55; cx += x / l.length; cz -= y / l.length; for (const s of [1, -1]) { const ux = Math.cos(a) * s, uy = Math.sin(a) * s, nx = uy * .035, ny = -ux * .035; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push(x + ux * (i - .5) * w + nx, z + j * .3, -(y + uy * (i - .5) * w + ny)); N.push(uy, 0, ux); uv.push(i, j); bx.push(b[0] / W, 1 - (b[1] + RH) / H, b[2] / W, RH / H); } } }
-    const g = new T.BufferGeometry(); for (const [k, v, s] of [['position', P, 3], ['normal', N, 3], ['uv', uv, 2], ['bx', bx, 4]]) g.setAttribute(k, new T.Float32BufferAttribute(v, s)); const h = new T.Mesh(g, m); h.visible = false; G.add(h); cells.push({hi: h, x: cx, z: cz, d: 380}); }
-  return G;
-}
+
 
 const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, k = new T.Color(c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
 export const box = (w, h, d, x, y, z, c) => col(new T.BoxGeometry(w, h, d).translate(x, y, z), c);
@@ -127,29 +118,34 @@ export function wires(net, zat, std, cells, tr) {
 const DISC = (r, x, y, z, c, s = 12) => col(new T.CircleGeometry(r, s).rotateY(-Math.PI / 2).translate(x, y, z), c);
 // návěstidlo o n světlech, čelem k -x; y je střed horního světla
 function lamps3(n, y, z = 0, r = .105) {
-  const K = 0x111315, l = [box(.17, n * .3 + .04, .31, 0, y - (n - 1) * .15, z, K), box(.05, .05, .05, .1, y - .1, z, K)];
-  for (let i = 0; i < n; i++) { l.push(DISC(r, -.088, y - i * .3, z, [0x240505, n > 2 ? 0x241703 : 0x041a0b, 0x041a0b][i])); l.push(col(new T.CylinderGeometry(r + .018, r + .018, .17, 10, 1, true, Math.PI * .5 - 2.1, 4.2).rotateZ(Math.PI / 2).translate(-.17, y - i * .3, z), K)); }
+  const K = 0x111315, l = [box(.13, n * .3 + .02, .27, .015, y - (n - 1) * .15, z, K), ...[.12, .12 - n * .3 + .04].map(u => box(.07, .035, .06, .11, y + u, z, 0x6d7377))];
+  for (let i = 0; i < n; i++) { l.push(box(.17, .288, .31, 0, y - i * .3, z, K), DISC(r, -.088, y - i * .3, z, [0x240505, n > 2 ? 0x241703 : 0x041a0b, 0x041a0b][i])); l.push(col(new T.CylinderGeometry(r + .018, r + .018, .17, 10, 1, true, Math.PI * .5 - 2.1, 4.2).rotateZ(Math.PI / 2).translate(-.17, y - i * .3, z), K)); }
   return l;
 }
+const ARM = [7.2, 3.6, 5.4];   // délky výložníků
 export class Lights {
   constructor(traffic, zat, std, cells, net) {
-    this.t = traffic; this.group = new T.Group(); this.zat = zat; const H = [], one = [], arm = [[], [], []], ped = [], G = 0x8b9094;
+    this.t = traffic; this.group = new T.Group(); this.zat = zat; const H = [], one = [], arm = [[], [], []], ped = [], on = [], G = 0x8b9094;
     for (const h of traffic.heads) {
-      const e = h.e, q = traffic.pos(e, Math.min(e.stop + 1.5, e.L), e.lanes - 1, 1), o = e.hw - (e.one ? (e.lanes - 1) / 2 * 3.1 : (e.lanes - .5) * 3.1 + e.sh) + .55, x = q[0] + Math.sin(q[2]) * o, y = q[1] - Math.cos(q[2]) * o; H.push([x, y, q[2], h, 3.35, 0, e.lanes > 1 ? .25 : .22]);
+      const e = h.e, q = traffic.pos(e, Math.min(e.stop + 1.5, e.L), e.lanes - 1, 1), o = e.hw - (e.one ? (e.lanes - 1) / 2 * 3.1 : (e.lanes - .5) * 3.1 + e.sh) + .55, [x, y, far] = offRoad(traffic, q[0] + Math.sin(q[2]) * o, q[1] - Math.cos(q[2]) * o, q[2]); H.push([x, y, q[2], h, 3.35, 0, e.lanes > 1 ? .25 : .22]);
       // nad víc pruhů sahá výložník s druhým návěstidlem
-      if (e.lanes > 1) { const k = Math.min(3, e.lanes) - 1, w = [0, 3.6, 5.4][k]; arm[k].push([x, y, q[2]]); H.push([x, y, q[2], h, 5.2, -w, .22]); } else one.push([x, y, q[2]]);
+      if (e.lanes > 1) { const u = [0, 0, 3.6, 5.4][Math.min(3, e.lanes)] + far, k = u < 4.5 ? 1 : u < 6.3 ? 2 : 0, w = ARM[k]; arm[k].push([x, y, q[2]]); H.push([x, y, q[2], h, 5.2, -w, .22]); } else one.push([x, y, q[2]]);
     }
     // přechody se signály: chodci mají volno, když auta v té ulici stojí
     for (const [x, y, k] of net.signals) {
       if (k) continue; let b = [2.5], E; for (const e of traffic.near(x, y)) { const q = traffic.proj(e, x, y); if (e.c < 8 && q[0] < b[0]) { b = q; E = e; } } if (!E) continue; let X = E.X || E.rev?.X; if (!X) { let m = 45; for (const c of traffic.X) if (c.ap.length) for (const p of c.pts) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < m) { m = d; X = c; } } } if (!X) continue;
-      const g = E.X == X ? E.g : E.rev?.X == X ? E.rev.g : Math.abs(Math.cos(E.h1 - X.ap[0].h1)) > .7 ? X.ap[0].g : 1 - X.ap[0].g, a = b[2]; for (const s of [1, -1]) { const u = E.hw + .5, v = -2.6 * s, px = x + Math.sin(a) * u * s + Math.cos(a) * v, py = y - Math.cos(a) * u * s + Math.sin(a) * v; let ok = true; for (const e of traffic.near(px, py)) if (e.c < 9 && traffic.proj(e, px, py)[0] < e.hw + .25) ok = false; if (ok) ped.push([px, py, a - s * Math.PI / 2, {X, g}, 2.45, 0, .22]); }
+      const g = E.X == X ? E.g : E.rev?.X == X ? E.rev.g : Math.abs(Math.cos(E.h1 - X.ap[0].h1)) > .7 ? X.ap[0].g : 1 - X.ap[0].g, a = b[2]; for (const s of [1, -1]) { const u = E.hw + .5, v = -2.6 * s, [px, py] = offRoad(traffic, x + Math.sin(a) * u * s + Math.cos(a) * v, y - Math.cos(a) * u * s + Math.sin(a) * v, s > 0 ? a : a + Math.PI), M = H.find(q => !q[5] && Math.hypot(q[0] - px, q[1] - py) < 1.7); if (M) { const r = [M[0], M[1], a - s * Math.PI / 2, {X, g}, 2.33, 0, .25]; r.nb = noButton(x, y); on.push(r); continue; } let ok = true; for (const e of traffic.near(px, py)) if (e.c < 9 && traffic.proj(e, px, py)[0] < e.hw + .25) ok = false; if (ok) { const r = [px, py, a - s * Math.PI / 2, {X, g}, 2.45, 0, .22]; r.nb = noButton(x, y); ped.push(r); } }
     }
-    this.H = H; traffic.hp = H; this.ped = ped; this.at = [...one, ...arm.flat(), ...ped]; const mat = std({vertexColors: true, metalness: .15, roughness: .55, side: T.DoubleSide}), put = (M, [x, y, h]) => M.makeRotationY(h).setPosition(x, zat(x, y) + .2, -y), back = (y, z) => [box(.012, 1.2, .56, .035, y - .3, z, 0xd4d5d0), box(.012, 1.12, .48, .025, y - .3, z, 0x111315)], mast = [cyl(.055, 4.6, 0, 2.05, 0, G, 9), cyl(.09, .25, 0, .05, 0, G, 9)];
+    this.H = H; traffic.hp = H; this.ped = [...ped, ...on]; this.at = [...one, ...arm.flat(), ...ped]; const mat = std({vertexColors: true, metalness: .15, roughness: .55, side: T.DoubleSide}), put = (M, [x, y, h]) => M.makeRotationY(h).setPosition(x, zat(x, y) + .2, -y), back = (y, z) => [box(.02, 1.24, .62, .06, y - .3, z, 0xe6e7e2), box(.02, 1.12, .5, .035, y - .3, z, 0x111315)], mast = [cyl(.055, 4.6, 0, 2.05, 0, G, 9), cyl(.09, .25, 0, .05, 0, G, 9)];
     this.group.add(tiled(one, mergeGeometries([...mast, ...lamps3(3, 3.35, 0).map(g => g.translate(-.13, 0, 0))]), mat, cells, 420, put));
-    arm.forEach((l, k) => { const w = [0, 3.6, 5.4][k]; if (l.length) this.group.add(tiled(l, mergeGeometries([cyl(.09, 5.8, 0, 2.7, 0, G, 9), cyl(.14, .3, 0, .05, 0, G, 9), col(new T.CylinderGeometry(.04, .065, w + .2, 8).rotateX(-Math.PI / 2).translate(0, 5.45, -w / 2), G), ...lamps3(3, 3.35, 0).map(g => g.translate(-.16, 0, 0)), ...[...lamps3(3, 5.2, -w), ...back(5.2, -w)].map(g => g.translate(-.13, 0, 0))]), mat, cells, 420, put)); });
-    this.group.add(tiled(ped, mergeGeometries([cyl(.045, 2.75, 0, 1.2, 0, G, 8), cyl(.08, .2, 0, .05, 0, G, 8), ...lamps3(2, 2.45, 0).map(g => g.translate(-.13, 0, 0)), box(.09, .17, .11, -.07, 1.05, 0, 0xc78a08), box(.02, .05, .05, -.12, 1.03, 0, 0x1a1c1e)]), mat, cells, 200, put));
+    arm.forEach((l, k) => { const w = ARM[k]; if (l.length) this.group.add(tiled(l, mergeGeometries([cyl(.09, 5.8, 0, 2.7, 0, G, 9), cyl(.14, .3, 0, .05, 0, G, 9), col(new T.CylinderGeometry(.04, .065, w + .2, 8).rotateX(-Math.PI / 2).translate(0, 5.45, -w / 2), G), ...lamps3(3, 3.35, 0).map(g => g.translate(-.16, 0, 0)), ...[...lamps3(3, 5.2, -w), ...back(5.2, -w)].map(g => g.translate(-.13, 0, 0))]), mat, cells, 420, put)); });
+    this.group.add(tiled(ped, mergeGeometries([cyl(.045, 2.75, 0, 1.2, 0, G, 8), cyl(.08, .2, 0, .05, 0, G, 8), ...lamps3(2, 2.45, 0).map(g => g.translate(-.13, 0, 0))]), mat, cells, 200, put));
+    // chodecké světlo na stožáru pro auta a tlačítka (kde je mapa výslovně vylučuje, chybí)
+    this.group.add(tiled(on, mergeGeometries(lamps3(2, 2.33, 0).map(g => g.translate(-.16, 0, 0))), mat, cells, 200, put));
+    this.group.add(tiled(this.ped.filter(q => !q.nb), mergeGeometries([box(.1, .21, .12, -.085, 1.05, 0, 0xc78a08), box(.11, .03, .13, -.083, 1.165, 0, 0x2a2d30), box(.02, .05, .085, -.13, 1.11, 0, 0x16181a), DISC(.032, -.1365, 1.02, 0, 0x16181a, 10), DISC(.022, -.138, 1.02, 0, 0xb9bdbf, 10)]), mat, cells, 90, put));
     const im = (g, n) => { const m = new T.InstancedMesh(g, new T.MeshBasicMaterial({toneMapped: false}), Math.max(1, n)); m.frustumCulled = false; m.count = 0; m.setColorAt(0, new T.Color()); this.group.add(m); return m; }, part = (w, h, x, y, r = 0) => new T.PlaneGeometry(w, h).rotateZ(r).translate(x, y, 0), man = l => mergeGeometries([new T.CircleGeometry(.017, 8).translate(0, .066, 0), ...l]);
-    this.m = im(new T.CircleGeometry(.103, 14), H.length * 2); this.w = [im(man([part(.044, .066, 0, .012), part(.034, .07, 0, -.05)]), ped.length), im(man([part(.03, .062, 0, .014, -.1), part(.017, .078, -.02, -.05, -.45), part(.017, .078, .022, -.05, .45), part(.012, .055, -.026, .012, -.6), part(.012, .055, .028, .014, .6)]), ped.length)];
+    { const g = new T.CircleGeometry(.103, 14), a = new Float32Array(g.attributes.position.count * 3).fill(.6); a.fill(1, 0, 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); this.m = im(g, H.length * 2); this.m.material.vertexColors = true; }   // čočka je uprostřed jasnější
+    this.w = [im(man([part(.044, .066, 0, .012), part(.034, .07, 0, -.05)]), this.ped.length), im(man([part(.03, .062, 0, .014, -.1), part(.017, .078, -.02, -.05, -.45), part(.017, .078, .022, -.05, .45), part(.012, .055, -.026, .012, -.6), part(.012, .055, .028, .014, .6)]), this.ped.length)];
     this.C = [new T.Color(1, .09, .05), new T.Color(1, .6, .05), new T.Color(.1, 1, .42)];
   }
   update(cx, cz) {
@@ -159,14 +155,14 @@ export class Lights {
       for (const c of am ? [0, 1] : [s]) { lens(q, q[4], q[5], c); this.m.setMatrixAt(n, M); this.m.setColorAt(n++, this.C[c]); }
     }
     this.m.count = n; if (n) this.m.instanceMatrix.needsUpdate = this.m.instanceColor.needsUpdate = true; const k = [0, 0];
-    for (const q of this.ped) { if (Math.abs(q[0] - cx) + Math.abs(-q[1] - cz) > 220) continue; const X = q[3].X, go = t.light(X, q[3].g) == 0 && (X.ap.every(e => e.g == q[3].g) || t.light(X, 1 - q[3].g) == 2) ? 1 : 0, m = this.w[go]; lens(q, 2.45, 0, go); m.setMatrixAt(k[go], M); m.setColorAt(k[go]++, this.C[go * 2]); }
+    for (const q of this.ped) { if (Math.abs(q[0] - cx) + Math.abs(-q[1] - cz) > 220) continue; const X = q[3].X, go = t.light(X, q[3].g) == 0 && (X.ap.every(e => e.g == q[3].g) || t.light(X, 1 - q[3].g) == 2) ? 1 : 0, m = this.w[go]; lens(q, q[4], 0, go); m.setMatrixAt(k[go], M); m.setColorAt(k[go]++, this.C[go * 2]); }
     this.w.forEach((m, i) => { m.count = k[i]; if (k[i]) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; });
   }
 }
 
 // ---------- zastávky: označník (u zastávek s elektronickou tabulí širší sloup podle fotografie), přístřešek a lavička podle OSM.
 // Osa x míří ve směru jízdy, z od vozovky. Jména a čísla linek jsou z jízdního řádu, podoba přístřešku je odhad.
-export function stops({G, PL, mhd, tr, zat, patch, std, cells, vm, up, lift, solid, road, take, block, bins, baskets, benches, k}) {
+export function stops({G, PL, mhd, tr, zat, patch, std, cells, vm, up, lift, solid, road, take, block, bins, baskets, benches, k, gs}) {
   const S = 0x3a3f43, P = 0xe4e2da, B = 0x12408c, INK = 0x9a9a98, W = 2048, sc = k < 1 ? .5 : 1, RH = 36, n = {totem: 0, pole: 0, shelter: 0, none: 0};
   // popisky v jednom plátně, stačí jediný kanál
   const text = new Map(), rows = [], cv = document.createElement('canvas'), c = cv.getContext('2d'), F = '700 29px Overpass,system-ui,sans-serif'; c.font = F; let x0 = 200, y0 = 2; const want = t => { if (text.has(t)) return; const w = Math.min(520, Math.ceil(c.measureText(t).width) + 12); if (x0 + w > W) { x0 = y0 + RH < 180 ? 200 : 2; y0 += RH; } text.set(t, [x0, y0, w]); x0 += w + 6; };
@@ -187,7 +183,7 @@ export function stops({G, PL, mhd, tr, zat, patch, std, cells, vm, up, lift, sol
       // místo za označníkem: volné od zdí i vozovky, otevřenou stranou k ulici
       let b = null; for (const u of [-3.6, 3, -5.5, 5]) { for (const d of [1.75, 1.45, 1.15, .95]) { const q = [[-2.1, .72], [0, .72], [2.1, .72], [-2.1, -.6], [2.1, -.6]].map(([a, c]) => at(u + a, d + c)); if (q.every(v => !solid(...v, .08)[2] && !road(...v, .15))) { b = [u, d]; break; } } if (b) break; }
       if (Math.hypot(x - 262, y + 277) < 14) { b = null; p[5] &= ~1; }   // skutečný přístřešek z mapy staví lm/senovazne.js
-      if (!b) n.none++; else { n.shelter++; const [u, d] = b, [X, Y] = at(u, d), Z = zat(X, Y) + lift(X, Y), a = (u, w) => [X + cs * u + sn * w, Y + sn * u - cs * w]; const lit = pl.lines.size > 2; (lit ? sl : sh).push([X, Y, h]); p.sh = b; if (p[5] & 4) (lit ? bl : bn).push([X, Y, h]); quad(...a(0, -.842), Z + 2.47, -cs, -sn, 2.6, .17, p[0], 1); block(...a(0, .66), h, 2, .06); take(X, Y, 2.2); for (const q of [-1.95, 1.95]) block(...a(q, .1), h, .05, .5);
+      if (!b) n.none++; else { n.shelter++; const [u, d] = b, [X, Y] = at(u, d), Z = zat(X, Y) + lift(X, Y), a = (u, w) => [X + cs * u + sn * w, Y + sn * u - cs * w]; const lit = pl.lines.size > 2; (lit ? sl : sh).push([X, Y, h]); p.sh = [u, d, lift(X, Y)]; if (p[5] & 4) (lit ? bl : bn).push([X, Y, h]); quad(...a(0, -.842), Z + 2.47, -cs, -sn, 2.6, .17, p[0], 1); block(...a(0, .66), h, 2, .06); take(X, Y, 2.2); for (const q of [-1.95, 1.95]) block(...a(q, .1), h, .05, .5);
         quad(...a(1.2, .612), Z + 1.45, -cs, -sn, .5, .7, null, 3); if (pl.lines.size > 2) { city.push([X, Y, h]); for (const s of [1, -1]) quad(...a(1.95 + s * .071, .05), Z + 1.3, -sn * s, cs * s, 1.02, 1.6, null, 4 + (i * 7 + (s > 0 ? 2 : 0)) % 4); } }
     } else if (p[5] & 4 && !benches.some(q => Math.hypot(q[0] - x, q[1] - y) < 12)) { const q = [[-2.2, 1.5], [-2.2, .95], [2, 1.5]].map(v => at(...v)).find(v => !solid(...v, .5)[2] && !road(...v, .5)); if (q) bn.push([q[0] - sn * .3, q[1] + cs * .3, h]); }
   });
@@ -203,7 +199,7 @@ export function stops({G, PL, mhd, tr, zat, patch, std, cells, vm, up, lift, sol
   const shG = mergeGeometries([box(4.36, .07, 1.7, 0, 2.55, 0, S), box(4.4, .2, .05, 0, 2.47, -.815, S), box(4.4, .12, .05, 0, 2.5, .83, S), box(4.3, .015, 1.6, 0, 2.595, 0, 0x6f7678), ...[-L, -.65, .65, L].map(x => box(.06, 2.5, .06, x, 1.25, .64, S)), ...[-L, L].flatMap(x => [box(.06, 2.5, .06, x, 1.25, -.52, S), box(.05, .05, 1.1, x, 2.32, .05, S), box(.05, .05, 1.1, x, .32, .05, S)]), box(3.9, .05, .05, 0, 2.32, .64, S), box(3.9, .05, .05, 0, .32, .64, S), ...[-1.3, 0, 1.3].map(x => box(1.24, .035, .016, x, 1.5, .64, 0xc9cfd0)), box(.54, .74, .02, 1.2, 1.45, .628, 0x55595c), box(2.6, .035, .085, 0, 2.487, .12, 0xdfe2e2), box(4.42, .035, .07, 0, 2.6, .85, 0x2b2f33), cyl(.028, 2.45, L + .06, 1.24, .72, 0x4c5154, 7),
     ...[-L, -.65, .65, L].map(x => box(.14, .015, .14, x, .012, .64, 0x6b7074)), ...[-L, L].map(x => box(.14, .015, .14, x, .012, -.52, 0x6b7074)), ...[-1.3, 0, 1.3].map(x => box(1.24, .012, .016, x, 1.44, .64, 0xc9cfd0))]);
   add(sh, shG, vm, 1.5); add(sl, shG, sm, 1.5);
-  add([...sh, ...sl], gl, std({color: 0x4d5f60, transparent: true, opacity: .17, roughness: .04, envMapIntensity: 1.6, depthWrite: false}), .6, false);
+  add([...sh, ...sl], gl, shelterGlass(patch, std), .6, false);
   const bnG = mergeGeometries([...[.12, .24, .36].map(z => box(2.3, .035, .1, -.35, .47, z, 0x7a5230)), box(2.3, .1, .03, -.35, .76, .46, 0x7a5230), ...[-1.3, .6].flatMap(x => [box(.05, .46, .05, x, .23, .24, S), box(.05, .04, .36, x, .43, .26, S), box(.05, .42, .04, x, .64, .49, S)])]); add(bn, bnG, vm, .8); add(bl, bnG, sm, .8);
   add(city, mergeGeometries([box(.13, 1.95, 1.16, L, 1.3, .05, 0x24272a), box(.1, .3, .9, L, .2, .05, 0x24272a)]), vm, .9);
   add(bin, mergeGeometries([col(new T.CylinderGeometry(.24, .23, .78, 14).translate(0, .39, 0), 0x8b877e), cyl(.255, .05, 0, .8, 0, 0x173f86, 14), cyl(.2, .1, 0, .87, 0, 0x173f86, 14), cyl(.13, .02, 0, .93, 0, 0x0c0d0e, 12)]), vm, .6);
@@ -211,6 +207,7 @@ export function stops({G, PL, mhd, tr, zat, patch, std, cells, vm, up, lift, sol
     else if(k<3.5){vec2 p=vec2(vP.x*2.,vP.y),g=vec2(fract(p.x),p.y);float ro=floor(g.y*22.),pn=floor(p.x),bd=step(.05,g.x)*step(g.x,.95)*step(.04,g.y);c=vec3(.7,.69,.66);if(bd>.5){if(g.y>.93)c=vec3(.4,.02,.025);else if(g.y>.84)c=mix(c,vec3(.03),step(g.x,.24)+step(.3,g.x)*step(g.x,.8)*step(abs(g.y-.905),.008)+step(.3,g.x)*step(g.x,.62)*step(abs(g.y-.87),.006));else{if(mod(ro,2.)<.5)c*=.86;if(g.x<.17)c=mix(vec3(.3,.31,.33),vec3(.7),step(abs(g.x-.11),.025)*step(abs(fract(g.y*22.)-.5),.26));else{float k=floor(g.x*13.);c=mix(c,vec3(.06),step(.25,fract(g.x*13.))*step(abs(fract(g.y*22.)-.5),.25)*step(h1(vec2(ro,k+pn*20.)),(g.x<.5?.95:.5)-.4*step(18.,ro)));}}}xE=c*lampL(1.)*1.5;}
     else{float q=k-4.;vec3 a=q<.5?vec3(.05,.17,.3):q<1.5?vec3(.42,.2,.07):q<2.5?vec3(.08,.2,.12):vec3(.36,.07,.09);vec2 p=vP-vec2(.5,.56+.04*q);float r=length(p*vec2(1.,1.55));c=mix(a*(.55+.9*vP.y),vec3(.72,.68,.58),smoothstep(.25,.245,r));c=mix(c,a*1.5,smoothstep(.17,.165,length((p-vec2(.05,.03))*vec2(1.,1.55))));c=mix(c,vec3(.72),step(abs(vP.y-.13),.02)*step(abs(vP.x-.5),.34)+step(abs(vP.y-.075),.01)*step(abs(vP.x-.5),.22));if(q>.5&&q<1.5){vec2 m=vP*vec2(1.,1.57);c=vec3(.74,.74,.71);float th=.009;for(int i=0;i<6;i++){float e=float(i),b=.3+.15*e,k=.1*sin(e*2.4),y=b+k*smoothstep(.2+.07*e,.4+.07*e,m.x)-.3*(.5-.1*e)*smoothstep(.55,.85,m.x),d=abs(m.y-y);vec3 l=.5+.45*cos(vec3(0.,2.1,4.2)+e*1.9);float on=step(.07,m.x)*step(m.x,.93);c=mix(c,l*l*.7,smoothstep(th*1.6,th,d)*on);c=mix(c,vec3(.03),step(length(vec2((fract(m.x*9.)-.5)/9.,m.y-y)),.013)*on);c=mix(c,vec3(.8),step(length(vec2((fract(m.x*9.)-.5)/9.,m.y-y)),.007)*on);}if(vP.y>.91)c=mix(vec3(.4,.02,.025),vec3(.75),step(abs(vP.y-.955),.012)*step(abs(vP.x-.35),.27));}xR=.12;xS=.05;xE=c*night*.6;}diffuseColor.rgb=c;`});
   for (const g of Q.values()) { const b = new T.BufferGeometry(), N = g.p.length / 3, u = new Float32Array(N * 2), kd = new Float32Array(N * 3); for (let i = 0; i < N; i++) { u.set([g.u[i * 5], g.u[i * 5 + 1]], i * 2); kd.set([g.u[i * 5 + 2], g.u[i * 5 + 3], g.u[i * 5 + 4]], i * 3); } b.setAttribute('position', new T.Float32BufferAttribute(g.p, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(g.n, 3)); b.setAttribute('u2', new T.BufferAttribute(u, 2)); b.setAttribute('kd', new T.BufferAttribute(kd, 3)); const m = new T.Mesh(b, lm); m.visible = false; m.matrixAutoUpdate = false; G.add(m); cells.push({hi: m, x: g.x / g.c, z: g.z / g.c, d: 200 + 120 * k}); }
+  if (gs?.line) n.line = stopLines(PL.filter((p, i) => p[5] & 2 || mhd.plat[i].lines.size > 2), {gs, zat, cells, G});
   n.bench = bn.length + bl.length; n.bin = bin.length; n.city = city.length; return n;
 }
 

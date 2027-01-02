@@ -7,6 +7,7 @@ import {tiled, box, cyl, thin} from './street.js';
 import {tube, paint} from './props.js';
 import {BUSH, WIDE, TALL} from './beds.js';
 import {Clutter} from './clutter.js';
+import {worn} from './worn440.js';
 
 const TS = 160, G = 0x8d9396, K = 0x1d1f21, W = 0x6c5238, CAN = [0x383c3d, 0x274369, 0xa58730, 0x2b4f37, 0x8d5129, 0x94979a];
 const hash = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -93,7 +94,7 @@ export class Yard {
     await rest();
     // ---------- sochy (místo skutečné, tvar jen naznačený), tabule, rozcestníky pro pěší
     const stone = 0x9a958a, bust = (p, y, s) => paint(new T.LatheGeometry(p.map(([r, h]) => new T.Vector2(r * s, y + h * s)), 14).toNonIndexed(), stone);
-    put(of(D.art, 1).filter(([x, y]) => Math.hypot(x - 150.7, y - 81.9) > 1), mergeGeometries([box(.95, .22, .95, 0, .11, 0, 0x85817a), box(.7, .95, .7, 0, .7, 0, stone), box(.82, .1, .82, 0, 1.2, 0, 0x85817a), bust([[0, 0], [.3, 0], [.27, .35], [.2, .8], [.17, 1], [.24, 1.25], [.22, 1.42], [.08, 1.5], [.07, 1.56], [.115, 1.66], [.1, 1.78], [0, 1.83]], 1.25, 1), tube([.03, 2.62, .2], [.12, 2.24, .27], .062, stone, 7), tube([.12, 2.24, .27], [.27, 2.36, .02], .05, stone, 7), tube([.03, 2.62, -.2], [.1, 2.22, -.27], .062, stone, 7), tube([.1, 2.22, -.27], [.27, 2.3, -.04], .05, stone, 7)]), 420);
+    put(of(D.art, 1).filter(([x, y]) => Math.hypot(x - 150.7, y - 81.9) > 1 && Math.hypot(x - 208.3, y - 223) > 1 && Math.hypot(x - 99.6, y + 439.7) > 1 && Math.hypot(x + 507.5, y - 319.2) > 2), mergeGeometries([box(.95, .22, .95, 0, .11, 0, 0x85817a), box(.7, .95, .7, 0, .7, 0, stone), box(.82, .1, .82, 0, 1.2, 0, 0x85817a), bust([[0, 0], [.3, 0], [.27, .35], [.2, .8], [.17, 1], [.24, 1.25], [.22, 1.42], [.08, 1.5], [.07, 1.56], [.115, 1.66], [.1, 1.78], [0, 1.83]], 1.25, 1), tube([.03, 2.62, .2], [.12, 2.24, .27], .062, stone, 7), tube([.12, 2.24, .27], [.27, 2.36, .02], .05, stone, 7), tube([.03, 2.62, -.2], [.1, 2.22, -.27], .062, stone, 7), tube([.1, 2.22, -.27], [.27, 2.3, -.04], .05, stone, 7)]), 420);
     put(of(D.art, 0).filter(([x, y]) => (x < 279 || x > 281 || y < -221 || y > -187) && (Math.abs(x - 54) > .5 || Math.abs(y - 411.4) > .5) && !(x > -1152 && x < -706 && y < -255 && y > -427)), mergeGeometries([box(1.1, .25, 1.1, 0, .12, 0, 0x85817a), bust([[0, 0], [.42, 0], [.5, .3], [.3, .7], [.22, 1], [.36, 1.4], [.3, 1.75], [.1, 1.95], [0, 1.98]], .25, 1).scale(1, 1, .7)]), 420);
     for (const l of [of(D.art)]) for (const q of l) this.block(q[0], q[1], q[2], .5, .5);
     put(of(D.board), mergeGeometries([cyl(.045, 2.2, 0, 1.1, .62, W, 7), cyl(.045, 2.2, 0, 1.1, -.62, W, 7), box(.05, .95, 1.2, 0, 1.45, 0, W), box(.012, .85, 1.1, .03, 1.45, 0, 0xd9d6c6), box(.014, .5, .62, .032, 1.52, -.18, 0x86a072), box(.014, .06, 1, .032, 1.82, 0, 0x25506e), ...[0, 1, 2, 3, 4].map(i => box(.014, .02, .3, .032, 1.7 - i * .08, .36, 0x555550)), box(.3, .05, 1.45, 0, 2.18, 0, 0x4d3520).rotateZ(0)]), 260);
@@ -118,6 +119,7 @@ export class Yard {
     for (const q of of(D.e_glass)) this.block(q[0], q[1], q[2], 1.5, 1.15); for (const q of of(D.e_pool)) this.block(q[0], q[1], q[2], 1.6, 1.6);
     this.pool.add(tiled(of(D.e_pool), mergeGeometries([paint(new T.CylinderGeometry(1.75, 1.75, 1, 22, 1, true).translate(0, .5, 0), 0x2f6fa0), paint(new T.TorusGeometry(1.75, .06, 5, 22).rotateX(Math.PI / 2).translate(0, 1, 0), 0xd8dde0), cyl(1.7, .02, 0, .86, 0, 0x2a8fb0, 22)]), vm, cells, far(260), up, true, TS)); g.add(this.pool);
     put(wood, mergeGeometries([box(2, .05, .95, 0, 1.75, 0, 0x4d3a28).rotateX(.08), ...[-.95, .95].flatMap(x => [box(.08, 1.7, .08, x, .85, .38, W), box(.08, 1.7, .08, x, .85, -.38, W)]), ...Array.from({length: 108}, (_, i) => cyl(.075, .6, 0, 0, 0, [0x8a6a45, 0x9c7b52, 0x74573a][i % 3], 6).rotateX(Math.PI / 2).translate(-.83 + i % 12 * .15, .12 + (i / 12 | 0) * .148, 0))]), 150);
+    await worn([...of(D.e_frame), ...of(D.e_play).filter(q => q[3] < 3)], {g, zat, surf, jn, lawn, solid, tree, road, patch, std, cells, rest});
     await rest(); cl.yard({D, of, surf, jn, zat, patch, std, cells, parked, road, solid, lawn, mobile, block: this.block.bind(this), far});
   }
   // prádlo na šňůrách: jen za sucha a tepla

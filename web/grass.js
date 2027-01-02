@@ -7,6 +7,7 @@ import {Patch} from './lean.js';
 import {lawn, LAWNC} from './lawn.js';
 import {DLAZ} from './ground.js';
 import {FLD, FU} from './fields.js';
+import {WORN} from './worn440.js';
 
 const S = 512, W = 176;   // výřez města kolem kamery: bodů, metrů
 const RW = [10, 9, 8.5, 7.5, 7, 6.2, 8.8, 5.6, 4.6, 5, 2.4, 2.6, 1.4, 2, 2.6, 3, 4.4, 0];
@@ -30,8 +31,8 @@ function tuft(n, seg, w, spread) {
 }
 
 export class Grass {
-  constructor({world, patch, std, HT, decks, NX, NY, CELL, bounds, roads, water, buildings, tiles, TX, base, mobile, trees}) {
-    Object.assign(this, {roads, water, b: buildings, tiles, TX, base, bounds, trees});
+  constructor({world, patch, std, HT, decks, NX, NY, CELL, bounds, roads, water, buildings, tiles, TX, base, mobile, film, trees}) {
+    Object.assign(this, {film, roads, water, b: buildings, tiles, TX, base, bounds, trees});
     const h = new T.DataTexture(HT, NX, NY, T.RedIntegerFormat, T.ShortType); h.internalFormat = 'R16I'; h.needsUpdate = true;
     const M = decks.M + 1, it = (a, w, h) => { const t = new T.DataTexture(a, w, h, T.RedIntegerFormat, T.ShortType); t.internalFormat = 'R16I'; t.unpackAlignment = 1; t.needsUpdate = true; return freeTex(t); }, fh = Math.ceil(decks.fine.length / 64), fa = new Int16Array(fh * 64 * M * M); fa.set(decks.fz);   // jemný terén, 64 buněk v řádku textury
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = S; this.g = this.cv.getContext('2d');
@@ -48,7 +49,7 @@ export class Grass {
       HZ = `vec2 f=clamp((p-hG.xy)/hG.z,vec2(0.),vec2(hG.w-1.001,${NY}.-1.001));ivec2 i=ivec2(f);f-=vec2(i);float A=hAt(i),B=hAt(i+ivec2(1,0)),C=hAt(i+ivec2(0,1)),D=hAt(i+ivec2(1,1));int kf=texelFetch(fiMap,i,0).r;if(kf>=0){f*=${M - 1}.;i=min(ivec2(f),ivec2(${M - 2}));f-=vec2(i);A=fAt(i,kf);B=fAt(i+ivec2(1,0),kf);C=fAt(i+ivec2(0,1),kf);D=fAt(i+ivec2(1,1),kf);}
           float z=(f.x+f.y<=1.?A+(B-A)*f.x+(C-A)*f.y:D+(C-D)*(1.-f.x)+(B-D)*(1.-f.y))/100.;`;
     // blízký prstenec hustý, vzdálený řidší s širšími stébly
-    for (const [n, R, r0, seg, bl, w] of mobile ? [[110, 9, 0, 2, 4, .006], [120, 30, 8, 1, 3, .016]] : [[190, 14, 0, 3, 5, .0045], [230, 48, 12.5, 1, 4, .015]]) {
+    for (const [n, R, r0, seg, bl, w] of mobile ? [[110, 9, 0, 2, 4, .006], [120, 30, 8, 1, 3, .016]] : film ? [[244, 18, 0, 3, 5, .0042], [310, 64, 16, 1, 4, .0145]] : [[190, 14, 0, 3, 5, .0045], [230, 48, 12.5, 1, 4, .015]]) {
       const g = tuft(bl, seg, w, R / n * 1.1); this.net.push(new Patch(g, n, 2 * R / n, R));
       const st = (2 * R / n).toFixed(5), m = new T.Mesh(g, patch(std({side: T.DoubleSide}), {
         k: 'gx' + R, u2: this.u,
@@ -59,7 +60,7 @@ export class Grass {
          if(d<${R.toFixed(1)}&&d>=${r0.toFixed(1)}*(.93+.07*q)&&all(greaterThan(uv,vec2(.004)))&&all(lessThan(uv,vec2(.996)))){col=textureLod(gMap,uv,0.).rgb;ok=smoothstep(.0,.14,(col.g-max(col.r,col.b*1.04))/max(col.g,.001))*step(.006,col.g);ok=max(ok,step(.006,col.g)*(1.-smoothstep(.08,.44,textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)));ok*=1.-dlaz(p,textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g);}
          // nízký posekaný trávník, místy vysoký; u obrubníku trsy plevele, na vyšlapaných místech nic
          float ed=0.;if(ok>0.){vL=lawn(vec2(p.x,-p.y));vec2 e=vec2(cos(q*50.),sin(q*50.))*.9/gWin.z;ed=1.-min(step(.006,textureLod(gMap,uv+e,0.).g),step(.006,textureLod(gMap,uv-e,0.).g));if(ed>.5){vL.z=max(vL.z,step(.5,fract(q*91.))*.8);vL.x=max(vL.x,step(fract(q*57.),.3)*.6);}ok*=1.-smoothstep(.35,.8,vL.z);}
-         float hh=0.;if(ok>0.){float big=gn(p*.13);hh=mix(.06+.05*big+.05*gn(p*1.7),.11+.12*big+.09*gn(p*1.7),vL.x)*(1.-.25*vL.y)*(1.+.9*ed*step(.6,fract(q*37.)))*(.75+.5*bend.z)*ok*(1.-smoothstep(${(R * .72).toFixed(1)},${R.toFixed(1)},d))*(1.-min(1.,snow*1.3))*mix(.55+.2*gn(p*.6),1.,leaf);}
+         float hh=0.;if(ok>0.){float big=gn(p*.13);hh=mix(.06+.05*big+.05*gn(p*1.7),.11+.12*big+.09*gn(p*1.7),vL.x)*(1.-.25*vL.y)*(1.+.9*ed*step(.6,fract(q*37.)))*(.75+.5*bend.z)*ok*(1.-smoothstep(${(R * .72).toFixed(1)},${R.toFixed(1)},d))*(1.-min(1.,snow*1.3))*mix(.72+.35*gn(p*.6),1.,leaf);}
          // pole: místo trávy obilí, řepka nebo kukuřice v řádcích, na mezi kolem vysoká tráva
          float wi=1.,le=mix(1.7,1.,leaf);{vec2 F=fld(p);if(F.y>.5&&col.g>.006){if(F.x<.5){if(F.y<97.)hh*=1.+smoothstep(.02,.2,F.x);}else{vec3 Q=frow(p,F.y);int K=int(Q.x);vec3 S=fS[K];if(K<3||bed(Q.yz)>.5){
           float sp=K==2?.75:K==1?.36:.17,r=Q.y+(gn(vec2(Q.z*.05,Q.y*.02))-.5)*.5,q3=fract(q*131.7);p+=fnor(F.y)*(floor(r/sp+.5)*sp-r+(q-.5)*sp*.3);
@@ -84,7 +85,7 @@ export class Grass {
       m.frustumCulled = false; m.receiveShadow = true; this.group.add(m);
     }
     // spadané listí: jen pod listnáči, nejvíc začátkem listopadu, v zimě zbytky
-    const LR = mobile ? 11 : 20, LN = mobile ? 76 : 150, lg = new T.InstancedBufferGeometry(), ls = (2 * LR / LN).toFixed(5);
+    const LR = mobile ? 11 : film ? 28 : 20, LN = mobile ? 76 : film ? 210 : 150, lg = new T.InstancedBufferGeometry(), ls = (2 * LR / LN).toFixed(5);
     lg.setAttribute('position', new T.Float32BufferAttribute([-.5, .12, 0, 0, 0, -.36, 0, .02, .36, .5, .1, 0], 3)); lg.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); lg.setAttribute('bend', new T.Float32BufferAttribute(new Float32Array(12), 3)); lg.setIndex([0, 2, 1, 2, 3, 1]);
     this.net.push(new Patch(lg, LN, 2 * LR / LN, LR));
     const cw = this.cc = document.createElement('canvas'); cw.width = cw.height = 256; this.cg = cw.getContext('2d'); this.cmap = new T.CanvasTexture(cw); this.cmap.flipY = false; this.cmap.generateMipmaps = false; this.cmap.minFilter = T.LinearFilter; this.fall = {value: 0};
@@ -101,11 +102,11 @@ export class Grass {
     }));
     this.leaves.frustumCulled = false; this.leaves.receiveShadow = true; this.group.add(this.leaves);
     // květy v trávě: sedmikrásky, pampelišky (koncem května odkvetlé) a jetel; hustota i místa jsou odhad
-    const FR = mobile ? 7 : 13, fg = new T.InstancedBufferGeometry(), fp = [0, .3, 0], fb = [0, 0, 0], fi = []; for (let i = 0; i < 6; i++) { fp.push(Math.cos(i * 1.0472), 0, Math.sin(i * 1.0472)); fb.push(1, 0, 0); fi.push(0, (i + 1) % 6 + 1, i + 1); }
-    fg.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); fg.setAttribute('normal', new T.Float32BufferAttribute(fp.map((_, i) => i % 3 == 1 ? 1 : 0), 3)); fg.setAttribute('bend', new T.Float32BufferAttribute(fb, 3)); fg.setIndex(fi); this.net.push(new Patch(fg, LN, 2 * FR / LN, FR));
+    const FR = mobile ? 7 : 13, FN = mobile ? 76 : 150, fg = new T.InstancedBufferGeometry(), fp = [0, .3, 0], fb = [0, 0, 0], fi = []; for (let i = 0; i < 6; i++) { fp.push(Math.cos(i * 1.0472), 0, Math.sin(i * 1.0472)); fb.push(1, 0, 0); fi.push(0, (i + 1) % 6 + 1, i + 1); }
+    fg.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); fg.setAttribute('normal', new T.Float32BufferAttribute(fp.map((_, i) => i % 3 == 1 ? 1 : 0), 3)); fg.setAttribute('bend', new T.Float32BufferAttribute(fb, 3)); fg.setIndex(fi); this.net.push(new Patch(fg, FN, 2 * FR / FN, FR));
     this.bloom = new T.Mesh(fg, patch(std({side: T.DoubleSide}), {
       k: 'gb', u2: this.u, vd: VD,
-      v: `vG=vec3(0.);vC=vec3(0.);vL=vec4(0.);{float st=${(2 * FR / LN).toFixed(5)};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=off+c0;float q=gh(mod(k,977.)+13.),q2=gh(mod(k,977.)+47.),q3=gh(mod(k,977.)+89.);vec2 p=(k+vec2(q,q2))*st,uv=(p-gWin.xy)/gWin.z,w=vec2(p.x,-p.y);float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
+      v: `vG=vec3(0.);vC=vec3(0.);vL=vec4(0.);{float st=${(2 * FR / FN).toFixed(5)};vec2 c0=floor(vec2(cameraPosition.x,-cameraPosition.z)/st),k=off+c0;float q=gh(mod(k,977.)+13.),q2=gh(mod(k,977.)+47.),q3=gh(mod(k,977.)+89.);vec2 p=(k+vec2(q,q2))*st,uv=(p-gWin.xy)/gWin.z,w=vec2(p.x,-p.y);float d=distance(vec3(p.x,cameraPosition.y,-p.y),cameraPosition);
        vec3 col=textureLod(gMap,uv,0.).rgb;transformed=vec3(0.,-9999.,0.);
        if(d<${FR}.&&col.g>.006&&fld(p).y<.5&&max(abs(uv.x-.5),abs(uv.y-.5))<.49&&max((col.g-max(col.r,col.b*1.04))/max(col.g,.001)-.07,.25-textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)>0.&&dlaz(p,textureLod(waterMap,(p-bnd.xz)/(bnd.yw-bnd.xz),0.).g)<.5){
         vec4 A=lawn(w);vec3 F=vec3(bloom(w,A)*vec2(.55,.22),A.w*.3*sst(4.9,5.6,mo)*(1.-sst(8.6,9.5,mo)));float a=q3-F.x,b=a-F.y,D=1.-smoothstep(${(FR * .7).toFixed(1)},${FR}.,d);
@@ -158,16 +159,17 @@ export class Grass {
     g.fill('nonzero'); g.stroke(); }
     yield;
     if (this.hd) { g.beginPath(); for (let i = Math.floor(x0 / 100) - 1; i <= Math.floor((x0 + W) / 100) + 1; i++) for (let j = Math.floor(y0 / 100) - 1; j <= Math.floor((y0 + W) / 100) + 1; j++) for (const p of this.hd.get(i * 4096 + j) || []) { for (let a = 0; a < p.length; a += 2) g[a ? 'lineTo' : 'moveTo'](X(p[a]), Y(p[a + 1])); g.closePath(); } g.fill('nonzero'); }
+    g.lineWidth = .75 * k; g.beginPath(); for (const p of WORN) { if (Math.abs(p[0] - x) > W / 2 + 40 || Math.abs(p[1] - y) > W / 2 + 40) continue; for (let a = 0; a < p.length; a += 2) g[a ? 'lineTo' : 'moveTo'](X(p[a]), Y(p[a + 1])); } g.stroke();   // vyšlapané cestičky
     yield; this.crowns(x0, y0); this.map.needsUpdate = true; this.u.gWin.value.set(x0, y0, W);
   }
   // jen čtverce v záběru
   cull(cam, g) { if (!this.group.visible) return; const {x, z} = cam.position; this.net.forEach((n, i) => { if (this.group.children[i].visible) n.cull(x, -z, g); }); }
   update(x, y, h, force, mo = 0) {
     // kolik listí leží: říjen přibývá, od prosince jen zbytky
-    const S = (a, b) => { const t = Math.max(0, Math.min(1, (mo - a) / (b - a))); return t * t * (3 - 2 * t); }; this.fall.value = mo < 4.5 ? .1 * (1 - S(2.5, 4.3)) : S(9.2, 10.5) * 1.15 * (1 - .87 * S(10.8, 11.5)); this.leaves.visible = this.fall.value > .01; this.bloom.visible = mo > 2.5 && mo < 10.2;
+    const S = (a, b) => { const t = Math.max(0, Math.min(1, (mo - a) / (b - a))); return t * t * (3 - 2 * t); }; this.fall.value = mo < 4.5 ? .26 * (1 - S(2.5, 4.3)) : S(9.2, 10.5) * 1.15 * (1 - .77 * S(10.8, 11.5)); this.leaves.visible = this.fall.value > .01; this.bloom.visible = mo > 2.5 && mo < 10.2;
     
     const on = h < 42; this.group.visible = on; this.group.children[1].visible = !this.low; if (!on) return;
     let k = ''; for (const t of this.tiles) if (t.x1 > x - W / 2 && t.x0 < x + W / 2 && t.y1 > y - W / 2 && t.y0 < y + W / 2) k += (this.TX.get(t.f)?.t ? 2 : this.TX.get(t.c)?.t ? 1 : 0);
-    if (force || k != this.key || Math.hypot(x - (this.x ?? 1e9), y - (this.y ?? 1e9)) > 34) { const far = !(Math.hypot(x - (this.x ?? 1e9), y - (this.y ?? 1e9)) < 90); this.key = k; this.x = x; this.y = y; this.job = this.draw(x, y); if (force || far) { whole(this.job); this.job = null; } }
+    if (force || k != this.key || Math.hypot(x - (this.x ?? 1e9), y - (this.y ?? 1e9)) > (this.film ? 22 : 34)) { const far = !(Math.hypot(x - (this.x ?? 1e9), y - (this.y ?? 1e9)) < 90); this.key = k; this.x = x; this.y = y; this.job = this.draw(x, y); if (force || far) { whole(this.job); this.job = null; } }
   }
 }

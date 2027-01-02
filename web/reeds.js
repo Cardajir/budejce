@@ -24,13 +24,17 @@ export function places(E, wet, bad, mobile) {
       const rows = 1 + (k > .06) + (k > .14); for (let j = 0; j < rows; j++) { const s = hash(X * 3 + j, Y), d = .15 + j * .75 + s * .5, px = X - nx * d - ny * (s - .5), py = Y - ny * d + nx * (s - .5); if (wet(px - nx * 1.5, py - ny * 1.5) && !bad(px, py)) O.push([px, py, w - .25, s, Math.min(1, .72 + k * 2) * (.85 + .3 * hash(Y, X + j))]); } }
   } return O;
 }
-export function reeds(O, patch, std, cells, mobile) {
-  const m = patch(std({side: T.DoubleSide}), {k: 'reed', vd: 'attribute vec3 color;attribute vec2 tn;uniform float time,gust,mo;uniform vec2 wnd;varying vec3 vC;',
+
+const MAT = {};   // jeden materiál pro rákos i trsy na břehu (park432.js); dim ztmavení suchých stébel (stařina na mezích)
+export const reedMat = (patch, std, dim = 1) => MAT[dim] ??= patch(std({
+side: T.DoubleSide}), {k: dim < 1 ? 'mez' : 'reed', vd: 'attribute vec3 color;attribute vec2 tn;uniform float time,gust,mo;uniform vec2 wnd;varying vec3 vC;',
     // zdálky se stébla rozšíří, jinak by se třpytila; na jaře raší zelená, od října slámová
     v: `{vec3 o=instanceMatrix[3].xyz;float D=distance(o,cameraPosition);transformed.xz+=tn*(1.+D*(color.g>.4&&color.g<.9?.012:.035));float a=color.r*color.r*(.05+.3*gust),s=sin(time*1.5+o.x*.35+o.z*.27+color.b*2.);mat2 R=mat2(instanceMatrix[0].x,instanceMatrix[2].x,instanceMatrix[0].z,instanceMatrix[2].z);transformed.xz+=(normalize(wnd+vec2(.01,.02))*(.6+.6*s)*a)*R;
-     float g=smoothstep(3.3,4.7,mo+color.b*.4)*(1.-smoothstep(8.7,10.,mo+color.b*.5));vec3 dry=mix(vec3(.3,.235,.13),vec3(.4,.335,.215),color.b),c=mix(dry,mix(vec3(.085,.135,.035),vec3(.13,.18,.055),color.b),g);c=color.g>.9?mix(vec3(.17,.1,.05),vec3(.1,.055,.025),g):color.g>.4?mix(vec3(.34,.29,.2),vec3(.19,.15,.085),g):c;vC=c*mix(.3,1.05,smoothstep(.05,.55,color.r));}`,
-    fd: 'varying vec3 vC;', n: 'normal=normalize(vNormal);', c: 'diffuseColor.rgb=mix(vC,vec3(.8,.83,.87),snow*.35);xE=diffuseColor.rgb*lampL(.5);'});
-  return tiled(O, clump(mobile ? 11 : 17, 7), m, cells, mobile ? 75 : 150, (M, [x, y, z, s, h]) => { M.makeRotationY(s * 6.28); M.scale(new T.Vector3(1.05, h, 1.05)).setPosition(x, z, -y); }, false, 120);
+     float g=smoothstep(3.3,4.7,mo+color.b*.4)*(1.-smoothstep(8.7,10.,mo+color.b*.5));vec3 dry=mix(vec3(.3,.235,.13),vec3(.4,.335,.215),color.b),c=mix(dry,mix(vec3(.085,.135,.035),vec3(.13,.18,.055),color.b),g);c=color.g>.9?mix(vec3(.17,.1,.05),vec3(.1,.055,.025),g):color.g>.4?mix(vec3(.34,.29,.2),vec3(.19,.15,.085),g):c;vC=c*mix(.3,1.05,smoothstep(.05,.55,color.r))${dim < 1 ? `*mix(${dim.toFixed(2)},1.5,g)` : ''};}`,
+    fd: 'varying vec3 vC;', n: 'normal=normalize(vNormal);', c: `diffuseColor.rgb=mix(vC,vec3(.8,.83,.87),snow*.35);xE=diffuseColor.rgb*lampL(.5);`});
+export function reeds(O, patch, std, cells, mobile, w = 1.05, dim = 1) {   // w šířka trsu
+  const m = reedMat(patch, std, dim);
+  return tiled(O, clump(mobile ? 11 : 17, 7), m, cells, mobile ? 75 : 150, (M, [x, y, z, s, h]) => { M.makeRotationY(s * 6.28); M.scale(new T.Vector3(w, h, w)).setPosition(x, z, -y); }, false, 120);
 }
 
 // balvany vypadlé ze záhozu rozbijí rovnou čáru hladiny; u rybníků jen tu a tam

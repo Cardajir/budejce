@@ -38,7 +38,10 @@ function hipOf(B, i, big) {
   const E = across().map(([p]) => p[0] * X + p[1] * Y), j0 = E.some(u => u - u0 < 1.5), j1 = E.some(u => u1 - u < 1.5), rise = Math.min(2.8, w * (big ? .42 : .6)), ins = Math.min(w, lu / 2 - .1), a = u0 + (j0 || !big ? 0 : ins), c = u1 - (j1 || !big ? 0 : ins);
   const at = (u, v, h) => [u * X - v * Y, u * Y + v * X, h], p = at(u0, v0, 0), q = at(u1, v0, 0), r = at(u1, v1, 0), s = at(u0, v1, 0), k = at(a, vm, rise), l = at(c, vm, rise), ch = [], cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100;
   for (let m = Math.max(1, Math.round((c - a) / 9)), t = 0; t < m; t++) { const z = at(a + (c - a) * (t + .5) / m, vm + .5, 0); ch.push([cx + z[0], cy + z[1]]); }
-  return {rise, g, ch, f: [[p, q, l], [p, l, k], [r, s, k], [r, k, l], [q, r, l, c > u1 - .01], [s, p, k, a < u0 + .01]]};
+  // zeď zapuštěná pod přesah střechy se dozdí až ke krytině, jinak je nad ní vidět obloha
+  const cw = P.reduce((m, p, e) => m + p[0] * P[(e + 1) % n][1] - P[(e + 1) % n][0] * p[1], 0) < 0, up = (x, y) => Math.max(0, rise * Math.min(1 - Math.abs(y * X - x * Y - vm) / w, j0 || !big ? 1 : (x * X + y * Y - u0) / ins, j1 || !big ? 1 : (u1 - x * X - y * Y) / ins)), fill = [];
+  for (let e = 0; e < n; e++) { let p = P[e], q = P[(e + 1) % n]; const U = [p, q].map(k => k[0] * X + k[1] * Y), W = [p, q].map(k => k[1] * X - k[0] * Y), on = (k, a) => Math.abs(k[0] - a) < .25 && Math.abs(k[1] - a) < .25; if (on(U, u0) || on(U, u1) || on(W, v0) || on(W, v1)) continue; if (cw) [p, q] = [q, p]; const h = up(...p), k = up(...q), T = (z, h) => [z[0], z[1], h]; if (k > .1) fill.push([T(p, 0), T(q, 0), T(q, k), true]); if (h > .1) fill.push([T(p, 0), T(q, k), T(p, h), true]); }
+  return {rise, g, ch, f: [...fill, [p, q, l], [p, l, k], [r, s, k], [r, k, l], [q, r, l, c > u1 - .01], [s, p, k, a < u0 + .01]]};
 }
 function crossed(B, i) {
   const {b} = B, n = b.rl[B.RI[i]], o = B.RP[i], V = B.VI[i] * 3, rx = b.rv[V + 15] - b.rv[V + 12], ry = b.rv[V + 16] - b.rv[V + 13], rl = Math.hypot(rx, ry); if (rl < 100) return false; let k = 0;
@@ -71,6 +74,10 @@ export const WALL = `
    float so=h1(vec2(sd,61.));
    if(so<.38&&!shop&&fl>2.5){float y=v-g0b+.3,a=abs(y)-.17,x=vB.x/.34,d=abs(fract(x)-.5)+abs(y)/.34;float md=smoothstep(.12,.03,fw.x),pt=so<.19?step(d,.5)-step(d,.27):step(.5,fract(x+step(0.,y)*.5));vec3 dk=c*vec3(.56,.5,.45),lt=mix(c,vec3(.72,.69,.62),.6);c=mix(c,mix(mix(dk,lt,.45),mix(dk,lt,pt),md),smoothstep(fw.y,-fw.y,a));c=mix(c,lt,ln(abs(y)-.2,.022,fw.y));}
    else if(zb&&so>.72&&!shop){c=mix(c,c*mix(vec3(.72,.62,.52),vec3(.66,.7,.72),step(.86,so)),smoothstep(fw.y,-fw.y,v-g0b+.05));}
+   if(!shop){ // řasy na zateplení, stékání pod okapem, větrací mřížky a spodní pás marmolitu
+    float cw9=L/max(1.,floor(L/3.)),x9=mod(vB.x,cw9)-cw9*.5,w9=max(fw.x,fw.y),r9=length(vec2(x9-1.24,mod(v,g0b)-g0b*.86));c*=1.-.28*smoothstep(.45,.8,ns(vec2(vB.x*1.9+sd,v*.06))*.55+ns(vec2(vB.x*7.3,v*.12+sd))*.45)*smoothstep(3.5,.3,H-v);
+    if(zb){c=mix(c,c*vec3(.68,.73,.6),.5*smoothstep(.48,.8,ns(vec2(vB.x*.4+sd*3.,v*.22))*.6+ns(vec2(vB.x*1.5,v*.5+sd))*.4)*(front?.45:1.));c=mix(c,(sd<128.?vec3(.2,.185,.165):vec3(.17,.175,.18))*mix(1.,.55+.9*h1(floor(vec2(vB.x,v)*95.)),smoothstep(.02,.005,w9)),.95*smoothstep(fw.y,-fw.y,v-.62));}
+    if(h1(vec2(floor(vB.x/cw9),sd+5.))>.5){c=mix(c,vec3(.55),smoothstep(.085+w9,.085-w9,r9)*min(1.,.1/w9));c*=1.-.6*smoothstep(.06+w9,.06-w9,r9)*min(1.,.06/w9);}}
    if(!shop){float w=L/max(1.,floor(L/3.));vec2 q=vec2(mod(vB.x,w)-w*.5,v-.4);float o=bx(q,vec2(0.),vec2(.34,.15),fw)*(front?1.-step(.0,-abs(mod(floor(vB.x/w),6.)-3.)):1.);c=mix(c,mix(vec3(.05,.055,.06),vec3(.45,.44,.42),max(ln(q.x,.02,fw.x),smoothstep(.12,.13,max(abs(q.x)-.18,abs(q.y))))),o);}
   }}`;
 export const WIN = `

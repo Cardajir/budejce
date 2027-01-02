@@ -6,6 +6,8 @@ const LIP = [[.23, .24, .24], [.24, .235, .22], [.12, .095, .075], [.3, .31, .31
 
 // stejná stání vedle sebe mají jednu rovnou střechu; šikmina a výška přes tři metry u nich pocházejí z koruny stromu nad nimi
 export function level(bld) {
+  // kůlna a garáž do 45 m² se střechou nad 35°: výška v datech je koruna stromu nad ní, hřeben i okap se sníží (odhad)
+  { const b = bld.b; for (let i = 0; i < bld.N; i++) { if ((b.st[i] & 15) != 4 || b.st[i] & 16 || bld.canopy.has(i) || bld.shops.has(i)) continue; const A = bld.areaOf(i, bld.RP[i]), m = Math.sqrt(A) * 35; if (A > 45) continue; let z = 0; for (let k = 0, v = bld.VI[i] * 3 + 2; k < b.nv[i]; k++) z = Math.max(z, b.rv[v + k * 3]); if (z <= m) continue; for (let k = 0, v = bld.VI[i] * 3 + 2; k < b.nv[i]; k++) b.rv[v + k * 3] *= m * .8 / z; b.eave[i] = Math.min(b.eave[i], b.base[i] + 235 + b.seed[i] % 40); } }
   const b = bld.b, G = new Map(), L = [], seen = new Set(), key = (x, y) => Math.floor(x / 10) * 8192 + Math.floor(y / 10); for (let i = 0; i < bld.N; i++) { if ((b.st[i] & 15) != 4 || b.rl[bld.RI[i]] != 4 || bld.canopy.has(i) || bld.shops.has(i)) continue; const A = bld.areaOf(i, bld.RP[i]); if (A < 12 || A > 30) continue; const q = {i, A, x: b.c[i * 2] / 100, y: b.c[i * 2 + 1] / 100}, k = key(q.x, q.y); L.push(q); (G.get(k) || G.set(k, []).get(k)).push(q); }
   for (const q of L) {
     if (seen.has(q)) continue; const g = [q]; seen.add(q); for (const a of g) for (let p = -1; p < 2; p++) for (let r = -1; r < 2; r++) for (const c of G.get(key(a.x + p * 10, a.y + r * 10)) || []) if (!seen.has(c) && Math.abs(c.A / a.A - 1) < .06 && Math.hypot(c.x - a.x, c.y - a.y) < 4.2) { seen.add(c); g.push(c); }

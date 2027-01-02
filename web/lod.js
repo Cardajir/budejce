@@ -79,7 +79,7 @@ function* meshes(B, o, mat, gmat) {
 }
 export class Lods {
   constructor(world, mats, near) { Object.assign(this, {world, mats, near, list: [], job: null, B: bufs()}); }
-  mesh(o, B = this.B) { if (!o) for (const _ of meshes(B, o = [], this.mats.wall, this.mats.glass)); const g = new T.Group(); g.add(...o); g.matrixAutoUpdate = false; this.world.add(g); return g; }
+  mesh(o, B = this.B) { if (!o) for (const _ of meshes(B, o = [], this.mats.wall, this.mats.glass)); const g = new T.Group(); if (o.length) g.add(...o); g.matrixAutoUpdate = false; this.world.add(g); return g; }
   // hmoty domů uložené minule: hlavička s místy a velikostmi, za ní pole všech sítí
   async old() { const b = await recall('hmoty'); if (!b) { this.sv = new Map(); keep('hmoty', () => this.save()); return; } try { const n = new Uint32Array(b, 0, 1)[0]; this.mem = new Map(JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))); this.mb = b; } catch { this.mem = null; } }
   save() { const H = [], A = []; let o = 0; for (const [id, q] of this.sv) if (q) H.push([id, {...q, m: q.m.map(([w, p, u, r, l]) => [w, p, u, r, l.map(([k, a, n, N]) => { const s = [k, a.constructor.name, o, a.length, n, N]; A.push(a); o += a.byteLength; const f = -a.byteLength & 3; if (f) { A.push(new Uint8Array(f)); o += f; } return s; })])}]); this.sv = null; let h = new TextEncoder().encode(JSON.stringify(H)); const e = -h.length & 3; return [new Uint32Array([h.length + e]), h, ' '.repeat(e), ...A]; }
@@ -96,7 +96,7 @@ export class Lods {
   update(cam, reach = 1, force = false, ms = 3) {
     let ch = false, best = null, bd = 1e9; const p = cam.position, D = this.near * reach;
     for (const q of this.list) {
-      q.d = q.box.distanceToPoint(p); const on = q.d < D * (q.far.visible ? 1 : 1.12);
+      q.d = q.box.distanceToPoint(p); const on = q.d < D * (q.make.near || 1) * (q.far.visible ? 1 : 1.12);
       if (on) { q.off = 0; if (!q.hi && q.d < bd) { bd = q.d; best = q; } } else if (q.hi && ++q.off > 900) { for (const m of q.hi.children) m.geometry.dispose(); this.world.remove(q.hi); q.hi = null; q.far.visible = true; }
       if (force && on && !q.hi) { if (this.job?.q != q) { for (const k in this.B) this.B[k].n = 0; this.job = {q, done: 0}; } while (!this.part(q, 1e9)); }
       const v = on && !!q.hi; if (q.hi && q.hi.visible != v || q.far.visible == v) { if (q.hi) q.hi.visible = v; q.far.visible = !v; ch = true; }

@@ -13,7 +13,7 @@ export const PUDDLE = `float pud(vec2 p){return smoothstep(0.,.06,ns(p*.17)*.65+
 vec2 rip(vec2 p,float t){vec2 r=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?2.1:3.3)+float(k)*7.3,i=floor(q);float h=t*1.3+h1(i),a=fract(h),n=floor(h);vec2 d=fract(q)-.3-.4*vec2(h1(i+n*1.7),h1(i-n*2.3));float l=length(d);r+=d/max(l,.01)*sin((l-a*.45)*48.)*smoothstep(.08,0.,abs(l-a*.45))*(1.-a);}return r;}`;
 const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 // poloha bodu před kamerou z hloubky
-const POS = `uniform highp sampler2D tDepth;uniform mat4 iP;uniform float rev;
+const POS = `uniform highp sampler2D tDepth;uniform mat4 iP;uniform float rev,sd;
 float dep(vec2 u){return textureLod(tDepth,u,0.).r;}
 vec3 pos(vec2 u,float d){vec4 q=iP*vec4(u*2.-1.,rev>.5?d:d*2.-1.,1.);return q.xyz/q.w;}
 bool sky(float d){return rev>.5?d<1e-7:d>.9999999;}
@@ -26,12 +26,12 @@ float un(vec4 t){return dot(t.gba,vec3(1.,1./255.,1./65025.))*25.-24.;}   // zů
 vec3 nor(vec2 u,vec3 p,float d){vec2 x=vec2(px.x,0.),y=vec2(0.,px.y);float a=dep(u+x),b=dep(u-x),c=dep(u+y),e=dep(u-y);
  bool h=abs(dep(u+2.*x)-2.*a+d)<abs(dep(u-2.*x)-2.*b+d),v=abs(dep(u+2.*y)-2.*c+d)<abs(dep(u-2.*y)-2.*e+d);
  return normalize(cross(h?pos(u+x,a)-p:p-pos(u-x,b),v?pos(u+y,c)-p:p-pos(u-y,e)));}
-float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}`;
+float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))+sd);}`;
 
 class Fx extends Pass {
   constructor(cam, U, hash) {
     super(); this.cam = cam; this.level = 2; this.vol = true; this.night = U.night;
-    const u = this.u = {tDepth: {value: null}, iP: {value: new T.Matrix4()}, P: {value: new T.Matrix4()}, cW: {value: new T.Matrix4()}, rev: {value: 1}, px: {value: new T.Vector2()}, tD: {value: null}, tAO: {value: null}, dir: {value: new T.Vector2()}, ssr: {value: 1}, ao: {value: 1}, time: U.time, night: U.night, wet: U.wet, snow: U.snow, wnd: U.wnd, gust: U.gust, uRn: U.uRn, uSl: U.uSl, gP: U.gP, gC: U.gC, gN: U.gN, tH: {value: null}, hB: {value: new T.Vector3()}};
+    const u = this.u = {tDepth: {value: null}, iP: {value: new T.Matrix4()}, P: {value: new T.Matrix4()}, cW: {value: new T.Matrix4()}, rev: {value: 1}, px: {value: new T.Vector2()}, tD: {value: null}, tAO: {value: null}, dir: {value: new T.Vector2()}, ssr: {value: 1}, ao: {value: 1}, time: U.time, night: U.night, wet: U.wet, snow: U.snow, wnd: U.wnd, gust: U.gust, uRn: U.uRn, uSl: U.uSl, gP: U.gP, gC: U.gC, gN: U.gN, sd: {value: 0}, tH: {value: null}, hB: {value: new T.Vector3()}};
     const mat = (f, d = {}) => new T.ShaderMaterial({uniforms: u, vertexShader: VS, fragmentShader: `varying vec2 vUv;uniform vec2 px;${POS}${f}`, depthTest: false, depthWrite: false, defines: d});
     // vzorky houstnou ke středu, aby měly stín i nohy, sloupky a obrubníky; zblízka se s výřezem zmenší i dosah, jinak by okno házelo šmouhu přes půl zdi
     this.aoM = mat(`uniform mat4 P,cW;uniform sampler2D tH;uniform vec3 hB;
@@ -61,8 +61,8 @@ class Fx extends Pass {
         float pu=wa?(t.a<2.54?1.:clamp((t.a-2.55)/.45,0.,1.)):pud(w.xz)*smoothstep(.0,.4,wet),gl=wa?0.:(1.-pu)*wet*.6*smoothstep(170.,70.,-p.z),k=(pu+gl)*(wa?1.:1.-.8*uSl);gl/=max(k,.001);
         if(k>.02){vec3 V=normalize(p),nw=vec3(0.,1.,0.);float D=-p.z;if(wa)nw.xz=wave(w.xz,wnd,gust,time,D);if(uRn>.05)nw.xz+=rip(w.xz,time)*.16*smoothstep(38.,6.,D);// v noci se drobné vlnky ztratí, jakmile jsou menší než bod obrazu, jinak by se v nich lampy třpytily
          float ft=D*D*px.y*2./P[1][1]/max(cW[3].y-w.y,.8),nq=1.-night*smoothstep(.015,.06,ft);nw.xz+=(vec2(ns(w.xz*13.),ns(w.xz*13.+7.))-.5)*.09*gl*smoothstep(45.,8.,D)*nq;
-         vec3 n=normalize((vec4(normalize(nw),0.)*cW).xyz),r=reflect(V,n);float ry=1.;if(wa){vec3 z=mat3(cW)*r;ry=z.y=max(abs(z.y),.004);r=z*mat3(cW);}float F=.03+.97*pow(1.-max(0.,-dot(V,n)),5.),st=D*.02+.12,l=st*(wa?.7:mix(.7,.4+ign(gl_FragCoord.xy)*.6,smoothstep(70.,15.,D)*(1.-.8*night))),o=0.;vec2 h=vec2(-1.);
-         for(int i=0;i<30;i++){vec3 q=p+r*l;if(q.z>-.3)break;vec2 s=prj(q);if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)break;float e=pos(s,dep(s)).z-q.z;if(e>0.&&e<st*2.5+l*.12){float a=l-st,b=l;for(int j=0;j<5;j++){float m=(a+b)*.5;vec3 u=p+r*m;vec2 z=prj(u);if(pos(z,dep(z)).z>u.z)b=m;else a=m;}h=prj(p+r*b);break;}l+=st;st*=1.17;}
+         vec3 n=normalize((vec4(normalize(nw),0.)*cW).xyz),r=reflect(V,n);float ry=1.;if(wa){vec3 z=mat3(cW)*r;ry=z.y=max(abs(z.y),.004);r=z*mat3(cW);}float F=.03+.97*pow(1.-max(0.,-dot(V,n)),5.),st=D*(SN>30?.014:.02)+(SN>30?.08:.12),l=st*(wa?.7:mix(.7,.4+ign(gl_FragCoord.xy)*.6,smoothstep(70.,15.,D)*(1.-.8*night))),o=0.;vec2 h=vec2(-1.);
+         for(int i=0;i<SN;i++){vec3 q=p+r*l;if(q.z>-.3)break;vec2 s=prj(q);if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)break;float e=pos(s,dep(s)).z-q.z;if(e>0.&&e<st*2.5+l*.12){float a=l-st,b=l;for(int j=0;j<5;j++){float m=(a+b)*.5;vec3 u=p+r*m;vec2 z=prj(u);if(pos(z,dep(z)).z>u.z)b=m;else a=m;}h=prj(p+r*b);break;}l+=st;st*=SN>30?1.125:1.17;}
          bool ok=h.x>=0.&&!sky(dep(h));if(ok&&wa&&texture2D(tD,h).a>2.45)ok=false;
          // nízko nad obzorem stojí ve městě stromy a domy: kde je paprsek nenajde, nesmí zbýt světlé nebe (bílé čtverečky u břehu)
          if(wa&&!ok)c*=mix(1.,mix(.42,1.,smoothstep(.03,.2,ry)),pu*smoothstep(650.,250.,D)*(1.-night));
@@ -71,18 +71,18 @@ class Fx extends Pass {
        if(vK>.001||mist>.01){vec2 q=texture2D(tV,vUv).rg;q*=q;vec3 v=normalize(mat3(cW)*pos(vUv,.5));float mu=max(dot(v,sunD),0.),ph=.012+.16*pow(mu,4.)+.5*pow(mu,16.);
         c+=sunC*vK*q.r*ph*.42;c=mix(c,hz*.92+sunC*q.r*(.035+.12*ph),q.g*.85);}
        if(!sky(d))c=min(c,vec3(9.));   // jeden přepálený bod (odlesk na hraně) by záře rozmazala v kouli
-       gl_FragColor=vec4(c,1.);}`);
+       gl_FragColor=vec4(c,1.);}`, {SN: 30});
     this.all = [this.voM, this.aoM, this.blA, this.blM, this.mix]; this.q = new FullScreenQuad(this.aoM); const o2 = {type: T.UnsignedByteType, format: T.RGFormat, depthBuffer: false}; this.va = new T.WebGLRenderTarget(4, 4, o2); this.vb = new T.WebGLRenderTarget(4, 4, o2); this.vq = 2; const o4 = {type: T.UnsignedByteType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter}; this.a = new T.WebGLRenderTarget(4, 4, o4); this.b = new T.WebGLRenderTarget(4, 4, o4);
   }
   // výšky střech kolem kamery shora: kreslí se jen po větším posunu, zpočátku i častěji, protože domy teprve přibývají
   above(ren, world, x, y, H) {
     let h = 300; while (h < H * 3 && h < 1500) h *= 1.5; const B = this.u.hB.value, t = performance.now(); if (B.z == h && Math.max(Math.abs(x - B.x), Math.abs(y + B.y)) < h * .2 && (this.hn > 8 || t - this.ht < 6000)) return; this.hn = (this.hn || 0) + 1; this.ht = t;
-    if (!this.hR) { const n = this.small ? 384 : 512; this.hR = new T.WebGLRenderTarget(n, n, {type: T.HalfFloatType, format: T.RedFormat, generateMipmaps: false}); this.u.tH.value = this.hR.texture; this.hC = new T.OrthographicCamera(-1, 1, 1, -1, 1, 3000); this.hC.up.set(0, 0, -1); this.hS = new T.Scene(); this.hS.matrixWorldAutoUpdate = false; this.hS.overrideMaterial = new T.ShaderMaterial({side: T.DoubleSide, vertexShader: 'varying float h;void main(){vec4 w=modelMatrix*vec4(position,1.);h=w.y;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: 'varying float h;void main(){gl_FragColor=vec4(h,0.,0.,1.);}'}); }
+    if (!this.hR) { const n = this.small ? 384 : this.film ? 1024 : 512; this.hR = new T.WebGLRenderTarget(n, n, {type: T.HalfFloatType, format: T.RedFormat, generateMipmaps: false}); this.u.tH.value = this.hR.texture; this.hC = new T.OrthographicCamera(-1, 1, 1, -1, 1, 3000); this.hC.up.set(0, 0, -1); this.hS = new T.Scene(); this.hS.matrixWorldAutoUpdate = false; this.hS.overrideMaterial = new T.ShaderMaterial({side: T.DoubleSide, vertexShader: 'varying float h;void main(){vec4 w=modelMatrix*vec4(position,1.);h=w.y;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: 'varying float h;void main(){gl_FragColor=vec4(h,0.,0.,1.);}'}); }
     B.set(x, -y, h); const c = this.hC; c.left = c.bottom = -h; c.right = c.top = h; c.updateProjectionMatrix(); c.position.set(x, 2000, -y); c.lookAt(x, 0, -y); c.updateMatrixWorld(); this.hS.children = world.children.flatMap(m => m.isGroup && m.visible && !m.matrixAutoUpdate && m.children.length < 9 ? m.children : m).filter(m => m.isMesh && !m.isInstancedMesh && !m.isBatchedMesh && !m.geometry.isInstancedBufferGeometry && m.castShadow && m.visible); for (const m of this.hS.children) m.updateWorldMatrix(true, false);
     const o = ren.getRenderTarget(), k = ren.getClearColor(new T.Color()), al = ren.getClearAlpha(); ren.setRenderTarget(this.hR); ren.setClearColor(new T.Color(-999, 0, 0), 1); ren.clear(); ren.render(this.hS, c); ren.setRenderTarget(o); ren.setClearColor(k, al); this.hS.children = [];
   }
   // slunce se svou mapou stínů a mapa míst s ranní mlhou
-  setAir(sun, map, mobile) { this.sun = sun; this.u.tM.value = map; if (mobile) { this.small = true; this.aoM.defines.N = 8; this.aoM.defines.M = 3; this.voM.defines.VN = 9; this.aoM.needsUpdate = this.voM.needsUpdate = true; this.vq = 3; } }
+  setAir(sun, map, mobile, film) { if (film) { this.film = true; this.aoM.defines.N = 24; this.aoM.defines.M = 8; this.voM.defines.VN = 24; this.mix.defines.SN = 46; this.aoM.needsUpdate = this.voM.needsUpdate = this.mix.needsUpdate = true; this.vq = 1.5; } this.sun = sun; this.u.tM.value = map; if (mobile) { this.small = true; this.aoM.defines.N = 8; this.aoM.defines.M = 3; this.voM.defines.VN = 9; this.aoM.needsUpdate = this.voM.needsUpdate = true; this.vq = 3; } }
   // mist: mlha nad vodou 0 až 1, haze: zákal vzduchu 0 až 1
   air({mist, haze, day, hz, wind}) { const u = this.u; u.mist.value = mist; u.vK.value = day > .15 ? .3 + .8 * haze : 0; u.hz.value.copy(hz); this.wind = wind; }
   setSize(w, h) { this.w = w; this.h = h; for (const t of [this.va, this.vb]) t.setSize(Math.ceil(w / this.vq), Math.ceil(h / this.vq)); this.a.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); this.b.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }

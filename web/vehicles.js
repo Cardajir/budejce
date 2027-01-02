@@ -4,6 +4,7 @@ import {pause} from './pace.js';
 import {freeTex, part} from './mem.js';
 import {shrink} from './astc.js';
 import * as T from 'three';
+import {busTrim} from './bustrim.js';
 import {mergeGeometries, mergeVertices, toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------- MHD
@@ -98,7 +99,7 @@ function busSkin(b, k) {
     rect(0, b.L, .56, .57, 'rgba(0,0,0,.24)');
     if (!right && !b.trolley) for (let y = .62; y < 1.02; y += .055) rect(b.L - 1.9, b.L - .6, y, y + .024, '#2a090b', 255);   // větrání motoru
     for (let f = 3.7; f < b.L; f += 2.9) if (!isDoor(f) && !(f > joint[0] - .2 && f < joint[1] + .2)) rect(f, f + .1, .62, .67, '#ff9a1f');
-    { const f = right ? 2.05 : 2.2; rect(f, f + .62, lo + .01, lo + .11, '#e9e9e6', 200); g.fillStyle = '#222'; g.font = `600 ${.045 * V}px "Inter",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Dopravní podnik města', X(f + .31), Y(lo + .085)); g.fillText('České Budějovice, a. s.', X(f + .31), Y(lo + .035)); }
+    { const f = right ? 2.05 : 2.2; rect(f, f + .62, lo + .01, lo + .11, '#e9e9e6', 200); g.fillStyle = '#222'; g.font = `600 ${.045 * V}px "Inter",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(X(f + .31), 0); if (!right) g.scale(-1, 1); g.fillText('Dopravní podnik města', 0, Y(lo + .085)); g.fillText('České Budějovice, a. s.', 0, Y(lo + .035)); g.restore(); }   // levý bok má obraz zrcadlově
     for (const a of b.ax) {
       // lem podběhu; samotný otvor vyřízne shader
       const r = s4 || sor ? .7 : .64; g.fillStyle = '#0a0b0c'; m.fillStyle = '#fff'; for (const c of [g, m]) { c.beginPath(); c.ellipse(X(a), Y(.48), r * S, r * V, 0, 0, 7); c.fill(); }
@@ -267,6 +268,7 @@ function busSection(b, f0, f1, front, rear, far = false) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('buv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('em', new T.Float32BufferAttribute(E, 1)); g.computeVertexNormals(); G.push(g);
   }
   if (rear) G.push(q(.5, .2, new T.Matrix4().makeRotationY(Math.PI).setPosition(.62, 2.42, z(f1) - .025)));
+  if (!FAR) G.push(...busTrim(b, f0, f1, front, rear, {fin, UVP, z, soft, H}));
   // úsporné uložení: společné vrcholy, normály a souřadnice laku v celých číslech
   const g = mergeVertices(mergeGeometries(G.map(g => { for (const k in g.attributes) if (!['position', 'normal', 'buv', 'em'].includes(k)) g.deleteAttribute(k); return g; })), 1e-3), v = g.attributes, nr = new Int8Array(v.normal.count * 4);
   for (let i = 0; i < v.normal.count; i++) { nr[i * 4] = v.normal.getX(i) * 127; nr[i * 4 + 1] = v.normal.getY(i) * 127; nr[i * 4 + 2] = v.normal.getZ(i) * 127; }
@@ -298,8 +300,10 @@ export class BusFleet {
         v: 'vU=buv;vE=em;vI=inst;if(em>3.){float a=inst.w/.48,c=cos(a),s=sin(a);vec2 q=transformed.yz-vec2(.48,em-14.);transformed.yz=vec2(.48,em-14.)+vec2(q.x*c-q.y*s,q.x*s+q.y*c);}vP=transformed;vO=sway.w;if(em<-.5){float t=-em-1.,d=sway.z,a=d*t,x=transformed.x;vec2 q=vec2(0.,uJ.x+uJ.y)*(1.-t)*(1.-t)+vec2(0.,uJ.x)*2.*t*(1.-t)+vec2(-sin(d)*uJ.y,uJ.x-cos(d)*uJ.y)*t*t;transformed.x=q.x+x*cos(a);transformed.z=q.y-x*sin(a);}if(em<3.){transformed.y+=sway.x*transformed.z+sway.y*transformed.x;transformed.x-=sway.y*(transformed.y-.5);}\n#ifdef USE_INSTANCING\nvC=transpose(mat3(instanceMatrix))*(cameraPosition-instanceMatrix[3].xyz);\n#endif\n',
         fd: `varying vec2 vU;varying vec3 vP;flat varying float vE;flat varying vec4 vI;flat varying vec3 vC;flat varying float vO;uniform sampler2D tSkin,tDisp;uniform vec4 uB,uD,uC;uniform vec3 uS;
          // displej: vlevo číslo linky, vpravo cíl
-         vec3 disp(vec2 u,float only){float n=only>.5?1.:.24;if(u.x<n){vec2 q=vec2((mod(vI.x,4.)+clamp(only>.5?u.x*.56+.22:u.x/n*.4+.3,0.,1.))/4.,(floor(vI.x/4.)+1.-u.y)/48.);return texture2D(tDisp,q).r*uC.rgb;}
-          vec2 q=vec2((mod(vI.z,2.)+(u.x-n)/(1.-n))/2.,1./6.+(floor(vI.z/2.)+1.-u.y)*.0347222);return texture2D(tDisp,q).r*uC.rgb;}
+         vec2 dsq(vec2 u,float only){float n=only>.5?1.:.24;if(u.x<n)return vec2((mod(vI.x,4.)+clamp(only>.5?u.x*.56+.22:u.x/n*.4+.3,0.,1.))/4.,(floor(vI.x/4.)+1.-u.y)/48.);
+          return vec2((mod(vI.z,2.)+(u.x-n)/(1.-n))/2.,1./6.+(floor(vI.z/2.)+1.-u.y)*.0347222);}
+         // zblízka je vidět, že písmo skládají jednotlivé diody
+         vec3 disp(vec2 u,float only){float t=texture2D(tDisp,dsq(u,only)).r,nr=smoothstep(8.,4.,distance(vW,cameraPosition));if(nr>0.){vec2 G=only>.5?vec2(44.,18.):abs(vP.x)>1.2?vec2(130.,25.):vec2(190.,30.),g=u*G,l=fract(g)-.5;t=mix(t,(.02+1.5*smoothstep(.3,.6,textureLod(tDisp,dsq((floor(g)+.5)/G,only),1.).r))*smoothstep(.5,.28,length(l)),nr);}return t*uC.rgb;}
          // jeden sloupec sedadel ve vzdálenosti x: opěradlo, sedák, cestující; w = krytí
          vec4 seat(vec3 h,float r,float px){float k=floor(h.z/.82),u=(h.z/.82-k)*.82,e=h1(vec2(k,r+vI.x)),y=h.y;vec4 o=vec4(0.);
           if(u>.06+(y-.8)*-.12&&u<.15+(y-.8)*-.12&&y>.8&&y<1.42||u>.08&&u<.5&&y>.78&&y<.88)o=vec4(uS*(.6+.5*smoothstep(.8,1.4,y)),1.);else if(u>.2&&u<.28&&y<.8)o=vec4(.1,.1,.11,1.);
@@ -320,7 +324,7 @@ export class BusFleet {
           else xR=.5;float f=(1.-uv.x)*uB.x;if(side>.5&&abs(vP.x)>1.1){vec3 a=abs(vec3(f)-uB.yzw);float m=min(a.x,min(a.y,a.z));if(length(vec2(m,vP.y-.48))<.6)discard;}
           float gl=smoothstep(.12,.42,t.a)*smoothstep(.78,.6,t.a)*sh,li=smoothstep(.2,.08,t.a);vec3 c=t.rgb;xE=vec3(0.);
           // špína od kol a prach dole na boku
-          float bk=face*step(vP.z,0.),dr=1.+.4*wet+.5*zima.z+.2*zima.x;vec2 mq=mix(vP.zy,vP.xy,face);float mud=sh*dr*(smoothstep(mix(1.15,1.7,bk),.35,vP.y+ns(mq*vec2(3.,5.))*.35)*(.22+.2*ns(mq*vec2(1.3,7.)+vI.x*5.))+.1*bk+.09*ns(vec2(mq.x*17.+vI.x*3.,mq.y*.8))*smoothstep(3.,1.,vP.y));mud=min(mud,.75);c=mix(c,mix(vec3(.17,.155,.135),vec3(.2,.195,.185),zima.z),mud*(1.-gl*.75)*(1.-li));if(sh>.5){xR=mix(.15,.62,mud);xS=.06*(1.-mud);}
+          float bk=face*step(vP.z,0.),dr=1.+.4*wet+.5*zima.z+.2*zima.x;vec2 mq=mix(vP.zy,vP.xy,face);float mud=sh*dr*(smoothstep(mix(1.15,1.7,bk),.35,vP.y+ns(mq*vec2(3.,5.))*.35)*(.22+.2*ns(mq*vec2(1.3,7.)+vI.x*5.))+.1*bk+.09*ns(vec2(mq.x*17.+vI.x*3.,mq.y*.8))*smoothstep(3.,1.,vP.y));if(side>.5){vec3 b=vec3(f)-uB.yzw,q=smoothstep(.5,.8,b)*exp(-max(b-.6,0.)*.8);/* za koly */mud+=dr*max(q.x,max(q.y,q.z))*smoothstep(1.55,.4,vP.y+ns(vP.zy*vec2(2.,4.))*.5)*(.3+.5*ns(vP.zy*vec2(6.,3.)+vI.x));}mud=min(mud,.75);c=mix(c,mix(vec3(.17,.155,.135),vec3(.2,.195,.185),zima.z),mud*(1.-gl*.75)*(1.-li));if(sh>.5){xR=mix(.15,.62,mud);xS=.06*(1.-mud);}
           if(gl>.01){vec3 d=normalize(vP-vC);float fr=face;vec3 p=vP;if(fr<.5)p.x=sign(vP.x)*1.22;vec3 i=cabin(p,d,fr,hole);float nr=smoothstep(110.,45.,distance(vW,cameraPosition));i=mix(vec3(.17),i,nr);c=mix(c,i*mix(mix(.045,.15,hole),.02,night),gl);xE+=gl*i*vec3(1.,.95,.84)*night*mix(.42,.16,fr);xR=mix(xR,mix(.04,.7,hole),gl);xS=mix(xS,mix(.075,.02,hole),gl);}
           if(face>.5&&sh>.5&&vP.z>0.&&vU.x<.187){vec2 q=(vP.xy-vec2(-.95,uC.w))/vec2(1.9,.3);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec3 d=disp(q,0.);c=d*.2+vec3(.005);xE=d*1.5;xR=.6;xS=.02;}}
           if(vE<.1&&vE>-.5&&vP.y>2.9){float g=ns(vP.xz*9.);c*=.85+.2*g;xR=.5;}
