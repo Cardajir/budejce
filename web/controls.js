@@ -18,8 +18,8 @@ export function ground(q, zat, far) {
 
 const HELP = {
   map: ['Jak se pohybovat nad městem', [['Tažení myší', 'posouváš mapu'], ['Shift + tažení', 'otáčíš a nakláníš'], ['Pole Otáčet', 'totéž bez klávesnice, táhni za něj'], ['Kolečko', 'přiblížení k místu pod kurzorem'], ['Dvojklik', 'přiletíš blíž'], ['W A S D, šipky', 'posun, Q a E otáčí']]],
-  bike: ['Jak jezdit na kole', [['W, S', 'šlapání a brzda, se Shiftem rychleji'], ['A, D', 'zatáčení'], ['Klik na zem', 'dojedeš tam'], ['Tažení myší', 'rozhlížíš se'], ['V, B', 'pohled přes řídítka, zvonek'], ['K', 'slézt z kola']]],
-  walk: ['Jak chodit po městě', [['Klik na zem', 'dojdeš na to místo'], ['Tažení myší', 'rozhlížíš se'], ['W A S D', 'chůze, se Shiftem běh'], ['Šipky ← →', 'otáčení, kolečko udělá pár kroků'], ['M', 'rozhlížení bez držení tlačítka'], ['K', 'na kolo'], ['Esc', 'zpět na mapu']]],
+  bike: ['Jak jezdit na kole', [['W, S', 'šlapání a brzda, se Shiftem rychleji'], ['A, D', 'zatáčení'], ['Klik na zem', 'dojedeš tam'], ['Tažení myší', 'rozhlížíš se'], ['Mezerník, X', 'skok, jízda po zadním'], ['B, C', 'zvonek, ohlédnutí'], ['V, K', 'pohled zezadu, slézt z kola'], ['P, H', 'fotka, skrýt ovládání']]],
+  walk: ['Jak chodit po městě', [['Klik na zem', 'dojdeš na to místo'], ['Tažení myší', 'rozhlížíš se'], ['W A S D', 'chůze, se Shiftem běh'], ['Šipky ← →', 'otáčení, kolečko udělá pár kroků'], ['M', 'rozhlížení bez držení tlačítka'], ['K', 'na kolo'], ['P, H', 'fotka, skrýt ovládání'], ['Esc', 'zpět na mapu']]],
 };
 
 // telefon: nápověda jen při chůzi a na kole, otevře ji otazník

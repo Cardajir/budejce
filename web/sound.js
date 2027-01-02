@@ -79,7 +79,7 @@ export class Sound {
     for (let i = 0; i < n; i++) this.puff(f * rn(.7, 1.6), 2.5, t + .01 + R() * .15, .018, a * w * rn(.2, .55), .002, to); if (this.wet > .3 && this.ground != 'snow') this.puff(4200, .6, t + .02, .07, .07 * w * this.wet, .015, to);
   }
   // zvonek na kole
-  ring() { if (!this.on) return; const t = this.c.currentTime; for (const d of [0, .14]) for (const [f, a] of [[2350, .1], [3520, .05], [5900, .02]]) this.tone(f, t + d, 1.1, a, 'sine', null, this.out); }
+  ring() { if (!this.on || !this.c) { const c = this.bc ||= new AudioContext(), t = c.currentTime; c.resume?.(); for (const d of [0, .14]) for (const [f, a] of [[2350, .08], [3520, .04], [5900, .015]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(a, t + d); g.gain.exponentialRampToValueAtTime(.0001, t + d + .9); o.connect(g).connect(c.destination); o.start(t + d); o.stop(t + d + 1); } return; } const t = this.c.currentTime; for (const d of [0, .14]) for (const [f, a] of [[2350, .1], [3520, .05], [5900, .02]]) this.tone(f, t + d, 1.1, a, 'sine', null, this.out); }
   // zvon Černé věže odbije k úderů; zvuk letí 340 m/s a s dálkou ztrácí výšky
   bell(k, {a, d, p}) { const c = this.c; this.bt ||= this.strike(); const l = c.createBiquadFilter(), g = c.createGain(), n = this.pan(p), s0 = c.currentTime + .1 + d / 340; l.type = 'lowpass'; l.frequency.value = 5200 / (1 + d / 300); l.Q.value = .3; g.gain.value = a; l.connect(g).connect(n).connect(this.air); this.bells = []; for (let i = 0; i < k; i++) { const s = c.createBufferSource(); s.buffer = this.bt; s.connect(l); s.start(s0 + i * 2.3); this.bells.push([s, g]); if (i == k - 1) s.onended = () => n.disconnect(); } }
 

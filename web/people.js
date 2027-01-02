@@ -24,7 +24,7 @@ const pupils = h => Math.min(1, bell(h, 7.6, .4) + .45 * bell(h, 13.2, .9) + .25
 export class People {
   constructor(net, zat, patch, std, cap, stops) {
     this.zat = zat; this.cap = cap; this.list = []; this.R = net.roads; this.grid = new Map(); this.zeb = new Set((net.crossings || []).map(q => this.key(q[0], q[1]))); this.R.forEach((r, i) => this.reg(r[0], i));
-    this.fig = new Figures(patch, std, cap < 100); this.m = this.fig.group; this.stops = stops; const m = cap < 100; this.dogs = new Dogs(patch, std, m ? 8 : 20); this.prams = new Prams(patch, std, m ? 5 : 12); this.blob = blobs(m ? 90 : 220); this.m.add(this.dogs.mesh, this.prams.mesh, this.blob); this.sit = new Map(); this.play = new Map(); this.n = 0; this.shop = []; this.door = []; this.hour = 12;
+    this.fig = new Figures(patch, std, cap < 100); this.fig.big = cap > 200; this.m = this.fig.group; this.stops = stops; const m = cap < 100; this.dogs = new Dogs(patch, std, m ? 8 : 20); this.prams = new Prams(patch, std, m ? 5 : 12); this.blob = blobs(m ? 90 : 220); this.m.add(this.dogs.mesh, this.prams.mesh, this.blob); this.sit = new Map(); this.play = new Map(); this.n = 0; this.shop = []; this.door = []; this.hour = 12;
   }
   key(x, y) { return Math.round(x * 10) * 1e6 + Math.round(y * 10); }
   reg(p, i) { for (let q = 0; q < p.length; q += 2) { const c = Math.floor(p[q] / 100) * 1000 + Math.floor(p[q + 1] / 100); let s = this.grid.get(c); if (!s) this.grid.set(c, s = []); if (s.at(-1) !== i) s.push(i); } }
