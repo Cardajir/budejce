@@ -88,6 +88,24 @@ import t317 from './lm/t317.js';
 import t318 from './lm/t318.js';
 import t319 from './lm/t319.js';
 import t320 from './lm/t320.js';
+import u423 from './lm/u423.js';
+import u433 from './lm/u433.js';
+import u435 from './lm/u435.js';
+import u436 from './lm/u436.js';
+import u437 from './lm/u437.js';
+import u438 from './lm/u438.js';
+import u439 from './lm/u439.js';
+import u440 from './lm/u440.js';
+import u441 from './lm/u441.js';
+import u442 from './lm/u442.js';
+import u443 from './lm/u443.js';
+import u444 from './lm/u444.js';
+import u445 from './lm/u445.js';
+import u446 from './lm/u446.js';
+import u447 from './lm/u447.js';
+import u448 from './lm/u448.js';
+import u449 from './lm/u449.js';
+import u450 from './lm/u450.js';
 
 // ---------- vlakové nádraží (1908, architekt Gustav Kulhavý), podoba po opravě z roku 2024
 // osa u běží od severu k jihu podél Nádražní, d ven do ulice; dům je souměrný kolem u = 58,4
@@ -327,17 +345,19 @@ function waterTower(K, z) {
   for (const f of all(0)) { const l = F(...f), m = l / 2; K.box(m - .55, m + .55, -3, -.75, 34.6, 36.3, tb, M.WOOD); K.glass(m, 35, .7, 1, -.73, 5, .4, 2); steep(K, m - .55, m + .55, -2.6, -.7, 36.3, 39.3, .02, sl, {o: .35, kick: .5}); K.lathe(m, -1.65, 39.2, [[.05, 0], [.03, 1], [0, 1.02]], 5, tb, 8); }
 }
 
-const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], ...[jirsik, lannova3, lannova45, lannova57, lannova55, prior, solnice, masnekramy, klaster, divadlo, slavie, justice, kohinoor, arena, stadion, mercury, zelena, husova, resslova, lannuv, skuherskeho, rijna, matice, fara, vtp, campus, zsf, sumava, vltava, prazske, elektrarna, cevak, senovazne, teplarna, poliklinika, sochy, lidicka, q201, q202, q203, q204, q205, q206, q207, q208, q209, q210, q211, q212, q213, q214, q215, q216, q217, q219, q220, q221, q222, q223, q224, q225, q226, q227, q229, q230, t301, t302, t303, t304, t305, t306, t307, t308, t309, t310, t311, t312, t313, t314, t315, t316, t317, t318, t319, t320].flat()];
+const SITES = [[ST, station], [MU, museum], [RA, rabenstein], [ZP, maiden], [RU, rosary], [VT, waterTower], ...[jirsik, lannova3, lannova45, lannova57, lannova55, prior, solnice, masnekramy, klaster, divadlo, slavie, justice, kohinoor, arena, stadion, mercury, zelena, husova, resslova, lannuv, skuherskeho, rijna, matice, fara, vtp, campus, zsf, sumava, vltava, prazske, elektrarna, cevak, senovazne, teplarna, poliklinika, sochy, lidicka, q201, q202, q203, q204, q205, q206, q207, q208, q209, q210, q211, q212, q213, q214, q215, q216, q217, q219, q220, q221, q222, q223, q224, q225, q226, q227, q229, q230, t301, t302, t303, t304, t305, t306, t307, t308, t309, t310, t311, t312, t313, t314, t315, t316, t317, t318, t319, t320, u423, u433, u435, u436, u437, u438, u439, u440, u441, u442, u443, u444, u445, u446, u447, u448, u449, u450].flat()];
 export class Landmarks {
   constructor(o) {
     Object.assign(this, o); this.solids = [];
   }
   async find() {
-    const b = this.bld.b; for (const [{A, u: [ux, uy], box: [u0, u1, d0, d1], solid, flat = [], gone = []}] of SITES) {
-      await pause();
-      for (let i = 0; i < b.st.length; i++) { const x = b.c[i * 2] / 100 - A[0], y = b.c[i * 2 + 1] / 100 - A[1], u = x * ux + y * uy, d = x * uy - y * ux; if (u > u0 && u < u1 && d > d0 && d < d1) { this.bld.own.add(i); (this.bld.lm ??= new Set()).add(i); } }
+    const b = this.bld.b, G = new Map(), N = b.st.length; for (let i = 0; i < N; i++) { const k = Math.floor(b.c[i * 2] / 5e3) * 4096 + Math.floor(b.c[i * 2 + 1] / 5e3); (G.get(k) || G.set(k, []).get(k)).push(i); }
+    const inb = (x0, x1, y0, y1) => { const o = []; for (let i = Math.floor(x0 / 50); i <= Math.floor(x1 / 50); i++) for (let j = Math.floor(y0 / 50); j <= Math.floor(y1 / 50); j++) o.push(...G.get(i * 4096 + j) || []); return o.sort((a, b) => a - b); };   // domy poblíž, v pořadí jako v datech
+    for (const [{A, u: [ux, uy], box: [u0, u1, d0, d1], solid, flat = [], gone = []}] of SITES) {
+      await pause(); const X = [u0, u1].flatMap(u => [d0, d1].map(d => A[0] + u * ux + d * uy)), Y = [u0, u1].flatMap(u => [d0, d1].map(d => A[1] + u * uy - d * ux));
+      for (const i of inb(Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y))) { const x = b.c[i * 2] / 100 - A[0], y = b.c[i * 2 + 1] / 100 - A[1], u = x * ux + y * uy, d = x * uy - y * ux; if (u > u0 && u < u1 && d > d0 && d < d1) { this.bld.own.add(i); (this.bld.lm ??= new Set()).add(i); } }
       // přístavek, kterému výškopis přičetl výšku věže: nejbližší dům k [x, y] dostane výšku h a rovnou střechu; deck = nic na střeše, t druh, fl podlaží (dlouhá zeď zakrytá špatně vysokým sousedem se odkryje)
-      for (const [x, y, h, deck, t = 0, fl = 0] of flat) { let m = 9, k = -1; for (let i = 0; i < b.st.length; i++) { const d = Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y); if (d < m && !this.bld.own.has(i)) { m = d; k = i; } } if (k >= 0) { if (deck) (this.bld.deck ??= new Set()).add(k); b.eave[k] = b.base[k] + h * 100; b.st[k] = 16 | t; if (fl) { b.fl[k] = fl; for (let n = b.rl[this.bld.RI[k]], o = this.bld.RP[k], e = 0; e < n; e++) { const p = (o + e) * 2, q = (o + (e + 1) % n) * 2; if (Math.hypot(b.rp[q] - b.rp[p], b.rp[q + 1] - b.rp[p + 1]) > 2500) b.we[o + e] &= 254; } } for (let v = this.bld.VI[k]; v < this.bld.VI[k] + b.nv[k]; v++) b.rv[v * 3 + 2] = 0; } }
+      for (const [x, y, h, deck, t = 0, fl = 0] of flat) { let m = 9, k = -1; for (const i of inb(x - 9, x + 9, y - 9, y + 9)) { const d = Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y); if (d < m && !this.bld.own.has(i)) { m = d; k = i; } } if (k >= 0) { if (deck) (this.bld.deck ??= new Set()).add(k); b.eave[k] = b.base[k] + h * 100; b.st[k] = 16 | t; if (fl) { b.fl[k] = fl; for (let n = b.rl[this.bld.RI[k]], o = this.bld.RP[k], e = 0; e < n; e++) { const p = (o + e) * 2, q = (o + (e + 1) % n) * 2; if (Math.hypot(b.rp[q] - b.rp[p], b.rp[q + 1] - b.rp[p + 1]) > 2500) b.we[o + e] &= 254; } } for (let v = this.bld.VI[k]; v < this.bld.VI[k] + b.nv[k]; v++) b.rv[v * 3 + 2] = 0; } }
       // dům z mapy, který ve skutečnosti nestojí nebo se pod ním chodí: chodci nepřekáží
       for (const [x, y] of gone) for (const i of this.bld.lm || []) if (Math.hypot(b.c[i * 2] / 100 - x, b.c[i * 2 + 1] / 100 - y) < 6) b.eave[i] = b.base[i] + 50;
       // překážky pro chodce tam, kde stavba přečnívá půdorys z mapy
@@ -346,6 +366,11 @@ export class Landmarks {
   }
   *near(x, y) { for (const q of this.solids) if (Math.abs(q[0] - x) + Math.abs(q[1] - y) < 30) yield q; }
   // z dálky stojí jen hmota domů, celý dům se postaví, až je kamera na dohled (lod.js)
-  async build() { this.lod = new Lods(this.world, this.sqr.mats, 280); for (const [S, make] of SITES) await pause(), this.lod.add(make, Math.min(...S.at.map(u => this.zat(...xy(S, u, 5)))) + .12); }
-  update(cam, reach, force) { return this.lod.update(cam, reach, force); }
+  // see(x, y, r): je kruh v prvním záběru? zbytek domů postaví rest() hned po prvním obraze, nejdřív ty blízko středu záběru
+  async build(see) { this.lod = new Lods(this.world, this.sqr.mats, 280); this.wait = []; await this.lod.old(); for (const q of SITES) { const S = q[0], [u0, u1, d0, d1] = S.box, c = xy(S, (u0 + u1) / 2, (d0 + d1) / 2); if (see && !see(...c, Math.hypot(u1 - u0, d1 - d0) / 2 + 90)) this.wait.push([...c, q]); else await pause(), this.one(q); } }
+  one(q) { const [S, make] = q; this.lod.add(make, Math.min(...S.at.map(u => this.zat(...xy(S, u, 5)))) + .12, JSON.stringify([S.A, S.u, S.box, make.name])); }
+  async rest(x, y) { const d = q => Math.hypot(q[0] - x, q[1] - y); for (const q of this.wait.sort((a, b) => d(a) - d(b))) { this.one(q[2]); this.fresh = true; await pause(); } this.wait = []; this.lod.mem = this.lod.mb = this.lod.B2 = null; }
+
+  update(cam, reach, force, ms) { const f = this.fresh; this.fresh = false; return this.lod.update(cam, reach, force, ms) || f;
+ }
 }

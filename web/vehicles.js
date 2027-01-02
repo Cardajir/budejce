@@ -2,6 +2,7 @@
 // Osa z míří dopředu, pravý bok vozu je na straně -x. Rozměry jsou v metrech.
 import {pause} from './pace.js';
 import {freeTex, part} from './mem.js';
+import {shrink} from './astc.js';
 import * as T from 'three';
 import {mergeGeometries, mergeVertices, toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -173,8 +174,8 @@ function busSkin(b, k) {
   { const q = g.createLinearGradient(1360, 0, 1460, 0); q.addColorStop(0, '#9a9da0'); q.addColorStop(1, '#2b2e31'); g.fillStyle = q; g.fillRect(1328, 660, 160, 364); g.fillStyle = '#26292c'; g.fillRect(1488, 660, 120, 364); }   // měch, kapota nad čelním sklem
   const w = g.canvas.width, h = g.canvas.height, a = g.getImageData(0, 0, w, h), q = m.getImageData(0, 0, w, h).data;
   const out = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, o = ((h - 1 - y) * w + x) * 4; out[o] = a.data[i]; out[o + 1] = a.data[i + 1]; out[o + 2] = a.data[i + 2]; out[o + 3] = q[i]; }
-  const t = new T.DataTexture(out, w, h); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 8; t.needsUpdate = true;
+  { const A = new Uint32Array(a.data.buffer), Q = new Uint32Array(q.buffer), O = new Uint32Array(out.buffer); for (let y = 0; y < h; y++) for (let i = y * w, o = (h - 1 - y) * w, e = i + w; i < e; i++, o++) O[o] = A[i] & 0xffffff | Q[i] << 24; }
+  const t = new T.DataTexture(out, w, h); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; if (k < 1) shrink(t);
   return freeTex(t);
 }
 
@@ -291,7 +292,7 @@ export class BusFleet {
     });
     const px = c.getImageData(0, 0, 1024, 3072).data, on = new Uint8Array(1024 * 3072); for (let i = 0; i < on.length; i++) on[i] = px[i * 4];
     const disp = freeTex(new T.DataTexture(on, 1024, 3072, T.RedFormat)); disp.generateMipmaps = true; disp.minFilter = T.LinearMipmapLinearFilter; disp.magFilter = T.LinearFilter; disp.anisotropy = 4; disp.needsUpdate = true; cv.width = 1;
-    this.types = []; this.todo = BUS.map(b => () => {
+    this.types = []; this.fin = []; this.todo = BUS.map(b => () => {
       const skin = {value: null}, mat = patch(std({}), {
         k: 'bus', u2: {tSkin: skin, tDisp: {value: disp}, uB: {value: new T.Vector4(b.L, ...b.ax, ...(b.ax[2] ? [] : [-99]))}, uD: {value: new T.Vector4(...[0, 1, 2, 3].map(i => b.doors[i] ?? -99))}, uC: {value: new T.Vector4(...b.led, b.body == 'sor' ? 2.33 : 2.56)}, uS: {value: new T.Color(...(b.body == 'sor' ? [.36, .012, .03] : [.05, .09, .2]))}, uJ: {value: new T.Vector2(b.joint ? -b.joint[1] / 2 : 0, b.joint ? (b.joint[1] - b.joint[0]) / 2 : 1)}}, vd: 'attribute vec2 buv;attribute float em;attribute vec4 inst,sway;uniform vec2 uJ;flat varying float vO;varying vec2 vU;varying vec3 vP;flat varying float vE;flat varying vec4 vI;flat varying vec3 vC;',
         v: 'vU=buv;vE=em;vI=inst;if(em>3.){float a=inst.w/.48,c=cos(a),s=sin(a);vec2 q=transformed.yz-vec2(.48,em-14.);transformed.yz=vec2(.48,em-14.)+vec2(q.x*c-q.y*s,q.x*s+q.y*c);}vP=transformed;vO=sway.w;if(em<-.5){float t=-em-1.,d=sway.z,a=d*t,x=transformed.x;vec2 q=vec2(0.,uJ.x+uJ.y)*(1.-t)*(1.-t)+vec2(0.,uJ.x)*2.*t*(1.-t)+vec2(-sin(d)*uJ.y,uJ.x-cos(d)*uJ.y)*t*t;transformed.x=q.x+x*cos(a);transformed.z=q.y-x*sin(a);}if(em<3.){transformed.y+=sway.x*transformed.z+sway.y*transformed.x;transformed.x-=sway.y*(transformed.y-.5);}\n#ifdef USE_INSTANCING\nvC=transpose(mat3(instanceMatrix))*(cameraPosition-instanceMatrix[3].xyz);\n#endif\n',
@@ -335,7 +336,7 @@ export class BusFleet {
         const m = new T.InstancedMesh(busSection(b, ...e, far), mat, cap), [a, w] = [0, 1].map(() => new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(T.DynamicDrawUsage));
         m.geometry.setAttribute('inst', a); m.geometry.setAttribute('sway', w); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; this.group.add(m); return {m, a, w, c: (e[0] + e[1]) / 2, l: e[1] - e[0]};
       };
-      return {b, skin, parts: ends.map(e => make(e, false)), far: ends.map(e => make(e, true))};
+      const t = {b, skin, parts: ends.map(e => ({c: (e[0] + e[1]) / 2, l: e[1] - e[0]})), far: ends.map(e => make(e, true))}; ends.forEach((e, i) => this.fin.push(() => Object.assign(t.parts[i], make(e, false)))); return t;
     });
     // sběrače: tyč míří z počátku dozadu (-z) a končí kontaktní botkou, natočení ke drátu počítá main.js
     const L = POLE, tint = (g, f) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, c = new Float32Array(p.count * 3), q = new T.Color(); for (let i = 0; i < p.count; i++) q.set(f(p.getZ(i))).toArray(c, i * 3); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; };
@@ -344,12 +345,16 @@ export class BusFleet {
     this.poles = new T.InstancedMesh(pole, std({vertexColors: true, roughness: .5}), cap * 2); this.poles.frustumCulled = false; this.poles.castShadow = true; this.poles.count = 0; this.group.add(this.poles);
   }
   async build() { for (const f of this.todo) { this.types.push(f()); await pause(); } this.todo = null; }   // typy po jednom, viz pace.js
-  dress(ty) { const s = this.types[ty].skin; s.value ??= busSkin(BUS[ty], this.half); }   // polep se kreslí, až když vůz vyjede
-  begin(eye) { if (eye) this.eye.copy(eye); for (const t of this.types) for (const p of [...t.parts, ...t.far]) p.m.count = 0; this.poles.count = 0; }
+  // podrobné vozy a ostré polepy: z výšky prvního záběru nejsou vidět, proto až po něm; do té doby jezdí zjednodušené
+  async fine() { this.dist = false; for (const f of this.fin.splice(0)) { f(); await pause(); } for (const t of this.types) if (t.low) { t.low = false; const o = t.skin.value; t.skin.value = busSkin(t.b, this.half); o.dispose(); await pause(); } }
+  dress(ty) { const t = this.types[ty]; if (!t.skin.value) { t.low = !!this.dist; t.skin.value = busSkin(t.b, this.dist ? .25 : this.half); } }   // polep se kreslí, až když vůz vyjede; dist: kamera je vysoko, stačí hrubý
+  begin(eye) { if (eye) this.eye.copy(eye); for (const t of this.types) for (const p of [...t.parts, ...t.far]) if (p.m) p.m.count = 0; this.poles.count = 0; }
   put(ty, part, M, line, brake, to = '', roll = 0, sway = [0, 0, 0, 0]) {
-    this.dress(ty);
-    const e = M.elements, v = this.eye, t = this.types[ty], p = (Math.hypot(e[12] - v.x, e[13] - v.y, e[14] - v.z) < this.near ? t.parts : t.far)[part], i = p.m.count; if (i >= this.cap) return; p.m.setMatrixAt(i, M); p.a.setXYZW(i, this.lines[line] ?? 0, brake, this.dest[to] ?? 47, roll % 3.01593); p.w.setXYZW(i, ...sway); p.m.count++;
+
+    this.dress(ty); if (this.occ?.gone(M.elements[12], M.elements[14], 11, M.elements[13], 4)) return;
+    const e = M.elements, v = this.eye, t = this.types[ty], p = (Math.hypot(e[12] - v.x, e[13] - v.y, e[14] - v.z) < this.near && t.parts[part].m ? t.parts : t.far)[part], i = p.m.count;
+ if (i >= this.cap) return; p.m.setMatrixAt(i, M); p.a.setXYZW(i, this.lines[line] ?? 0, brake, this.dest[to] ?? 47, roll % 3.01593); p.w.setXYZW(i, ...sway); p.m.count++;
   }
   pole(M) { const m = this.poles; if (m.count < this.cap * 2) m.setMatrixAt(m.count++, M); }
-  end() { for (const t of this.types) for (const p of [...t.parts, ...t.far]) if (p.m.visible = p.m.count > 0) { part(p.m.instanceMatrix, p.m.count); part(p.a, p.m.count); part(p.w, p.m.count); } const m = this.poles; if (m.visible = m.count > 0) part(m.instanceMatrix, m.count); }
+  end() { for (const t of this.types) for (const p of [...t.parts, ...t.far]) if (p.m && (p.m.visible = p.m.count > 0)) { part(p.m.instanceMatrix, p.m.count); part(p.a, p.m.count); part(p.w, p.m.count); } const m = this.poles; if (m.visible = m.count > 0) part(m.instanceMatrix, m.count); }
 }

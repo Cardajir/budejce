@@ -1,6 +1,7 @@
 // Noc: mapa světla kolem kamery (lampy, výlohy, vánoční strom) a slavnostní osvětlení. Výzdobu staví xmas.js.
 // Místa lamp a obchodů jsou skutečná (OSM), jejich síla a barva jsou odhad.
 import * as T from 'three';
+import {BIKE} from './glints.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // stavby s nočním nasvícením: x, y, poloměr, výška, kam až světlo sahá (radnici, kašnu a nádraží svítí square.js)
@@ -20,6 +21,7 @@ if(!gl_FrontFacing)n=-n;
 return n/max(length(n),1e-9);}
 // barva světla podle podílu LED: oranžový sodík, teplá LED, neutrální LED
 vec3 lampC(float k){return k<.45?mix(vec3(1.,.585,.235),vec3(.98,.7,.41),k/.45):mix(vec3(.98,.7,.41),vec3(.97,.86,.71),min(1.,(k-.45)/.55));}
+${BIKE}
 vec3 lampL(float h){if(night<.01)return vec3(0.);vec3 n=wN();vec2 p=vec2(vW.x,-vW.z),o=vec2(n.x,-n.z)*2.;float u=smoothstep(.35,.75,n.y),k=1.-smoothstep(.82,.98,max(abs(p.x-locB.x),abs(p.y-locB.y))/max(locB.z,1e-3));o*=1.-u;
  float R=0.,G=0.,S=0.,fc=.7,hh=h;vec2 w=(p-bnd.xz)/(bnd.yw-bnd.xz),far=textureLod(lampMap,w,3.).rg;if(k<1.){R=G=texture2D(lampMap,(p+o-bnd.xz)/(bnd.yw-bnd.xz)).r;}
  if(k>0.){vec2 q=(p-locB.xy)/locB.z*.5+.5,e=o/locB.z*.5;vec4 a=textureLod(locMap,q+e,0.);float b=u>.99?a.g:textureLod(locMap,q-e,0.).g;
@@ -28,7 +30,7 @@ vec3 lampL(float h){if(night<.01)return vec3(0.);vec3 n=wN();vec2 p=vec2(vW.x,-v
  // odraz od osvětlených zdí a dlažby v okolí: měkký, nad lampami slábne; ve starém městě není úplná tma ani tam, kde v mapě lampa chybí
  float b=max(far.r,.36*smoothstep(430.,350.,length(p-vec2(16.,-22.))))*mix(1.,.12,smoothstep(3.,17.,hh))*mix(1.,.8,u);
  float K=far.g/max(far.r,.004),c=textureLod(lampMap,w,5.).r;   // c = světlo rozptýlené nad čtvrtí: dvory nejsou černé, pole za městem ano
- return night*(lampC(K)*mix(g,r,u)*1.04+mix(vec3(1.,.74,.5),vec3(1.,.87,.72),K)*c*.42*(.6+.4*n.y)+vec3(1.,.66,.36)*b*.72+vec3(1.,.82,.58)*S*1.6*mix(.32,1.,u)*smoothstep(3.6,.8,hh));}
+ return night*(lampC(K)*mix(g,r*(1.+.25*r),u)*1.04+mix(vec3(1.,.74,.5),vec3(1.,.87,.72),K)*c*.42*(.6+.4*n.y)+bikeL(n)+vec3(1.,.66,.36)*b*.72+vec3(1.,.82,.58)*S*2.3*mix(.32,1.,u)*smoothstep(3.6,.8,hh));}
 // reflektory zdola na věže a kostely
 vec3 floodL(){if(night<.01)return vec3(0.);vec2 p=vec2(vW.x,-vW.z);float s=0.;vec4 F[${FLOOD.length}]=vec4[${FLOOD.length}](${FLOOD.map(f => `vec4(${f.map(v => v.toFixed(1))})`)});
  for(int i=0;i<${FLOOD.length};i++){vec2 d=p-F[i].xy;if(dot(d,d)<F[i].z*F[i].z)s=mix(1.,.3,smoothstep(2.,F[i].w,vW.y))*smoothstep(-1.,5.,vW.y);}

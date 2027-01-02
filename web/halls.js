@@ -1,5 +1,6 @@
 // Velké nebytové budovy: obchody, haly, sklady, školy, nemocnice, autosalony, garáže a čerpací stanice.
 // Z mapy je druh, jméno, místo a výška (halls.json). Podoba průčelí, vchody, rampy, vzduchotechnika, stojany a stožáry jsou odhad podle druhu.
+import {whole} from './pace.js';
 import * as T from 'three';
 import {tiled, box, cyl} from './street.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -200,7 +201,7 @@ vec3 inr(vec2 q,vec2 pv,float top,float D,float r,float t){float d=min(D,pv.y>0.
     this.world.add(tiled(U, unit, m, this.cells, 1100 * d, set), tiled(F, fan, m, this.cells, 600 * d, set), tiled(S, sky, m, this.cells, 1400 * d, set, false));
   }
   // ---------- prostorové díly jedné buňky
-  near(c) {
+  *near(c) {
     const P = [], N = [], Q = [], sP = [], sN = [], sC = [], sF = [], sU = [], {bld, D, at} = this;
     const GR = [.42, .43, .44], DK = [.05, .052, .055], LG = [.62, .63, .62], CO = [.4, .39, .37];
     // rám stěny: u podél, d ven, h výška nad zemí u stěny
@@ -216,7 +217,7 @@ vec3 inr(vec2 q,vec2 pv,float top,float D,float r,float t){float d=min(D,pv.y>0.
     for (const h of c.h) {
       const {kd, s, ac, wc} = h, name = h.nm, wl = wc.map(v => v * .7), al = ac.map(v => v * .7), shops = (bld.shops.get(h.i) || []).filter(q => bld.names[q[3]] != name);
       for (const r of h.R) {
-        if (r.hid) continue; const z = h.base + r.g, H = h.top - z, L = r.L, F = frame(r.x, r.y, r.ux, r.uy, z), {bx, sign} = F, taken = [];
+        yield; if (r.hid) continue; const z = h.base + r.g, H = h.top - z, L = r.L, F = frame(r.x, r.y, r.ux, r.uy, z), {bx, sign} = F, taken = [];
         // atika nebo okap
         if (h.flat) bx(-.05, L + .05, -.32, .06, H - .1, H + .26, kd == K.STORE || kd == K.SHOP && (r.f == 1 || this.hash(s & 255, 3) < .5) ? al : kd > 3 && kd < 6 ? [.4, .42, .43] : wl.map(v => v * .75), .8); else if (L > 2) { F.quad(F.w(-.3, .45, H - .2), F.w(L + .3, .45, H - .2), F.w(L + .3, -.05, H + .08), F.w(-.3, -.05, H + .08), F.n(0, .5, .86), GR, .8); bx(-.3, L + .3, .45, .57, H - .3, H - .17, GR, .8); }
         if (kd == K.HALL || kd == K.STORE || kd == K.SCHOOL) for (let u = kd == K.SCHOOL ? 7.5 : 12; u < L - 3 && !this.mobile; u += kd == K.SCHOOL ? 15 : 24) bx(u - .06, u + .06, .01, .13, .1, H - .1, h.flat ? wl.map(v => v * .8) : GR, .8);
@@ -245,7 +246,7 @@ vec3 inr(vec2 q,vec2 pv,float top,float D,float r,float t){float d=min(D,pv.y>0.
       }
     }
     // čerpací stanice: obruba stříšky s názvem, stojany na ostrůvcích, světla v podhledu
-    for (const [x, y, a, L, W, hh, j, ni, isl] of c.f) {
+    for (const [x, y, a, L, W, hh, j, ni, isl] of c.f) { yield;
       const nm = ni >= 0 ? D.names[ni] : null, b = nm && cols(nm), bg = b ? b[0] : [.16, .3, .42], fg = b ? b[1] : [.85, .85, .82], ux = Math.cos(a), uy = Math.sin(a), z = this.zat(x, y), top = j < 0 ? z + hh : (bld.b.z[j] + bld.b.eave[j]) / 100, F = frame(x, y, ux, uy, z), H = top - z, {bx} = F;
       const side = (px, py, vx, vy, l) => { const G = frame(px, py, vx, vy, top); G.bx(-.08, l + .08, -.1, .1, -.62, .28, bg.map(v => v * .7), .8); G.bx(-.1, l + .1, -.08, .12, -.7, -.62, LG, .8); if (nm && l > 5) G.sign(nm, l / 2, .12, -.5, .62, l * .5, null, fg); };
       if (j >= 0) for (const r of this.runs(j)) side(r.x, r.y, r.ux, r.uy, r.L); else { const c4 = [[-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2]].map(([u, v]) => [x + ux * u - uy * v, y + uy * u + ux * v]); c4.forEach((p, k) => { const q = c4[(k + 1) % 4], l = Math.hypot(q[0] - p[0], q[1] - p[1]); side(...p, (q[0] - p[0]) / l, (q[1] - p[1]) / l, l); }); bx(-L / 2, L / 2, -W / 2, W / 2, H - .4, H + .05, LG, .8); }
@@ -254,20 +255,21 @@ vec3 inr(vec2 q,vec2 pv,float top,float D,float r,float t){float d=min(D,pv.y>0.
       if (!isl.length && (j < 0 || !bld.canopy.get(j)?.length)) for (const e of [-1, 1]) post(e * (L / 2 - .9), 0);
       for (const u of isl) { const g = this.zat(x + ux * u, y + uy * u) - z, l = Math.min(W * .3, 3.4); bx(u - .5, u + .5, -l, l, g - .3, g + .16, CO); post(u, 0); for (const v of l > 2.4 ? [-l * .62, l * .62] : [l * .6]) { bx(u - .24, u + .24, v - .48, v + .48, g + .16, g + 1.75, [.7, .71, .7], .8); bx(u - .27, u + .27, v - .5, v + .5, g + 1.62, g + 2.05, bg.map(v => v * .7), .8); bx(u - .25, u + .25, v - .32, v + .32, g + 1.2, g + 1.52, DK, .6); for (const e of [-1, 1]) for (let k = 0; k < 3; k++) bx(u + e * .29 - .045, u + e * .29 + .045, v - .3 + k * .26, v - .2 + k * .26, g + .72, g + 1.08, [[.05, .05, .05], [.05, .22, .09], [.08, .1, .3]][k], .8); } bx(u - .4, u + .4, l - .35, l - .1, g + .16, g + .7, [.62, .5, .06], .8); }
     }
-    for (const q of c.x || []) extra(q, frame, this.zat, n => at.use.has(n) || brand(n) ? cols(n) : null);
+    for (const q of c.x || []) yield extra(q, frame, this.zat, n => at.use.has(n) || brand(n) ? cols(n) : null);
     // stožáry s cedulí
     for (const [x, y, a, ni, hh] of c.m) { const nm = D.names[ni], b = cols(nm) || [[.12, .14, .17], [.85, .85, .82]], z = this.zat(x, y), F = frame(x, y, Math.cos(a + Math.PI / 2), Math.sin(a + Math.PI / 2), z), s = at.use.get(nm), sh = hh > 9 ? 1.9 : 1.15, ww = clamp(s[2] / at.R * sh, sh * 1.5, sh * 3.6), n = b[0].map(v => v * .7); F.bx(-.13 - ww * .3, .13 - ww * .3, -.13, .13, -.3, hh, GR, .8); F.bx(-.13 + ww * .3, .13 + ww * .3, -.13, .13, -.3, hh, GR, .8); F.bx(-ww / 2 - .12, ww / 2 + .12, -.17, .17, hh - sh - .3, hh + .1, n, .8); F.bx(-ww / 2 - .12, ww / 2 + .12, -.31, -.171, hh - sh - .3, hh + .1, n, .8); F.bx(-ww * .45, ww * .45, -.4, .4, -.4, .2, CO); for (const e of [1, -1]) F.sign(nm, 0, e > 0 ? .19 : -.33, hh - sh * .8 - .3, sh * .8, ww * .94, null, b[1], e < 0); }
-    const out = [], fin = (p, n, m, f) => { if (!p.length) return; const g = new T.BufferGeometry(), q = pack(new T.Mesh(g, m), p, .005); g.setAttribute('normal', nor4(n)); f(g); freeGeo(g); q.receiveShadow = true; q.castShadow = m == this.dm; out.push(q); }, U8 = (g, k, a) => g.setAttribute(k, new T.BufferAttribute(new Uint8Array(a.map(v => clamp(v * 255 + .5, 0, 255))), 4, true));
-    fin(P, N, this.dm, g => U8(g, 'color', Q)); fin(sP, sN, this.sm, g => { U8(g, 'color', sC); U8(g, 'fgc', sF); g.setAttribute('suv', new T.BufferAttribute(new Uint16Array(sU.map(v => Math.round(clamp(v, 0, 1) * 65535))), 2, true)); }); return out;
+    yield; const out = [], fin = (p, n, m, f) => { if (!p.length) return; const g = new T.BufferGeometry(), q = pack(new T.Mesh(g, m), p, .005); g.setAttribute('normal', nor4(n)); f(g); freeGeo(g); q.receiveShadow = true; q.castShadow = m == this.dm; out.push(q); }, U8 = (g, k, a) => g.setAttribute(k, new T.BufferAttribute(new Uint8Array(a.map(v => clamp(v * 255 + .5, 0, 255))), 4, true));
+    fin(P, N, this.dm, g => U8(g, 'color', Q)); yield; fin(sP, sN, this.sm, g => { U8(g, 'color', sC); U8(g, 'fgc', sF); g.setAttribute('suv', new T.BufferAttribute(new Uint16Array(sU.map(v => Math.round(clamp(v, 0, 1) * 65535))), 2, true)); }); return out;
   }
   hash(s, k) { const f = Math.fround, fr = x => f(x - Math.floor(x)), c = f(45.32); let x = fr(f(s * f(123.34))), y = fr(f(k * f(456.21))); const d = f(f(x * f(x + c)) + f(y * f(y + c))); return fr(f(f(x + d) * f(y + d))); }   // h1(vec2(s, k)) ze shaderu; bez zaokrouhlení na 32 bitů by vyšlo jiné číslo než na kartě
 }
 // díly buňky vzniknou, až je na dohled, a po čase mimo dohled se uvolní
 class Near {
   constructor(o, c, x, z, d) { Object.assign(this, {o, c, x, z, d, m: null, off: 0}); }
+  *steps() { const l = yield* this.o.near(this.c); for (const m of l) { m.visible = false; this.o.world.add(m); } this.m = l; }
   show(on) {
     if (this.c.re) { this.c.re = 0; for (const m of this.m || []) { this.o.world.remove(m); m.geometry.dispose(); } this.m = null; }   // přibylo vybavení, díly se postaví znovu
-    if (on) { this.off = 0; if (!this.m) { this.m = this.o.near(this.c); for (const m of this.m) this.o.world.add(m); } for (const m of this.m) m.visible = true; }
+    if (on) { this.off = 0; if (!this.m) whole(this.steps()); for (const m of this.m) m.visible = true; }
     else if (this.m) { for (const m of this.m) m.visible = false; if (++this.off > 900) { for (const m of this.m) { this.o.world.remove(m); m.geometry.dispose(); } this.m = null; } }
   }
 }

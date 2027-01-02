@@ -2,8 +2,7 @@
 // Obojí vzniká ze stejné funkce domu. Celý dům se staví po kouscích: funkce běží znovu a znovu a hotové díly přeskočí.
 import * as T from 'three';
 import {Kit} from './kit.js';
-import {pack, freeGeo} from './mem.js';
-
+import {pack, freeGeo, weld} from './mem.js';import {recall, keep} from './stash.js';
 const OPS = ['box', 'prism', 'lathe', 'ball', 'limb', 'quad', 'tri', 'glass'], STOP = {}, now = () => performance.now();
 // pole, do kterých se staví; sdílená, protože se staví vždy jen jeden dům
 class Buf {
@@ -19,11 +18,11 @@ class Out extends Kit {
   constructor(B) { super(); this.B = B; this.i = 0; }
   emit(a, b, c, n, col, k) {
     const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], p = c[0] - a[0], q = c[1] - a[1], r = c[2] - a[2], m = Array.isArray(n[0]) ? n : [n, n, n], g = m[0], s = (y * r - z * q) * g[0] + (z * p - x * r) * g[1] + (x * q - y * p) * g[2], {P, N, C} = this.B; C.need(12);
-    for (let j = 0; j < 3; j++) { const i = s < 0 && j ? 3 - j : j, v = i ? i < 2 ? b : c : a, w = m[i]; put(P, v, N); N.a[N.n] = by(w[0]); N.a[N.n + 1] = by(w[1]); N.a[N.n + 2] = by(w[2]); N.n += 4; C.a[C.n++] = co(col[0]); C.a[C.n++] = co(col[1]); C.a[C.n++] = co(col[2]); C.a[C.n++] = k || 0; }
+    for (let j = 0; j < 3; j++) { const i = s < 0 && j ? 3 - j : j, v = i ? i < 2 ? b : c : a, w = m[i]; put(P, v, N); N.a[N.n] = by(w[0]); N.a[N.n + 1] = by(w[1]); N.a[N.n + 2] = by(w[2]); N.a[N.n + 3] = 0; N.n += 4; C.a[C.n++] = co(col[0]); C.a[C.n++] = co(col[1]); C.a[C.n++] = co(col[2]); C.a[C.n++] = k || 0; }
   }
   pane(u, h0, w, h, d, type = 0, seed = this.i * .618 % 1, mull = 1, kd = 0) {
     const n = this.n(0, 1, 0), {gP, gN, gU, gI} = this.B; gU.need(24); gI.need(24);
-    for (const i of [0, 1, 2, 0, 2, 3]) { const x = i == 0 || i == 3 ? -w / 2 : w / 2, y = i < 2 ? -h / 2 : h / 2; put(gP, this.w(u + x, d, h0 + h / 2 + y), gN); for (const v of n) gN.a[gN.n++] = by(v); gN.n++; gU.a.set([x, y, w / 2, h / 2], gU.n); gU.n += 4; gI.a.set([seed * 255, type, mull, kd], gI.n); gI.n += 4; }
+    for (const i of [0, 1, 2, 0, 2, 3]) { const x = i == 0 || i == 3 ? -w / 2 : w / 2, y = i < 2 ? -h / 2 : h / 2; put(gP, this.w(u + x, d, h0 + h / 2 + y), gN); for (const v of n) gN.a[gN.n++] = by(v); gN.a[gN.n++] = 0; gU.a.set([x, y, w / 2, h / 2], gU.n); gU.n += 4; gI.a.set([seed * 255, type, mull, kd], gI.n); gI.n += 4; }
   }
 }
 // celý dům: přeskočí hotové díly a po vypršení času se zastaví
@@ -74,14 +73,23 @@ for (const m of OPS) { const f = Far.prototype[m]; Far.prototype[m] = function (
 // sítě z naplněných polí, po krocích
 function* meshes(B, o, mat, gmat) {
   for (const [P, N, m, rest] of [[B.P, B.N, mat, [['color', B.C, 4, true]]], [B.gP, B.gN, gmat, [['wu', B.gU, 4, false], ['wi', B.gI, 4, false]]]]) {
-    if (!P.n) continue; const g = new T.BufferGeometry(), h = new T.Mesh(g, m); pack(h, P.get(), .002); yield; g.setAttribute('normal', new T.BufferAttribute(N.get().slice(), 4, true)); for (const [k, b, n, u] of rest) g.setAttribute(k, new T.BufferAttribute(b.get().slice(), n, u)); freeGeo(g); h.matrixAutoUpdate = false; h.receiveShadow = true; h.castShadow = m == mat; o.push(h); yield;
+    if (!P.n) continue; const g = new T.BufferGeometry(), h = new T.Mesh(g, m); pack(h, P.get(), .002); yield; g.setAttribute('normal', new T.BufferAttribute(N.get().slice(), 4, true)); for (const [k, b, n, u] of rest) g.setAttribute(k, new T.BufferAttribute(b.get().slice(), n, u)); for (const [q] of yield* weld(g)) { const l = new T.Mesh(freeGeo(q), m); l.position.copy(h.position); l.scale.copy(h.scale); l.updateMatrix(); l.matrixAutoUpdate = false; l.receiveShadow = true; l.castShadow = m == mat; o.push(l); } yield;
   }
   for (const k in B) B[k].n = 0;
 }
 export class Lods {
   constructor(world, mats, near) { Object.assign(this, {world, mats, near, list: [], job: null, B: bufs()}); }
-  mesh(o) { if (!o) for (const _ of meshes(this.B, o = [], this.mats.wall, this.mats.glass)); const g = new T.Group(); g.add(...o); g.matrixAutoUpdate = false; this.world.add(g); return g; }
-  add(make, z) { const K = new Far(this.B); make(K, z); K.in = true; K.close(); const far = this.mesh(), b = new T.Box3(), s = new T.Sphere(); for (const m of far.children) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrix)); } b.getBoundingSphere(s); this.list.push({make, z, far, hi: null, off: 0, c: s.center, r: s.radius, box: b}); }
+  mesh(o, B = this.B) { if (!o) for (const _ of meshes(B, o = [], this.mats.wall, this.mats.glass)); const g = new T.Group(); g.add(...o); g.matrixAutoUpdate = false; this.world.add(g); return g; }
+  // hmoty domů uložené minule: hlavička s místy a velikostmi, za ní pole všech sítí
+  async old() { const b = await recall('hmoty'); if (!b) { this.sv = new Map(); keep('hmoty', () => this.save()); return; } try { const n = new Uint32Array(b, 0, 1)[0]; this.mem = new Map(JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))); this.mb = b; } catch { this.mem = null; } }
+  save() { const H = [], A = []; let o = 0; for (const [id, q] of this.sv) if (q) H.push([id, {...q, m: q.m.map(([w, p, u, r, l]) => [w, p, u, r, l.map(([k, a, n, N]) => { const s = [k, a.constructor.name, o, a.length, n, N]; A.push(a); o += a.byteLength; const f = -a.byteLength & 3; if (f) { A.push(new Uint8Array(f)); o += f; } return s; })])}]); this.sv = null; let h = new TextEncoder().encode(JSON.stringify(H)); const e = -h.length & 3; return [new Uint32Array([h.length + e]), h, ' '.repeat(e), ...A]; }
+  back(q) {
+    const C = {Int16Array, Int8Array, Uint8Array, Float32Array}, o = q.m.map(([w, p, u, r, l]) => { const g = new T.BufferGeometry(), m = new T.Mesh(g, w ? this.mats.wall : this.mats.glass); for (const [k, c, s, n, i, N] of l) g.setAttribute(k, new T.BufferAttribute(new C[c](this.mb, this.b0 + s, n).slice(), i, N)); g.boundingSphere = new T.Sphere(new T.Vector3(), r); freeGeo(g); m.position.set(...p); m.scale.setScalar(u); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !!w; return m; });
+    return this.mesh(o);
+  }
+  // id: místo a jméno domu, podle něj se najde uložená hmota; platí jen pro stejnou výšku země
+  add(make, z, id) { const u = this.mem?.get(id); if (u && u.z == z) try { this.b0 ??= 4 + new Uint32Array(this.mb, 0, 1)[0]; const b = new T.Box3(new T.Vector3(...u.b[0]), new T.Vector3(...u.b[1])), s = new T.Sphere(); b.getBoundingSphere(s); this.list.push({make, z, far: this.back(u), hi: null, off: 0, c: s.center, r: s.radius, box: b}); return; } catch { this.mem = null; }   // poškozené uložení: spočítat znovu
+    const B = this.job ? this.B2 ??= bufs() : this.B, K = new Far(B); /* rozestavěný dům zblízka má svá pole */make(K, z); K.in = true; K.close(); const far = this.mesh(null, B), b = new T.Box3(), s = new T.Sphere(); for (const m of far.children) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrix)); } b.getBoundingSphere(s); this.list.push({make, z, far, hi: null, off: 0, c: s.center, r: s.radius, box: b}); if (this.sv && id) this.sv.set(id, this.sv.has(id) ? null : {z, b: [b.min.toArray(), b.max.toArray()], m: far.children.map(m => [+(m.material == this.mats.wall), m.position.toArray(), m.scale.x, m.geometry.boundingSphere.radius, Object.entries(m.geometry.attributes).map(([k, a]) => [k, a.array, a.itemSize, a.normalized])])}); }
   // kousek stavby domu q; vrátí true, když je hotový
   part(q, ms) { const j = this.job, K = new Near(this.B, j.done, now() + ms); if (!j.all) { try { q.make(K, q.z); j.all = meshes(this.B, j.out = [], this.mats.wall, this.mats.glass); } catch (e) { if (e !== STOP) throw e; j.done = K.i - 1; } return false; } if (!j.all.next().done) return false; q.hi = this.mesh(j.out); q.hi.visible = false; this.job = null; return true; }
   // podle kamery vybere podobu domů a staví nejvýš ms na snímek; vrátí true, když se má překreslit stín

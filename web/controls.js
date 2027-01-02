@@ -18,14 +18,14 @@ export function ground(q, zat, far) {
 
 const HELP = {
   map: ['Jak se pohybovat nad městem', [['Tažení myší', 'posouváš mapu'], ['Shift + tažení', 'otáčíš a nakláníš'], ['Pole Otáčet', 'totéž bez klávesnice, táhni za něj'], ['Kolečko', 'přiblížení k místu pod kurzorem'], ['Dvojklik', 'přiletíš blíž'], ['W A S D, šipky', 'posun, Q a E otáčí']]],
-  bike: ['Jak jezdit na kole', [['W, S', 'šlapání a brzda, se Shiftem rychleji'], ['A, D', 'zatáčení'], ['Klik na zem', 'dojedeš tam'], ['Tažení myší', 'rozhlížíš se'], ['Mezerník, X', 'skok, jízda po zadním'], ['B, C', 'zvonek, ohlédnutí'], ['V, K', 'pohled zezadu, slézt z kola'], ['P, H', 'fotka, skrýt ovládání']]],
-  walk: ['Jak chodit po městě', [['Klik na zem', 'dojdeš na to místo'], ['Tažení myší', 'rozhlížíš se'], ['W A S D', 'chůze, se Shiftem běh'], ['Šipky ← →', 'otáčení, kolečko udělá pár kroků'], ['M', 'rozhlížení bez držení tlačítka'], ['K', 'na kolo'], ['P, H', 'fotka, skrýt ovládání'], ['Esc', 'zpět na mapu']]],
+  bike: ['Jak jezdit na kole', [['W, S', 'šlapání a brzda, se Shiftem rychleji'], ['A, D', 'zatáčení'], ['Klik na zem', 'dojedeš tam'], ['Tažení myší', 'rozhlížíš se'], ['Mezerník, X', 'skok, jízda po zadním'], ['B, C', 'zvonek, ohlédnutí'], ['V, K', 'pohled zezadu, slézt z kola'], ['N', 'velká mapa'], ['P, H', 'fotka, skrýt ovládání'], ['Pohyb myší', 'ukáže tlačítka, když zmizí']]],
+  walk: ['Jak chodit po městě', [['Klik na zem', 'dojdeš na to místo'], ['Tažení myší', 'rozhlížíš se'], ['W A S D', 'chůze, se Shiftem běh'], ['Šipky ← →', 'otáčení, kolečko udělá pár kroků'], ['M', 'rozhlížení bez držení tlačítka'], ['K', 'na kolo'], ['N', 'velká mapa'], ['P, H', 'fotka, skrýt ovládání'], ['Pohyb myší', 'ukáže tlačítka, když zmizí'], ['Esc', 'zpět na mapu']]],
 };
 
 // telefon: nápověda jen při chůzi a na kole, otevře ji otazník
 const TOUCH = {
-  walk: ['Jak chodit po městě', [['Kolečko vlevo', 'chůze, čím dál ho vytáhneš, tím rychleji'], ['Ťuknutí na zem', 'dojdeš na to místo'], ['Tažení po obraze', 'rozhlížíš se'], ['Zastávka', 'u stojícího vozu se objeví Nastoupit']]],
-  bike: ['Jak jezdit na kole', [['Kolečko nahoru', 'šlapeš'], ['Kolečko dolů', 'brzdíš'], ['Kolečko do stran', 'zatáčíš'], ['Ťuknutí na zem', 'dojedeš tam'], ['Tažení po obraze', 'rozhlížíš se']]],
+  walk: ['Jak chodit po městě', [['Kolečko vlevo', 'chůze, čím dál ho vytáhneš, tím rychleji'], ['Ťuknutí na zem', 'dojdeš na to místo'], ['Tažení po obraze', 'rozhlížíš se'], ['Ťuknutí na mapku', 'velká mapa města'], ['Zastávka', 'u stojícího vozu se objeví Nastoupit']]],
+  bike: ['Jak jezdit na kole', [['Drž prst na obraze', 'šlapeš'], ['Posun do stran', 'zatáčíš'], ['Posun nahoru', 'jedeš rychleji'], ['Posun dolů', 'brzdíš, ve stoje couváš'], ['Ťuknutí na zem', 'dojedeš tam'], ['Druhý prst', 'rozhlížíš se, ve stoje polož dva naráz'], ['Víc', 'hledání, počasí, čas a návrat na mapu'], ['Ťuknutí na mapku', 'velká mapa města']]],
 };
 
 export class Nav {
@@ -45,14 +45,14 @@ export class Nav {
     for (const b of $('pad').querySelectorAll('[data-a]')) { const a = b.dataset.a; b.addEventListener('pointerdown', e => { if (e.button) return; this.stop(); this.hold = a; }); b.onclick = e => { if (!e.detail) { this.stop(); this.step(a, .3); } }; }
     const s = $('spin'); let q = null; s.addEventListener('pointerdown', e => { if (e.button) return; this.stop(); s.setPointerCapture(e.pointerId); q = [e.clientX, e.clientY]; }); s.addEventListener('pointermove', e => { if (!q) return; this.orbit(-(e.clientX - q[0]) * .008, -(e.clientY - q[1]) * .006); q = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) s.addEventListener(n, () => { q = null; });
     for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { this.hold = null; });
-    $('tilt').onclick = () => this.tilt(); $('ask').onclick = () => this.toggle(); $('hx').onclick = () => this.toggle(false); $('ask2').onclick = () => this.toggle(true); this.mode('map');
+    $('tilt').onclick = () => this.tilt(); $('ask').onclick = () => this.toggle(); $('hx').onclick = () => this.toggle(false); $('ask2').onclick = () => this.toggle(); this.mode('map');
   }
   // sbalená nápověda si pamatuje, že ji už člověk nechce, zvlášť pro mapu a pro chůzi
   get closed() { try { return JSON.parse(localStorage.getItem('napoveda2') || '{}'); } catch { return {}; } }
-  mode(m) { if (!FINE) { if (TOUCH[m]) this.fill(TOUCH[m]); return this.show(false); } this.m = m; this.keys = {}; this.z = 0; this.hold = null; this.fill(HELP[m]); this.show(!this.closed[m]); }
+  mode(m) { if (!FINE) { if (TOUCH[m]) this.fill(TOUCH[m]); return this.show(false); } this.m = m; this.keys = {}; this.z = 0; this.hold = null; this.fill(HELP[m]); delete $('help').dataset.keep; this.show(!this.closed[m]); }
   fill([h, l]) { $('hh').textContent = h; $('hl').replaceChildren(...l.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; })); }
-  show(v) { $('help').hidden = !v; $('ask').setAttribute('aria-expanded', v); $('ask2').hidden = v; }
-  toggle(v = $('help').hidden) { this.show(v); try { localStorage.setItem('napoveda2', JSON.stringify({...this.closed, [this.m]: !v})); } catch {} }
+  show(v) { $('help').hidden = !v; $('ask').setAttribute('aria-expanded', v); $('ask2').setAttribute('aria-expanded', v); $('ask2').hidden = v; }
+  toggle(v = $('help').hidden) { this.show(v); v ? $('help').dataset.keep = 1 : delete $('help').dataset.keep; try { localStorage.setItem('napoveda2', JSON.stringify({...this.closed, [this.m]: !v})); } catch {} }
   // přiblížení k bodu pod kurzorem; na obloze se přibližuje střed obrazu
   zoom(a, x, y) { this.stop(); const d = this.cam.position.distanceTo(this.ctl.target); if (x != null && (!this.p || Math.abs(this.z) < .02 || Math.hypot(x - this.mx, y - this.my) > 8)) { this.p = ground(ray(this.cam, this.dom, x, y), this.zat, d * 4); this.mx = x; this.my = y; } if (x == null) this.p = null; this.z = clamp(this.z + a, -1.6, 1.6); }
   orbit(az, pol) { const {cam, ctl} = this, d = cam.position.clone().sub(ctl.target), s = new T.Spherical().setFromVector3(d); s.theta += az; s.phi = clamp(s.phi + pol, .02, ctl.maxPolarAngle); cam.position.setFromSpherical(s).add(ctl.target); }

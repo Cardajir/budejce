@@ -39,13 +39,14 @@ export class River {
   flow(x, y) { let m = 1e9, r = null; for (const s of this.F.get(Math.floor(x / 60) * 4096 + Math.floor(y / 60)) || []) { const dx = s[2] - s[0], dy = s[3] - s[1], l = dx * dx + dy * dy || 1, t = clamp(((x - s[0]) * dx + (y - s[1]) * dy) / l, 0, 1), d = Math.hypot(x - s[0] - dx * t, y - s[1] - dy * t); if (d < m) { m = d; const q = Math.sqrt(l); r = [dx / q, dy / q, s[4], lerp(s[5], s[6], t)]; } } return r ? [r[0], r[1], r[2] * (1 - sst(45, 62, m)), m, r[3]] : [0, 0, 0, 99, 0]; }
 
   async surface(patch, std) {
-    const p = this.W.p, P = [], F = [], put = (x, y) => { const f = this.flow(x, y), o = this.foam(x, y), v = Math.min(1, f[2] * (1 + 2.5 * o)); P.push(x, this.level(x, y) ?? this.zat(x, y) - 1.1, -y); F.push(f[0] * v * 127, -f[1] * v * 127, o * 127, 0); };
+    const p = this.W.p, P = [], F = [], at = (x, y) => { const f = this.flow(x, y), o = this.foam(x, y), v = Math.min(1, f[2] * (1 + 2.5 * o)); return [x, this.level(x, y) ?? this.zat(x, y) - 1.1, -y, f[0] * v * 127, -f[1] * v * 127, o * 127]; }, put = q => { P.push(q[0], q[1], q[2]); F.push(q[3], q[4], q[5], 0); }, SAME = new Map();
     for (let i = 0; i < p.length; i += 6) {
       if (i % 600 == 0) await pause();
       const q = [0, 1, 2].map(k => [p[i + k * 2] / 100, p[i + k * 2 + 1] / 100]), cx = (q[0][0] + q[1][0] + q[2][0]) / 3, cy = (q[0][1] + q[1][1] + q[2][1]) / 3, w = this.near(cx, cy), a = w && this.at(w, cx, cy); let n = 1;
       if (a && a[2] < w.far + 14 && a[1] < 20) { const e = Math.max(...q.map((v, k) => Math.hypot(v[0] - q[(k + 1) % 3][0], v[1] - q[(k + 1) % 3][1]))); n = Math.ceil(e / (a[2] < 18 + w.run ? 2 : 5)); }
       if (rapid(cx, cy) > 0) n = Math.max(n, Math.ceil(Math.max(...q.map((v, k) => Math.hypot(v[0] - q[(k + 1) % 3][0], v[1] - q[(k + 1) % 3][1]))) / 2));
-      const X = (u, v) => put(q[0][0] + (q[1][0] - q[0][0]) * u / n + (q[2][0] - q[0][0]) * v / n, q[0][1] + (q[1][1] - q[0][1]) * u / n + (q[2][1] - q[0][1]) * v / n);
+      if (n == 1) { for (let k = 0; k < 3; k++) { const e = p[i + k * 2] * 4194304 + p[i + k * 2 + 1]; let r = SAME.get(e); if (!r) SAME.set(e, r = at(...q[k])); put(r); } continue; }
+      const L = [], X = (u, v) => put(L[u * (n + 1) + v] ??= at(q[0][0] + (q[1][0] - q[0][0]) * u / n + (q[2][0] - q[0][0]) * v / n, q[0][1] + (q[1][1] - q[0][1]) * u / n + (q[2][1] - q[0][1]) * v / n));
       for (let u = 0; u < n; u++) for (let v = 0; v < n - u; v++) { X(u, v); X(u + 1, v); X(u, v + 1); if (u + v < n - 1) { X(u + 1, v); X(u + 1, v + 1); X(u, v + 1); } }
     }
     const R = blocks(2500, [P, 3], [F, 4]);

@@ -6,8 +6,8 @@ import {pause} from './pace.js';
 import * as T from 'three';
 import {ahead} from './lean.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {nor4, freeGeo, freeTex} from './mem.js';
-import {streetHalf} from './lanes.js';
+import {nor4, freeGeo, freeTex} from './mem.js';import {boxOf} from './occ.js';
+import {streetHalf} from './lanes.js';import {recall, keep} from './stash.js';
 import {drawSpruce, drawTop, drawPine, drawThuja, drawTwig, drawSpray, spruceTree, pineTree, thujaTree, skirt, CONK, CONL, CONA, CONC, conV} from './conifer.js';
 
 const S = 512;
@@ -49,12 +49,17 @@ function leaves(g, cx, cy, rx, up, dn, n, r) {
 }
 
 async function atlas() {
-  const out = new Uint8Array(S * S * 24);
-  const put = (cx, cy, bare, leaf, enc) => {
-    const b = bare.getImageData(0, 0, S, S).data, l = leaf.getImageData(0, 0, S, S).data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const i = (y * S + x) * 4, o = ((cy * S + S - 1 - y) * S * 3 + cx * S + x) * 4;
-      out[o] = enc ? b[i] * b[i + 3] / 255 : b[i + 3]; out[o + 1] = l[i + 3]; out[o + 2] = l[i + 3] ? l[i] : 150; out[o + 3] = 255;
+  const old = await recall('koruny'), out = old?.byteLength == S * S * 24 + 4 ? new Uint8Array(old, 0, S * S * 24) : new Uint8Array(S * S * 24); if (out.buffer == old) seed = new Uint32Array(old, S * S * 24)[0]; else await crowns(out), keep('koruny', (q => () => [out, q])(new Uint32Array([seed])));
+  const t = new T.DataTexture(out, S * 3, S * 2);
+  t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 4;
+  t.needsUpdate = true;
+  return freeTex(t);
+}
+async function crowns(out) {
+  const O = new Uint32Array(out.buffer), px = g => new Uint32Array(g.getImageData(0, 0, S, S).data.buffer), put = (cx, cy, bare, leaf, enc) => {
+    const b = px(bare), l = px(leaf);
+    for (let y = 0; y < S; y++) for (let i = y * S, e = i + S, o = (cy * S + S - 1 - y) * S * 3 + cx * S; i < e; i++, o++) {
+      const v = b[i], w = l[i], a = w >>> 24; O[o] = (enc ? (v & 255) * (v >>> 24) / 255 | 0 : v >>> 24) | a << 8 | (a ? w & 255 : 150) << 16 | 0xff000000;
     }
   };
   // celý listnáč z boku
@@ -86,10 +91,6 @@ async function atlas() {
   // borovice, v R túje
   b = sheet(); l = sheet(); drawPine(l); drawThuja(b);
   put(2, 1, b, l, 1);
-  const t = new T.DataTexture(out, S * 3, S * 2);
-  t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 4;
-  t.needsUpdate = true;
-  return freeTex(t);
 }
 
 // Obdélník s výřezem atlasu; normály míří od středu koruny, aby se světlo lilo přes celý strom.
@@ -243,7 +244,7 @@ export class NearTrees {
     const l = []; if (!far) for (const c of this.cells) { const [x0, z0, x1, z1] = c.box; if (x < x0 - this.R || x > x1 + this.R || z < z0 - this.R || z > z1 + this.R) continue; const a = c.hi.instanceMatrix.array; for (let i = 0; i < c.hi.count; i++) { const d = Math.hypot(a[i * 16 + 12] - x, a[i * 16 + 14] - z); if (d < this.R) l.push([d, c, i]); } }
     l.sort((a, b) => a[0] - b[0]); const n = this.m.map(() => 0), M = new T.Matrix4(), O = new Float32Array(16);
     for (const [, c, i] of l.slice(0, this.max)) { const a = c.hi.instanceMatrix.array, s = a.slice(i * 16, i * 16 + 16), k = kindAt(s[12]); this.m[k].setMatrixAt(n[k]++, M.fromArray(s)); this.hid.push([c.hi, i, s]); O[12] = s[12]; O[13] = -999; O[14] = s[14]; O[15] = 1; a.set(O, i * 16); touch.add(c.hi); }
-    for (const m of touch) m.instanceMatrix.needsUpdate = true; this.m.forEach((m, k) => { m.count = m.all = m.see = n[k]; m.instanceMatrix.needsUpdate = true; }); return true;
+    for (const m of touch) m.instanceMatrix.needsUpdate = true; this.m.forEach((m, k) => { m.count = m.all = m.see = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; }); this.pits?.update(this.hid); return true;
   }
   // stromy v záběru dopředu, ostatní se kreslí jen do stínu
   front() { for (const m of this.m) if (m.all) m.see = ahead(m, m.all); }
@@ -265,6 +266,10 @@ export async function plantTrees({world, cells, patch, std, U, zat, decks, t, ex
   const put = (px, py, s, sp, h, r, wood) => { let x = px / 10, y = py / 10; if (sp > 7 || decks.on(x, y, 1)) return; if (sp > 5 && Math.abs(x + 5) < 72 && y < -226 && y > -300) sp = 0; /* nábřeží u Malše: jen listnáče */ { const o = inRoad(x, y); if (o) { if (inRoad(...o)) return; [x, y] = o.map(v => Math.round(v * 10) / 10); } } if (sp == 6) { const u = Math.abs(px * 13 + py * 7 + s * 3) % 100; sp = h < 8 && !wood && u < 60 ? 8 : h > 13 && u > 92 ? 9 : 6; } const q = ((x - X0) / TS | 0) + W * ((y - Y0) / TS | 0); (m.get(q) || m.set(q, [[], []]).get(q))[sp > 5 ? 1 : 0].push([x + (sp + .5) / 100, y, s, h, r]); };
   // nemocnice: strojovny na střechách, které výškopis vydával za stromy
   for (const i of [17560, 17939, 18021, 18031, 18042, 18113, 18347, 18379, 18666]) D[i] = 255;
+  // Lannova třída: stromořadí podle leteckého snímku a výškopisu [x, y, výška], druh je odhad; kmeny se přidají i chodcům do překážek
+  const LAN = [[358.5, -24.8, 5], [366.4, -25.2, 5.4], [375.7, -26.6, 5], [388, -27.3, 4.6], [397.7, -27.7, 5.6], [407, -28.7, 5], [417, -29.2, 4.6], [357.8, -33.9, 4.6], [375, -35, 5], [387, -35.3, 5.8], [396.5, -37.6, 5.2], [405.4, -38.2, 4.8], [443.6, -31.7, 4.6], [455.3, -33.2, 6.6], [467.3, -34.3, 5.2], [479.4, -36.1, 5.8], [491, -37.3, 6.6], [502, -38.2, 5.6], [514, -39, 6], [527, -39.4, 7], [539, -40.3, 6.2], [554.5, -32.3, 5.4], [608.5, -34.8, 4.2], [627.5, -31.2, 4.2], [645, -28.8, 4.4], [668.5, -26.5, 4.4], [686, -24, 4.8], [702, -23, 4.4], [719.5, -23.3, 4.4], [735.5, -22.5, 4.6], [751, -20.2, 5], [789.5, -10, 4.8], [800.7, -10, 4.8], [824, -3.8, 5.6], [830.4, -14.9, 7.4], [850, 2.6, 5], [864, 6.8, 5.2], [878, 11.2, 5.6], [891, 15, 5.6], [854, -18.5, 5.2], [886.3, 0.2, 6], [897.5, -6, 5.6]];
+  // tytéž stromy z dat by stály vedle nich podruhé
+  const dup = (x, y) => x > 3500 && x < 9050 && y > -450 && y < 200 && LAN.some(q => Math.hypot(q[0] - x / 10, q[1] - y / 10) < 3); for (let i = 0; i < n; i++) if (dup(t.p[i * 2], t.p[i * 2 + 1])) D[i] = 255; for (let i = 0; i < k; i++) if (dup(P[i * 2], P[i * 2 + 1])) D[n * 2 + k + i] = 255;
   for (let i = 0; i < n; i++) put(t.p[i * 2], t.p[i * 2 + 1], t.s[i], D[i], t.h[i] / 6, D[n + i] / 10, t.k?.[i] == 1);
   await pause(); for (let i = 0; i < k; i++) if (!mobile || Math.hypot(P[i * 2], P[i * 2 + 1]) < 15000) put(P[i * 2], P[i * 2 + 1], (P[i * 2] * 7 + P[i * 2 + 1] * 13) & 255, D[n * 2 + k + i], D[n * 2 + i] / 6, D[n * 2 + k * 2 + i] / 10);
   await pause(); thicket(t, D, n, put, mobile);
@@ -272,15 +277,13 @@ export async function plantTrees({world, cells, patch, std, U, zat, decks, t, ex
   for (const [x, y, h, sp, r] of [[249.5, -173.8, 7.2, 0, 4], [251, -185, 5.9, 0, 3], [268, -192, 5.1, 0, 2.4], [219, -241, 14, 6, 3.2], [224, -248, 10.8, 6, 3], [229, -259, 10.2, 0, 4], [311.5, -191, 7.5, 0, 4.4], [332.5, -207, 5.2, 0, 3.5], [313.5, -240.5, 9.3, 7, 1.5],
     [-64.5, -231.5, 5.5, 0, 2.5], [-38, -248, 5.8, 0, 2.6], [-12.5, -260.5, 5.6, 0, 2.6], [9, -271, 6, 0, 2.7]]) put(x * 10, y * 10, (x * 7 + y * 13) & 255, sp, h, r);
 
-  // Lannova třída: stromořadí podle leteckého snímku a výškopisu [x, y, výška], druh je odhad; kmeny se přidají i chodcům do překážek
-  const LAN = [[358.5, -24.8, 5], [366.4, -25.2, 5.4], [375.7, -26.6, 5], [388, -27.3, 4.6], [397.7, -27.7, 5.6], [407, -28.7, 5], [417, -29.2, 4.6], [357.8, -33.9, 4.6], [375, -35, 5], [387, -35.3, 5.8], [396.5, -37.6, 5.2], [405.4, -38.2, 4.8], [443.6, -31.7, 4.6], [455.3, -33.2, 6.6], [467.3, -34.3, 5.2], [479.4, -36.1, 5.8], [491, -37.3, 6.6], [502, -38.2, 5.6], [514, -39, 6], [527, -39.4, 7], [539, -40.3, 6.2], [554.5, -32.3, 5.4], [608.5, -34.8, 4.2], [627.5, -31.2, 4.2], [645, -28.8, 4.4], [668.5, -26.5, 4.4], [686, -24, 4.8], [702, -23, 4.4], [719.5, -23.3, 4.4], [735.5, -22.5, 4.6], [751, -20.2, 5], [789.5, -10, 4.8], [800.7, -10, 4.8], [824, -3.8, 5.6], [830.4, -14.9, 7.4], [850, 2.6, 5], [864, 6.8, 5.2], [878, 11.2, 5.6], [891, 15, 5.6], [854, -18.5, 5.2], [886.3, 0.2, 6], [897.5, -6, 5.6]];
   for (const [x, y, h] of LAN) put(x * 10, y * 10, (x * 7 + y * 13) & 255, 0, h * 1.3, h * .36); { const p = new Int32Array(t.p.length + LAN.length * 2); p.set(t.p); LAN.forEach((q, i) => p.set([Math.round(q[0] * 10), Math.round(q[1] * 10)], t.p.length + i * 2)); t.p = p; }
   await pause(); const M = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), side = verge(t.net);
   for (const sets of m.values()) { await pause(); sets.forEach((s, c) => {
     if (!s.length) return; const g = c ? con : dec, hi = new T.InstancedMesh(g[0], mat, s.length), lo = new T.InstancedMesh(g[1], mat, 0); let cx = 0, cy = 0, b = [1e9, 1e9, -1e9, -1e9];
     s.forEach(([x, y, r, h, w], i) => { cx += x; cy += y; b = [Math.min(b[0], x), Math.min(b[1], -y), Math.max(b[2], x), Math.max(b[3], -y)]; h = Math.max(h, 3); w = Math.max(w * 2, h * .22); if (!c && w > h * .75) w = h * .75 + (w - h * .75) * .35; /* splývající koruny ve snímku jsou širší než jeden strom */ let cut = 0; if (c) { const k = kindAt(x); w = Math.max(w, h * (k == 8 ? .3 : .42)); const lim = side(x, y) * 2 + .6; if (k == 8) w = Math.min(w, h * .46, Math.max(h * .22, lim)); else if (lim < w) { w = Math.max(lim, Math.min(w, h * (h < 6 ? .26 : .38))); cut = k != 7 && w > lim ? .05 : 0; } } const e = 1 + (r % 8 - 3.5) * .03; hi.setMatrixAt(i, M.compose(new T.Vector3(x, zat(x, y) - .1, -y - cut), q.setFromAxisAngle(up, r * 2.7), new T.Vector3(w * e, h, w / e))); });
     // obě podrobnosti mají stejné místo v paměti
-    lo.instanceMatrix = hi.instanceMatrix; lo.count = s.length; hi.castShadow = true; hi.customDepthMaterial = dep; hi.receiveShadow = lo.receiveShadow = true; hi.computeBoundingSphere(); lo.boundingSphere = hi.boundingSphere; hi.visible = false; world.add(hi, lo);
+    lo.instanceMatrix = hi.instanceMatrix; lo.count = s.length; hi.castShadow = true; hi.customDepthMaterial = dep; hi.receiveShadow = lo.receiveShadow = true; hi.computeBoundingSphere(); lo.boundingSphere = hi.boundingSphere; hi.updateMatrixWorld(); hi.oBox = lo.oBox = boxOf(hi); hi.visible = false; world.add(hi, lo);
     const o = {hi, lo, x: cx / s.length, z: -cy / s.length, d: 620, con: c, box: b}; cells.push(o); tc.push(o);
   }); }
   await pause(); const mats = await treeMaterials(patch, std, U, true); await pause(); return new NearTrees(world, tc, mats, mobile);
@@ -324,10 +327,10 @@ export async function treeMaterials(patch, std, U, near) {
      // kůra a větvičky podle druhu: vrba žlutavá, bříza dohněda, topol šedý, borovice nahoře rezavá
      vec3 gn=normalize(cross(dFdx(vW),dFdy(vW)));float eg=vK>.5&&vK<1.5?smoothstep(.06,.3,abs(dot(gn,normalize(vW-cameraPosition)))):1.; // karta viděná z hrany by dělala šmouhy
      vec3 tw=vP==5.?vec3(.175,.148,.078):vP==3.?vec3(.112,.092,.08):vP==4.?vec3(.142,.13,.106):vP==1.?vec3(.122,.102,.082):vec3(.132,.115,.09);vec3 c=vP==3.?vec3(.5,.48,.44):vP==7.?mix(vec3(.13,.095,.07),vec3(.235,.145,.085),smoothstep(.3,.6,vL.y)):vec3(.128,.113,.093);
-     ${near ? `if(vK<.5){float an=vT.x*22.,f=ns(vec2(an+ns(vec2(an*.5,vW.y*2.))*2.,vW.y*1.7))*.25+ns(vec2(an*2.1+5.,vW.y*3.2))*.45+ns(vec2(an*4.7,vW.y*11.))*.3,nr=1.-smoothstep(9.,26.,distance(vW,cameraPosition));
+     ${near ? `if(vK<.5){float an=vT.x*22.,px=max(fwidth(an)*2.,fwidth(vW.y)*5.),wr=ns(vec2(an*.7,vW.y*2.3))*2.2+ns(vec2(an*5.,vW.y*13.))*.9,n1=ns(vec2(an*2.9+wr,vW.y*3.3)),n2=ns(vec2(an*5.3-wr*1.4,vW.y*7.)),f=mix(.5,smoothstep(.0,.26,abs(n1-.5))*.36+smoothstep(.0,.3,abs(n2-.5))*.24+ns(vec2(an*2.1+5.,vW.y*3.2))*.22+ns(vec2(an*11.,vW.y*31.))*.18,1.-smoothstep(.4,1.2,px)),nr=1.-smoothstep(.12,.4,px);
        // kůra: brázdy, bříza bílá s černými pruhy, u paty mech, tenké větve mají barvu větviček
        if(vP==3.&&vT.y<.4){float s=max(smoothstep(.64,.74,ns(vec2(vT.x*5.,vW.y*7.))),smoothstep(.16,.02,vL.y)*smoothstep(.3,.6,f));c=mix(vec3(.58,.56,.52)*(.8+.3*f),vec3(.06),s);xB=.004*s*nr;}
-       else{c=mix(c*.58,c*1.22,smoothstep(.3,.66,f))*(.85+.3*ns(vW.xz*3.+vW.y*.7));xB=f*.03*nr*(1.-vT.y);if(vP!=7.)c=mix(c,tw*(.7+.5*f),smoothstep(.3,.8,vT.y));}
+       else{c=mix(c*.52,c*1.18,smoothstep(.2,.8,f))*(.85+.3*ns(vW.xz*3.+vW.y*.7));xB=f*.016*nr*(1.-vT.y);if(vP!=7.)c=mix(c,tw*(.7+.5*f),smoothstep(.3,.8,vT.y));}
        c=mix(c,vec3(.07,.1,.03),smoothstep(.1,.0,vL.y)*smoothstep(.4,.7,ns(vW.xz*6.))*.7);c*=mix(1.,.75,smoothstep(.35,.7,vL.y)*vF);}` : ''}
      // hloubka koruny: uvnitř tma, na povrchu světlejší a tmavší chomáče; šum běží po ploše karty, podle polohy by na svislých kartách dělal šmouhy
      float ao=1.,rg=0.;if(vK>.5){vec2 lq=vL.xz+vL.y*vec2(.71,-.63)+vS*3.;float n1=ns(lq*7.+vS*40.),n2=ns(vT*vec2(${near ? '11.,6.' : '42.,28.'})+lq*${near ? '9.' : '2.'}),n3=ns(vT*vec2(${near ? '34.,18.' : '138.,92.'})+vS*50.);rg=n2*.6+n3*.4;
@@ -339,7 +342,9 @@ export async function treeMaterials(patch, std, U, near) {
      if(snow>.01){float n=ns(vL.xz*30.+vL.y*22.),f=min(1.,uSl*1.5),dn=clamp((cameraPosition.y-vW.y)/distance(vW,cameraPosition)*1.6+.35,.35,1.);c=mix(c,vec3(.84,.87,.9),snow*(vK<.5?smoothstep(.25,.7,gn.y+(n-.5)*.4)*mix(.45,.95,f):vK>1.5?mix(.5,.9,f)*smoothstep(.62-.25*f,.75-.15*f,n*.7+.3*dn):mix(.22,.8,f)*dn*smoothstep(.55-.35*f,.8-.25*f,n)));}
      diffuseColor.rgb=c;diffuseColor.a=a;xR=.95;xE=c*lampL(vL.y*9.)*1.3;
      // slunce prosvítající listím
-     if(vK>.5&&vK<1.5)xE+=vC*vec3(1.5,1.8,.4)*sunC*pow(max(dot(normalize(vW-cameraPosition),sunD),0.),4.)*texture2D(tTree,vT).b*smoothstep(.25,.9,vL.y)*ao*.2*ls;`,
+     if(vK>.5&&vK<1.5)xE+=vC*vec3(1.5,1.8,.4)*sunC*pow(max(dot(normalize(vW-cameraPosition),sunD),0.),4.)*texture2D(tTree,vT).b*smoothstep(.25,.9,vL.y)*ao*.3*ls;
+     // zespodu svítí listy, na které shora dopadá slunce, po chomáčích
+     if(vK>.5&&vK<1.5)xE+=vC*vec3(1.35,1.5,.45)*sunC*smoothstep(.05,.55,normalize(vW-cameraPosition).y)*smoothstep(.05,.5,sunD.y)*smoothstep(.42,.72,ns(vL.xz*9.+vL.y*7.+vS*40.))*texture2D(tTree,vT).b*.17*ls;`,
     n: 'normal=normalize(vNormal);',
     l: 'if(vK>.5&&vK<1.5)reflectedLight.directSpecular*=.12;' // listí proti slunci by lesklo do běla
   });

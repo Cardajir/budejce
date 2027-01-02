@@ -1,6 +1,6 @@
 // Osobní auta: 30 nejprodávanějších modelů v ČR ve skutečných rozměrech. Karoserie je vlastní, bez log výrobců.
 import {pause} from './pace.js';
-import {freeGeo, part, nor4} from './mem.js';
+import {freeGeo, part, nor4, half} from './mem.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -79,7 +79,9 @@ function carGeo(c, lod) {
   };
   const rows = zs.map(z => { const h = half(z); return [...h.map(([x, y, s]) => push(-x, y, z, s)), ...h.slice(0, -1).reverse().map(([x, y, s]) => push(x, y, z, s))]; }), n = rows[0].length;
   for (let k = 0; k + 1 < rows.length; k++) for (let i = 0; i + 1 < n; i++) { const a = rows[k][i], b = rows[k][i + 1], d = rows[k + 1][i], e = rows[k + 1][i + 1]; I.push(a, d, b, b, d, e); }
-  const nx = [12, 6, 2][lod]; for (const z of [-E, E]) { const h = half(z).slice(0, -1); let prev = null; if (lod < 2) { const m = []; h.forEach((p, i) => { m.push(p); if (i && i < h.length - 1 && h[i + 1][1] - p[1] > .11) m.push([(p[0] + h[i + 1][0]) / 2, (p[1] + h[i + 1][1]) / 2, .5]); }); h.splice(0, h.length, ...m); } for (const [x, y] of h) { const row = []; for (let i = 0; i <= nx; i++) row.push(push(lerp(-x, x, i / nx), y, z, .5)); if (prev) for (let i = 0; i < nx; i++) z > 0 ? I.push(prev[i], prev[i + 1], row[i], row[i], prev[i + 1], row[i + 1]) : I.push(prev[i], row[i], prev[i + 1], prev[i + 1], row[i], row[i + 1]); prev = row; }
+  const nx = [12, 6, 2][lod]; for (const z of [-E, E]) { const h = half(z).slice(0, -1); let prev = null; if (lod < 2) { const m = []; h.forEach((p, i) => { m.push(p); if (i && i < h.length - 1 && h[i + 1][1] - p[1] > .11) m.push([(p[0] + h[i + 1][0]) / 2, (p[1] + h[i + 1][1]) / 2, .5, 1]); }); h.splice(0, h.length, ...m); } let p2 = null, mid = 0; for (const [x, y, , md] of h) { const row = []; for (let i = 0; i <= nx; i++) row.push(push(lerp(-x, x, i / nx), y, z, .5)); if (prev) for (let i = 0; i < nx; i++) z > 0 ? I.push(prev[i], prev[i + 1], row[i], row[i], prev[i + 1], row[i + 1]) : I.push(prev[i], row[i], prev[i + 1], prev[i + 1], row[i], row[i + 1]);
+      if (mid) for (const i of [0, nx]) for (let k = 0; k < 3; k++) P[prev[i] * 3 + k] = (P[p2[i] * 3 + k] + P[row[i] * 3 + k]) / 2;   // vložený bod leží na hraně boku, jinak je v rohu nárazníku díra
+      mid = md; p2 = prev; prev = row; }
     // vršek čela až ke hřebeni a kousek pod něj, ať mezi čelem a kapotou není škvíra
     const [x, y] = h[h.length - 1], yt = half(z).pop()[1]; for (const e of [0, .08]) { const row = []; for (let i = 0; i <= nx; i++) row.push(push(lerp(-x, x, i / nx), lerp(yt, y, Math.abs(i / nx * 2 - 1)) - e * .06, z - Math.sign(z) * e, .5)); for (let i = 0; i < nx; i++) z > 0 ? I.push(prev[i], prev[i + 1], row[i], row[i], prev[i + 1], row[i + 1]) : I.push(prev[i], row[i], prev[i + 1], prev[i + 1], row[i], row[i + 1]); prev = row; } }
   let g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('q', new T.Float32BufferAttribute(Q, 4)); g.setIndex(I); g.computeVertexNormals();
@@ -141,9 +143,9 @@ const GLSL = `varying vec4 vQ;varying vec3 vN,vL;flat varying float vE;flat vary
 const PAINTC = `vec3 c=diffuseColor.rgb;float y=vQ.y,z=vQ.z,s=vQ.w,ax=abs(vQ.x),w=length(fwidth(vQ.xyz))*.6+.0025,far=smoothstep(.01,.05,w),gl=0.,li=0.;vec3 lc=vec3(0.);bool old=cS.x>3.5;
  // lak: ostrý odraz, metalíza navíc odráží vlastní barvou
  {float hi=max(c.r,max(c.g,c.b)),me=smoothstep(.62,.4,hi)*smoothstep(.02,.05,hi);xR=old?.2:.13;xS=.05+.05*me;c*=1.-.12*me*pow(1.-abs(dot(normalize(vV),normalize(vN))),3.);}
- if(vE>.5){float r=length(vL.yz-vec2(vQ.y,0.)),q=r/vQ.y;xS=0.;xA=.6;if(vE<1.5){c=vec3(.024)*(q>.96?.75+.4*step(.5,fract(atan(vL.y-vQ.y,vL.z)*9.)):1.+.5*smoothstep(.02,.0,abs(q-.84)));xR=.9;c=mix(c,vec3(.1,.095,.085),.25*vS);
+ if(vE>.5){float r=length(vL.yz-vec2(vQ.y,0.)),q=r/vQ.y;xS=0.;xA=.6;if(vE<1.5){c=vec3(.024)*(q>.96?.75+.4*step(.5,fract(atan(vL.y-vQ.y,vL.z)*9.)):1.+.5*smoothstep(.02,.0,abs(q-.84)));xR=.9;c=mix(c,vec3(.1,.095,.085),.25*vS);c=mix(c,vec3(.24,.235,.225),.5*zima.z*(.3+.7*vS)*ns(vL.yz*vec2(23.)+vS*7.));
    if(cV.z>1.5&&abs(vN.x)>.8){float a=atan(vL.y-vQ.y,vL.z);c=mix(c,vec3(.24)*(.6+.4*sin(a*5.)),smoothstep(.72,.66,q));}}
-  else if(vE<2.5){float k=smoothstep(.55,.95,abs(vN.x)),a=atan(vL.y-vQ.y,vL.z);vec3 ri=vS>.7&&cS.x<3.5?vec3(.05,.051,.054):vS>.35?vec3(.36,.367,.38):vec3(.24,.245,.255);c=mix(ri*.35,ri,k);xR=.24;xA=.9;if(cS.x>3.5){float h=abs(fract(a*1.432)-.5);c*=1.-.9*smoothstep(.34,.28,h)*smoothstep(.5,.53,q)*smoothstep(.655,.625,q);c*=1.-.35*smoothstep(.02,.0,abs(q-.24));}else if(cV.z>.5)c*=mix(1.,.12,smoothstep(.1,.3,abs(fract(a*.7958)-.5))*smoothstep(.2,.32,q)*smoothstep(.72,.66,q));}
+  else if(vE<2.5){float k=smoothstep(.55,.95,abs(vN.x)),a=atan(vL.y-vQ.y,vL.z);vec3 ri=vS>.7&&cS.x<3.5?vec3(.05,.051,.054):vS>.35?vec3(.36,.367,.38):vec3(.24,.245,.255);c=mix(ri*.3,ri*.86,k)*mix(.62,1.,smoothstep(.18,.6,q));c=mix(c,vec3(.17,.155,.14),(.1+.38*vS+.25*zima.z)*(.3+.7*ns(vL.yz*vec2(34.)+vS*9.)));xR=.24+.3*vS;xA=.9;if(cS.x>3.5){float h=abs(fract(a*1.432)-.5);c*=1.-.9*smoothstep(.34,.28,h)*smoothstep(.5,.53,q)*smoothstep(.655,.625,q);c*=1.-.35*smoothstep(.02,.0,abs(q-.24));}else if(cV.z>.5)c*=mix(1.,.12,smoothstep(.1,.3,abs(fract(a*.7958)-.5))*smoothstep(.2,.32,q)*smoothstep(.72,.66,q));}
   else if(vE>7.5){if(vQ.w>8.5){c=vec3(.36,.365,.37);xR=.42;}else{c=vec3(.6,.605,.6);xR=.4;float ln=vN.z<-.5?smoothstep(w+.006,0.,min(abs(vQ.x),abs(abs(vQ.x)-.92))):.35*smoothstep(w+.004,0.,abs(fract(vQ.z/1.08)-.5)*1.08);c*=1.-.6*ln*(1.-.6*far);c=mix(c,vec3(.27,.26,.245),smoothstep(1.9,.95,y)*(.08+.4*vS)*(.4+.6*ns(vQ.zy*vec2(4.,1.3)+vQ.x)));}xA=mix(.6,1.,smoothstep(.9,1.5,y));}
   else if(vE>6.5){c=vec3(.03,.035,.04);xR=.02;xS=.4;}else if(vE<3.5){xA=1.;}else if(vE<4.5){c=vec3(.025);xR=.8;}else if(vE<5.5){c=vec3(.006);xR=1.;xA=.25;}else{c=vec3(.2)*(.8+.2*sin(r*300.));xR=.4;}
   if(vE<2.5&&vB<-.5)c*=mix(1.,.42,smoothstep(vQ.y*1.1,vQ.y*1.9,vL.y));}
@@ -174,7 +176,7 @@ const PAINTC = `vec3 c=diffuseColor.rgb;float y=vQ.y,z=vQ.z,s=vQ.w,ax=abs(vQ.x),
    if(old)c=mix(c,vec3(.02),bx(vec2(z,y),vec2(bp-.1,B*.56),vec2(wb*.62,.035),w)*.9);
    if(old)c=mix(c,vec3(.5,.16,.02),bx(vec2(z,y),vec2(dF+.1,B*.74),vec2(.035,.016),w));}
   if(pan>1.5&&z<cA.y+.02){c=vec3(.028);xR=.7;xS=0.;}
-  c*=1.-.72*ln*(1.-.65*far);
+  c*=1.-.86*ln*(1.-.5*far);
   if(front&&u<W*1.45&&s<1.02){float hl=hn-.085,tp=clamp((u-W*.5)/(W*.7),0.,1.);vec2 q=vec2(u,y);int F=int(cS.x+.5);
    float lm=F==0?qd(q,W*(.5+.3*(hl-y)),W*1.22,hl-.055+.045*tp,hl+.035+.045*tp,w):F==1?max(qd(q,W*.52,W*1.24,hl+.03*tp,hl+.04+.035*tp,w),rb(q,vec2(W*.8,hl-.115),vec2(W*.17,.055),.03,w)):F==2?qd(q,W*(.62+.5*(hl-y)),W*1.2,hl-.045+.05*tp,hl+.03+.05*tp,w):F==3?qd(q,W*.55,W*1.12,hl-.06,hl+.055,w):qd(q,W*(.55+.35*(hl-y)),W*1.13,hl-.1+.05*tp,hl+.045+.045*tp,w);
    float iy=max(.3,hl-.43),gy=0.,gr=0.,fm=0.;int G=int(cS.y+.5);
@@ -204,11 +206,13 @@ const PAINTC = `vec3 c=diffuseColor.rgb;float y=vQ.y,z=vQ.z,s=vQ.w,ax=abs(vQ.x),
     vec3 k=mix(vec3(.12,.004,.006)+vec3(.13,.008,.008)*rf,vec3(.5,.025,.025),a);k=mix(k,vec3(.42,.42,.41)*(.7+.3*rf),rv);k=mix(k,vec3(.5,.17,.02),am);k=mix(k,vec3(.2,.01,.012),far);c=mix(c,k,lm);xR=mix(xR,.04,lm);xS=mix(xS,.08,lm);li=lm*(1.-rv)*(1.-am)*mix(.2+a+(R>2?.4*rf:0.),.7,far);lc=vec3(1.,.03,.015)*(.35+1.5*max(vB,0.));}
    vec2 pq=vec2(-vQ.x,y-(cB.y>1.9?hr-.4:hr-.17));float pl=rb(pq,vec2(0.),vec2(.26,.056),.01,w);if(pl>0.){c=mix(c,plate(pq,vS,far),pl);xR=mix(xR,.4,pl);xS=mix(xS,0.,pl);xE+=vec3(.2)*pl*night*step(0.,vB);}}
   // prach a šmouhy od kol, dole nejvíc; v mokru víc
-  {float d=(1.-gl)*(1.-li)*smoothstep(gc+.5,gc,y)*(.06+.22*vS+.25*wet+.2*snow)*(.45+.55*ns(vQ.zy*vec2(3.,9.)));if(side)d+=.25*vS*smoothstep(.62,.3,length(vec2(z-(z>cU.x?cU.x+wb-.25:cU.x-wb-.25),y-.35)))*ns(vQ.zy*vec2(5.,14.));c=mix(c,vec3(.15,.145,.137),d);float sa=(.3*zima.x+.7*zima.z)*(1.-gl)*(1.-li)*smoothstep(gc+.75,gc+.05,y+.25*ns(vQ.zy*vec2(2.,5.)))*(.24+.55*vS)*(side||!front?1.:.6);c=mix(c,vec3(.3,.295,.285),sa);d=max(d,sa);xR=mix(xR,.7,d);xS*=1.-d;}
-  if(gl>0.){vec3 v=normalize(vV),k=vec3(.03,.034,.038);if(far<.95)k=mix(cabin(vec3(vQ.x*.97,y,z),v,bp,dR),k,far);if(cV.w>.5&&fract(vS*5.)>.6&&z<bp)k*=.3;c=mix(c,k,gl);xR=mix(xR,.02,gl);xS=mix(xS,.13,gl);xA=mix(xA,1.,gl);xG=gl;}}
+  {float d=(1.-gl)*(1.-li)*smoothstep(gc+.5,gc,y)*(.06+.22*vS+.25*wet+.2*snow)*(.45+.55*ns(vQ.zy*vec2(3.,9.)));if(side)d+=.25*vS*smoothstep(.62,.3,length(vec2(z-(z>cU.x?cU.x+wb-.25:cU.x-wb-.25),y-.35)))*ns(vQ.zy*vec2(5.,14.));vec2 dq=side?vQ.zy:vQ.xy;float gr=mix(.58+.3*ns(dq*vec2(140.,120.)+vS*31.)+.42*smoothstep(.2,.8,ns(dq*vec2(3.5,2.2)+vS*17.))*ns(dq*vec2(31.,9.)+vS*5.),.82,far);d*=mix(1.,gr,.6);c=mix(c,vec3(.15,.145,.137),d);float sa=(.3*zima.x+.7*zima.z)*(1.-gl)*(1.-li)*smoothstep(gc+.75,gc+.05,y+.25*ns(vQ.zy*vec2(2.,5.)))*(.24+.55*vS)*(side||!front?1.:.6)*gr;c=mix(c,vec3(.3,.295,.285),sa);d=max(d,sa);xR=mix(xR,.7,d);xS*=1.-d;}
+  if(gl>0.){vec3 v=normalize(vV),k=vec3(.03,.034,.038);if(far<.95)k=mix(cabin(vec3(vQ.x*.97,y,z),v,bp,dR),k,far);if(cV.w>.5&&fract(vS*5.)>.6&&z<bp)k*=.3;float fm=(.05+.13*vS)*(.35+.4*zima.x+1.3*zima.z)*(.5+.8*ns(vQ.xz*vec2(17.,11.)+vQ.y*13.));
+   if(s>1.95&&z>cA.z){vec2 e=vec2(vQ.x,(cA.w-z)/(cA.w-cA.z)*length(vec2(cA.w-cA.z,H-B)));float a=length(e-vec2(.58*W,-.06)),b=length(e-vec2(-.12*W,-.06));fm*=2.2*(1.-.93*max(smoothstep(.1,.13,a)*smoothstep(.66,.64,a),smoothstep(.1,.13,b)*smoothstep(.6,.58,b)));}
+   k=mix(k,vec3(.25,.246,.238),min(fm,.45));c=mix(c,k,gl);xR=mix(xR,.02+.3*fm,gl);xS=mix(xS,.13,gl);xA=mix(xA,1.,gl);xG=gl;}}
  float sw=snow*mix(smoothstep(.55,.9,vN.y)*.4,smoothstep(.43,.63,vN.y+(ns(vQ.xz*3.+vS*9.)-.5)*.22),step(vB,-.5)*step(vS,.82))*(step(vE,.5)+step(7.5,vE));xG*=1.-sw; /* stojící auto má zapadaná i skla */c=mix(c,vec3(.86,.89,.93),sw);xR=mix(xR,.9,sw);xS*=1.-sw;diffuseColor.rgb=c;xE+=c*lampL(1.)*(vE>4.5?.3:.95*xA)*(1.-.5*xG)+li*lc*(vB<0.?0.:(night*2.8+.16+max(vB,0.)*.6));`;
 // odraz okolí: obloha v mapě odrazů končí obzorem, pod ním je zem a nad ním nízký pás domů; zespodu světla ubývá
-const SHINE = `{vec3 rw=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);float az=atan(rw.x,rw.z)*5.+vW.x*.05,hh=.1+.13*h1(vec2(floor(az),2.))*smoothstep(.5,.2,abs(fract(az)-.5));reflectedLight.indirectSpecular*=mix(1.,mix(.34+.3*xG,.42,smoothstep(-.02,-.5,rw.y)),smoothstep(hh+.02+xR*.3,hh-.02-xR*.3,rw.y))*mix(.5,1.,xA);reflectedLight.indirectDiffuse*=xA*mix(.72,1.18,smoothstep(-.6,1.,inverseTransformDirection(normal,viewMatrix).y));}`;
+const SHINE = `{vec3 rw=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);float az=atan(rw.x,rw.z)*5.+vW.x*.05,hh=.1+.13*h1(vec2(floor(az),2.))*smoothstep(.5,.2,abs(fract(az)-.5));reflectedLight.indirectSpecular*=mix(1.,mix(.34+.3*xG,.42,smoothstep(-.02,-.5,rw.y)),smoothstep(hh+.04+xR*.5,hh-.04-xR*.5,rw.y))*mix(.5,1.,xA);reflectedLight.indirectDiffuse*=xA*mix(.72,1.18,smoothstep(-.6,1.,inverseTransformDirection(normal,viewMatrix).y));}`;
 
 // prolisy: ostrá hrana ve výši klik a vydutá spodní část dveří, jen sklonem normály
 const CREASE = `if(vE<.5&&vQ.w<1.&&cV.z<1.5){float y=vQ.y,B=cB.x,g=cT.w,ez=smoothstep(cB.z-.25,cB.z-.6,abs(vQ.z)),fw=smoothstep(.03,.008,fwidth(y)),l=y-B*(.735+.02*vQ.z/cB.z),da=min(length(vec2(vQ.z-cU.x-cS.w,y-cT.x)),length(vec2(vQ.z-cU.x+cS.w,y-cT.x))),k=smoothstep(cT.x+.07,cT.x+.2,da);
@@ -219,7 +223,7 @@ export class CarFleet {
     this.group = new T.Group(); this.r1 = reach * reach; this.r0 = reach > 100 ? 1100 : 450; const few = reach < 100;
     // stín na vlastní karoserii se čte kus nad ní, jinak dělá pruhy
     const lift = m => { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', T.ShaderChunk.shadowmap_vertex.replace(/directionalLightShadows\[ i \]\.shadowNormalBias/g, '(directionalLightShadows[i].shadowNormalBias+.3)')); }; return m; };
-    this.models = []; this.todo = CARS.map(c => () => {
+    this.models = []; this.fin = []; this.todo = CARS.map(c => () => {
       const Z = k => (k - .5) * c.L, wr = wheelR(c), clad = c.body == 'suv' || c.body == 'box';
       const mats = [0, 1, 2].map(l => lift(patch(std({roughness: .3, envMapIntensity: 1.2}), {
         k: 'car', u2: {cA: {value: new T.Vector4(Z(c.t0), Z(c.r1), Z(c.r0), Z(c.t1))}, cB: {value: new T.Vector4(c.H * c.belt, c.H, c.L / 2, c.W / 2)}, cS: {value: new T.Vector4(c.fl, c.gr, c.rl, c.wb / 2)}, cT: {value: new T.Vector4(wr, l > 1 ? 0 : wr + .06, clad ? .055 : .008, clad ? .25 : .19)}, cU: {value: new T.Vector4(c.zo, c.H * c.nose, Z(c.db), Z(c.dt))}, cV: {value: new T.Vector4(c.H * c.deck, c.panel || 0, l, clad || c.body == 'wagon' || c.body == 'mpv' || c.body == 'van' && !c.panel ? 1 : 0)}},
@@ -227,8 +231,8 @@ export class CarFleet {
         v: `vQ=q;vN=normal;vE=em;vB=brk.x;vS=brk.z;vL=vec3(position.x,position.y,position.z-q.z);if(em>.5&&em<2.5||em>5.5&&em<6.5){float a=brk.y/q.y,ca=cos(a),sa=sin(a);vec2 d=vec2(position.y-q.y,position.z-q.z);d=vec2(d.x*ca-d.y*sa,d.x*sa+d.y*ca);transformed.y=q.y+d.x;transformed.z=q.z+d.y;vec3 nn=vec3(normal.x,normal.y*ca-normal.z*sa,normal.y*sa+normal.z*ca);transformedNormal=normalMatrix*(mat3(instanceMatrix)*nn);vNormal=normalize(transformedNormal);}{vec3 wd=(instanceMatrix*vec4(transformed,1.)).xyz-cameraPosition;vV=wd*mat3(instanceMatrix);}`,
         fd: GLSL, n: CREASE, c: PAINTC, l: SHINE
       })));
-      const mk = (lod, cap) => { const m = new T.InstancedMesh(carGeo(c, lod), mats[lod], cap), a = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3); a.setUsage(T.DynamicDrawUsage); m.geometry.setAttribute('brk', a); m.setColorAt(0, new T.Color(1, 1, 1)); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.instanceColor.setUsage(T.DynamicDrawUsage); freeGeo(m.geometry); m.frustumCulled = false; m.castShadow = lod < 2; m.receiveShadow = true; m.count = 0; this.group.add(m); return {m, a, cap}; };
-      return [mk(0, few ? 6 : 14), mk(1, near), mk(2, far)];
+      const mk = (lod, cap) => { const m = new T.InstancedMesh(carGeo(c, lod), mats[lod], cap), a = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3); a.setUsage(T.DynamicDrawUsage); m.geometry.setAttribute('brk', a); m.setColorAt(0, new T.Color(1, 1, 1)); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.instanceColor.setUsage(T.DynamicDrawUsage); m.geometry.computeBoundingSphere(); freeGeo(half(m.geometry, ['position', 'q'])); m.frustumCulled = false; m.castShadow = lod < 2; m.receiveShadow = true; m.count = 0; this.group.add(m); return {m, a, cap}; };
+      const o = [null, null, mk(2, far)]; this.fin.push(() => { o[1] = mk(1, near); }, () => { o[0] = mk(0, few ? 6 : 14); }); return o;
     });
     // stín pod autem: jen ztmaví zem, značku v alfě nechá být
     const sm = new T.ShaderMaterial({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
@@ -238,14 +242,15 @@ export class CarFleet {
     this.col = new T.Color();
   }
   async build() { for (const f of this.todo) { this.models.push(f()); await pause(); } this.todo = null; }   // modely po jednom, viz pace.js
-  begin(cx, cz) { this.cx = cx; this.cz = cz; this.sh.count = 0; for (const p of this.models) for (const q of p) q.m.count = 0; }
+  async fine() { for (const f of this.fin.splice(0)) { f(); await pause(); } }   // podrobné tvary, z výšky prvního záběru nejsou vidět
+  begin(cx, cz) { this.cx = cx; this.cz = cz; this.sh.count = 0; for (const p of this.models) for (const q of p) if (q) q.m.count = 0; }
   // brake: 0 jede, 1 brzdí, -1 zaparkované (nesvítí); way ujetá dráha pro otáčení kol
   put(model, paint, M, brake, way = 0) {
     if (CARS[model].panel && ![0xa9adb0, 0x233f68, 0x86181c, 0x1c5fa8].includes(paint)) paint = 0xd2d3d1;   // firemní dodávky jsou většinou bílé
-    const e = M.elements, d = (e[12] - this.cx) ** 2 + (e[14] - this.cz) ** 2, p = this.models[model]; let l = d < this.r0 ? 0 : d < this.r1 ? 1 : 2; while (l < 2 && p[l].m.count >= p[l].cap) l++; const q = p[l]; if (q.m.count >= q.cap) return;
+    const e = M.elements, d = (e[12] - this.cx) ** 2 + (e[14] - this.cz) ** 2, p = this.models[model]; let l = d < this.r0 ? 0 : d < this.r1 ? 1 : 2; while (l < 2 && !(p[l] && p[l].m.count < p[l].cap)) l++; const q = p[l]; if (q.m.count >= q.cap || this.occ?.gone(e[12], e[14], 3, e[13], 3)) return;
     const i = q.m.count++, s = Math.abs(Math.sin(paint * .013 + model * 7.7 + (brake < 0 ? Math.round(e[12] * 2) * .37 + Math.round(e[14] * 2) * 1.93 : 0))) * 97;
     if (d < 9000 && this.sh.count < this.sz.count) { const j = this.sh.count++; this.sh.setMatrixAt(j, M); this.sz.setXYZ(j, CARS[model].W, CARS[model].L, 1); } q.m.setMatrixAt(i, M); q.m.setColorAt(i, this.col.setHex(paint)); q.a.setXYZ(i, brake, way % 1e3, s % 1);
   }
   end() { const k = this.sh.count; if (this.sh.visible = k > 0) { part(this.sh.instanceMatrix, k); part(this.sz, k); }
-    for (const p of this.models) for (const q of p) { const n = q.m.count; if (q.m.visible = n > 0) { part(q.m.instanceMatrix, n); part(q.m.instanceColor, n); part(q.a, n); } } }
+    for (const p of this.models) for (const q of p) if (q) { const n = q.m.count; if (q.m.visible = n > 0) { part(q.m.instanceMatrix, n); part(q.m.instanceColor, n); part(q.a, n); } } }
 }

@@ -1,4 +1,5 @@
 // Uliční prostor: názvy ulic, troleje, semafory, přechody a zastávky.
+import {whole} from './pace.js';
 import * as T from 'three';
 import {freeTex} from './mem.js';
 import {streetHalf} from './lanes.js';
@@ -52,8 +53,8 @@ export const cyl = (r, h, x, y, z, c, s = 7) => col(new T.CylinderGeometry(r, r,
 // leží bod v ploše křižovatky (s rezervou na patku sloupu)?
 export function crossing(J) {
   const m = new Map(), key = (x, y) => Math.floor(x / 60) * 4096 + Math.floor(y / 60);
-  for (const [l] of J.patch) { let x = 0, y = 0, b = [1e9, 1e9, -1e9, -1e9]; const p = []; for (let i = 0; i < l.length; i += 2) { p.push([(x += l[i]) / 10, (y += l[i + 1]) / 10]); b = [Math.min(b[0], x / 10), Math.min(b[1], y / 10), Math.max(b[2], x / 10), Math.max(b[3], y / 10)]; } p.b = b; for (let i = Math.floor((b[0] - 1) / 60); i <= (b[2] + 1) / 60; i++) for (let j = Math.floor((b[1] - 1) / 60); j <= (b[3] + 1) / 60; j++) { const k = i * 4096 + j; (m.get(k) || m.set(k, []).get(k)).push(p); } }
-  const hit = (x, y) => (m.get(key(x, y)) || []).some(p => { if (x < p.b[0] || y < p.b[1] || x > p.b[2] || y > p.b[3]) return false; let o = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, d] = p[j]; if (b > y != d > y && x < (c - a) * (y - b) / (d - b) + a) o = !o; } return o; });
+  for (const [l] of J.patch) { let x = 0, y = 0, b = [1e9, 1e9, -1e9, -1e9]; const p = []; for (let i = 0; i < l.length; i += 2) { p.push((x += l[i]) / 10, (y += l[i + 1]) / 10); b = [Math.min(b[0], x / 10), Math.min(b[1], y / 10), Math.max(b[2], x / 10), Math.max(b[3], y / 10)]; } p.b = b; for (let i = Math.floor((b[0] - 1) / 60); i <= (b[2] + 1) / 60; i++) for (let j = Math.floor((b[1] - 1) / 60); j <= (b[3] + 1) / 60; j++) { const k = i * 4096 + j; (m.get(k) || m.set(k, []).get(k)).push(p); } }
+  const hit = (x, y) => (m.get(key(x, y)) || []).some(p => { if (x < p.b[0] || y < p.b[1] || x > p.b[2] || y > p.b[3]) return false; let o = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const a = p[i], b = p[i + 1], c = p[j], d = p[j + 1]; if (b > y != d > y && x < (c - a) * (y - b) / (d - b) + a) o = !o; } return o; });
   return (x, y) => hit(x, y) || hit(x + .4, y) || hit(x - .4, y) || hit(x, y + .4) || hit(x, y - .4);
 }
 export function tiled(items, geo, mat, cells, dist, set, shadow = true, TS = 500) {
@@ -66,8 +67,10 @@ export function tiled(items, geo, mat, cells, dist, set, shadow = true, TS = 500
 const LM = new T.Matrix4();
 class Lazy {
   constructor(l, src, x, z, d) { this.l = l; this.s = src; this.x = x; this.z = z; this.d = d; this.hi = null; this.off = 0; }
+  // stavba po krocích (volá cull v main.js s předstihem), hotová síť čeká skrytá
+  *steps() { const {l, s} = this, h = new T.InstancedMesh(s.geo, s.mat, l.length); for (let i = 0; i < l.length; i++) { s.set(LM, l[i]); h.setMatrixAt(i, LM); if (i % 50 == 49) yield; } h.computeBoundingSphere(); h.castShadow = s.shadow; h.receiveShadow = true; h.matrixAutoUpdate = false; h.visible = false; s.out.add(h); this.hi = h; }
   show(on) {
-    if (on) { this.off = 0; if (!this.hi) { const {l, s} = this, h = this.hi = new T.InstancedMesh(s.geo, s.mat, l.length); l.forEach((it, i) => { s.set(LM, it); h.setMatrixAt(i, LM); }); h.computeBoundingSphere(); h.castShadow = s.shadow; h.receiveShadow = true; h.matrixAutoUpdate = false; s.out.add(h); } this.hi.visible = true; }
+    if (on) { this.off = 0; if (!this.hi) whole(this.steps()); this.hi.visible = true; }
     else if (this.hi) { this.hi.visible = false; if (++this.off > 180) { this.s.out.remove(this.hi); this.hi.dispose(); this.hi = null; } }
   }
 }

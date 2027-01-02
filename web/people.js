@@ -1,25 +1,32 @@
 // Chodci: ilustrační, nikdo z nich není skutečný. Chodí po skutečných chodnících a cestách z mapy, počet je odhad
 // podle hodiny, dne, počasí a vzdálenosti od centra. Přes ulici jdou na přechodech a v křižovatkách, až když nic nejede.
 import * as T from 'three';
+import {Rider} from './jezdec.js';
 import {Figures, POSE} from './figures.js';
 import {streetHalf} from './lanes.js';
 import {Dogs, Prams} from './dogs.js';
 import {doorAt} from './shop.js';
+import {zebras, ahead, wait, loiter, react, flee, keep, same} from './crowd.js';
 
-const seeded = v => { let s = Math.floor(Math.abs(Math.sin(v)) * 2147483000) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
+export const seeded = v => { let s = Math.floor(Math.abs(Math.sin(v)) * 2147483000) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a)), lim = (x, a, b) => Math.min(b, Math.max(a, x)), SQ = [16, -22];
 // kolik lidí je venku podle hodiny: všední den a víkend (odhad)
 const WORK = [.03, .015, .01, .01, .03, .12, .38, .75, .7, .6, .66, .78, .92, .85, .9, 1, 1, .88, .66, .46, .32, .22, .13, .07], FREE = [.08, .05, .03, .02, .02, .04, .1, .2, .38, .6, .78, .85, .8, .74, .82, .88, .84, .74, .6, .48, .38, .28, .2, .13];
 // blízkost centra: osa náměstí, Lannova, nádraží
 const center = (x, y) => { const t = lim((x * 1000 - y * 60) / 1003600, 0, 1), d = Math.hypot(x - t * 1000, y + t * 60); return Math.exp(-((d / 430) ** 2)); };
+// širší centrum: po ulicích kolem něj chodí lidé do obchodů, škol a na vlak (odhad)
+export const crowdAt = (x, y) => { const t = lim((x * 1000 - y * 60) / 1003600, 0, 1), d = Math.hypot(x - t * 1000, y + t * 60); return Math.max(Math.exp(-((d / 430) ** 2)), .4 * Math.exp(-((d / 1100) ** 2))); };
 
 // velká sídliště [střed, poloměr]: po cestách mezi domy chodí víc lidí než na okraji města (odhad)
-const HOME = [[-2650, 1100, 650], [-2150, 700, 450], [-1600, 2250, 480], [-1500, 1600, 330], [-700, 1650, 400]], home = (x, y) => { let m = 0; for (const [a, b, r] of HOME) m = Math.max(m, Math.exp(-(((x - a) ** 2 + (y - b) ** 2) / r / r))); return m; };
+const HOME = [[-2650, 1100, 650], [-2150, 700, 450], [-1600, 2250, 480], [-1500, 1600, 330], [-700, 1650, 400]];
+export const home = (x, y) => { let m = 0; for (const [a, b, r] of HOME) m = Math.max(m, Math.exp(-(((x - a) ** 2 + (y - b) ** 2) / r / r))); return m; };
 
 // školy a velké obchody z mapy; kolik lidí je kolem a v kolik hodin, je odhad
-const SCHOOL = [[-673, 1296, 1], [-42, -966, 1], [172, -184, 0], [320, -475, 1], [1180, -1846, 1], [2062, -2770, 1], [-247, 339, 0], [-219, 333, 0], [-1, 1521, 0], [73, 1352, 0], [235, -150, 0], [222, 472, 1], [292, 1171, 0], [338, 358, 1]], MALL = [[-835, -111], [-1804, 1678], [-1693, 2948], [-1649, 2811], [-1120, 1276], [965, -214], [686, -88], [1397, 360], [3012, -1627], [-120, 956]];
-const near1 = (L, x, y, r) => { let m = 0; for (const q of L) m = Math.max(m, Math.exp(-((q[0] - x) ** 2 + (q[1] - y) ** 2) / r / r)); return m; }, bell = (h, c, w) => Math.exp(-(((h - c) / w) ** 2));
-const pupils = h => Math.min(1, bell(h, 7.6, .4) + .45 * bell(h, 13.2, .9) + .25 * bell(h, 15.2, .7)), shopping = h => lim(Math.min(h - 7.5, 20.5 - h), 0, 1);
+export const SCHOOL = [[-673, 1296, 1], [-42, -966, 1], [172, -184, 0], [320, -475, 1], [1180, -1846, 1], [2062, -2770, 1], [-247, 339, 0], [-219, 333, 0], [-1, 1521, 0], [73, 1352, 0], [235, -150, 0], [222, 472, 1], [292, 1171, 0], [338, 358, 1]];
+export const MALL = [[-835, -111], [-1804, 1678], [-1693, 2948], [-1649, 2811], [-1120, 1276], [965, -214], [686, -88], [1397, 360], [3012, -1627], [-120, 956]];
+export const near1 = (L, x, y, r) => { let m = 0; for (const q of L) m = Math.max(m, Math.exp(-((q[0] - x) ** 2 + (q[1] - y) ** 2) / r / r)); return m; }, bell = (h, c, w) => Math.exp(-(((h - c) / w) ** 2));
+export const pupils = h => Math.min(1, bell(h, 7.6, .4) + .45 * bell(h, 13.2, .9) + .25 * bell(h, 15.2, .7));
+export const shopping = h => lim(Math.min(h - 7.5, 20.5 - h), 0, 1);
 
 export class People {
   constructor(net, zat, patch, std, cap, stops) {
@@ -40,10 +47,10 @@ export class People {
   pick(x, y, R) {
     const seen = new Set(), S = [], W = []; let sum = 0; const n = Math.ceil(R / 100);
     for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) for (const i of this.grid.get(Math.floor(x / 100 + a) * 1000 + Math.floor(y / 100 + b)) || []) {
-      if (seen.has(i)) continue; seen.add(i); const r = this.R[i], c = r[1]; if (c < 2 || c == 8 || r[9]) continue; const p = r[0], f = center(p[0], p[1]), w = c == 9 ? .02 + .27 * f : c < 5 ? .009 + .027 * f : c < 8 ? .0065 + .012 * f : .006 + .005 * f + .007 * home(p[0], p[1]);
-      for (let k = 0; k < p.length - 2; k += 2) { const l = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]), mx = (p[k] + p[k + 2]) / 2, my = (p[k + 1] + p[k + 3]) / 2; if (Math.hypot(mx - x, my - y) > R + l / 2) continue; S.push(i, k); W.push(sum += l * w * this.pull(mx, my)); }
+      if (seen.has(i)) continue; seen.add(i); const r = this.R[i], c = r[1]; if (c < 2 || c == 8 || r[9]) continue; const p = r[0], f = center(p[0], p[1]), g = crowdAt(p[0], p[1]), w = c == 9 ? .02 + .27 * f : c < 5 ? .01 + .05 * g : c < 8 ? .007 + .05 * g : .006 + .005 * f + .007 * home(p[0], p[1]);
+      for (let k = 0; k < p.length - 2; k += 2) { const l = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]), mx = (p[k] + p[k + 2]) / 2, my = (p[k + 1] + p[k + 3]) / 2; if (Math.hypot(mx - x, my - y) > R + l / 2) continue; S.push(i, k); W.push(sum += l * w * this.pull(mx, my) * (ahead(this, mx, my) ? Math.hypot(mx - this.ex, my - this.ey) < 70 ? 2.8 : 2 : 1)); }
     }
-    this.S = S; this.W = W; this.sum = sum; this.near = [...seen];
+    this.S = S; this.W = W; this.sum = sum; this.near = [...seen]; this.zbr = zebras(this, x, y, R);
   }
   // co lidi přitahuje: otevřené obchody a podniky, nákupní střediska a ráno školy
   pull(x, y) { let n = 0; for (const s of this.shop) if (Math.abs(s.x - x) < 28 && Math.abs(s.y - y) < 28) n++; const h = this.hour; return (1 + Math.min(1.5, n * .2)) * (1 + 1.6 * shopping(h) * near1(MALL, x, y, 130)) * (1 + (this.school ? 5 * pupils(h) * near1(SCHOOL, x, y, 170) : 0)); }
@@ -125,16 +132,16 @@ export class People {
   }
   // dveře po straně chodce, kousek před ním; vejde jen občas
   shopAt(w) { const x = w.A[0] + w.u[0] * w.t, y = w.A[1] + w.u[1] * w.t; for (const d of this.door) { const a = d[0] - x, b = d[1] - y, f = a * w.u[0] + b * w.u[1], q = (b * w.u[0] - a * w.u[1]) * w.s; if (f > -1 && f < 2.6 && q > 1 && q < 9 && Math.random() < .3) return d; } return null; }
-  look(R = Math.random) { return {ph: R() * 9, f: R() * 997 | 0, c: R() * 90, sz: .93 + R() * .105, gi: .94 + R() * .13, um: R() < .62, wear: R() * 4 | 0, it: R(), po: 0}; }
+  look(R = Math.random) { return {ph: R() * 9, f: R() * 997 | 0, c: R() * 90, sz: .915 + R() * .14, gi: .93 + R() * .15, um: R() < .62, wear: R() * 4 | 0, it: R(), po: 0}; }
   spawn(x, y, R, fill) {
     const {S, W, sum} = this; if (!W.length) return; const z = Math.random() * sum; let a = 0, b = W.length - 1; while (a < b) { const m = a + b >> 1; W[m] < z ? a = m + 1 : b = m; } const i = S[a * 2], k = S[a * 2 + 1], fw = Math.random() < .5, q = Math.random();
     const w = {...this.look(), s: Math.random() < .5 ? 1 : -1, v: 1.08 + Math.random() * .52, o: Math.random(), wp: [], bad: 0, vv: 0, h: 0}; this.enter(w, i, fw ? k : k + 2, fw ? 2 : -2); w.t = Math.random() * w.L; w.wt = 0;
-    const o = this.off(w, i) * w.s; w.x = w.A[0] + w.u[0] * w.t - w.u[1] * o; w.y = w.A[1] + w.u[1] * w.t + w.u[0] * o; const D = Math.hypot(w.x - x, w.y - y); if (D > R || !fill && D < R * .6) return; const f = this.fix(w.x, w.y, i); if (!f) return; [w.x, w.y] = f; w.h = Math.atan2(w.u[1], w.u[0]); w.e = this.surf(...f); w.lh = this.R[i][9] || this.R[i].up ? w.h : undefined;   // up: cesta po mostě, jinak by šel po hladině
+    const o = this.off(w, i) * w.s; w.x = w.A[0] + w.u[0] * w.t - w.u[1] * o; w.y = w.A[1] + w.u[1] * w.t + w.u[0] * o; const D = Math.hypot(w.x - x, w.y - y); if (D > R || !fill && (D < R * .6 || this.passed(w.x, w.y))) return; const f = this.fix(w.x, w.y, i); if (!f) return; [w.x, w.y] = f; w.h = Math.atan2(w.u[1], w.u[0]); w.e = this.surf(...f); w.lh = this.R[i][9] || this.R[i].up ? w.h : undefined;   // up: cesta po mostě, jinak by šel po hladině
     // kdo to je: sám, dvojice, trojice, rodič s dítětem, s kočárkem, se psem
     this.kit(w); const L = this.list, add = (lat, fw, o) => { const c = {...this.look(), f: w.f + (w.fr = (w.fr || 0) + 1), v: w.v, wp: null, ld: w, lat, fw, h: w.h, vv: 0, tk: 0, e: w.e, lh: w.lh, ...o}; c.x = w.x - Math.sin(w.h) * lat + Math.cos(w.h) * fw; c.y = w.y + Math.cos(w.h) * lat + Math.sin(w.h) * fw; this.kit(c); c.po = 0; L.push(c); return c; }, late = this.hour < 6 || this.hour > 21, side = w.s, ps = this.school ? pupils(this.hour) : 0, sc = ps > .05 ? SCHOOL.find(z => Math.hypot(z[0] - w.x, z[1] - w.y) < 330) : null;
     // cestou do školy a ze školy: děti s batohem samy, ve dvou nebo s rodičem, u střední školy studenti
     if (sc && Math.random() < .75 * ps) { w.wide = 1; w.v = Math.min(w.v, 1.35); w.po = 0; w.bag = 1; if (sc[2]) { w.kid = 1; w.um = false; w.sz = .78 + Math.random() * .26; } L.push(w); const o = sc[2] ? {kid: 1, um: false, sz: .78 + Math.random() * .26} : {}; if (q < .3) add(.6 * side, .06, o).bag = 1; else if (q < .5 && sc[2]) add(.62 * side, -.1); if (q < .08) add(.15 * side, -.95, o).bag = 1; return; }
-    L.push(w); if (q < .26) { w.wide = 1; w.v = Math.min(w.v, 1.35); w.po = 0; add(.7 * side, .05); if (q < .06) { add(.2 * side, -.95); } } else if (q < .34 && !late) { w.wide = 1; w.v = 1.08; w.po = 0; add(.55 * side, .08, {kid: 1, sz: .74 + Math.random() * .24, um: false}); } else if (q < .4 && !late && !(this.rain && this.temp < 3)) { w.pram = 1; w.wide = 1; w.v = Math.min(w.v, 1.25); w.um = false; w.po = 0; if (q < .365) add(.72 * side, .1); } else if (q < .49) { w.dog = 1; w.po = 0; }
+    L.push(w); if (q < .26) { w.wide = 1; w.v = Math.min(w.v, 1.35); w.po = 0; add(.7 * side, .05); if (q < .06) { add(.2 * side, -.95); } } else if (q < .34 && !late) { w.wide = 1; w.v = 1.08; w.po = 0; add(.55 * side, .08, {kid: 1, sz: .74 + Math.random() * .24, um: false}); } else if (q < .415 && !late && !(this.rain && this.temp < 3)) { w.pram = 1; w.wide = 1; w.v = Math.min(w.v, 1.25); w.um = false; w.po = 0; if (q < .37) add(.72 * side, .1); } else if (q < .49) { w.dog = 1; w.po = 0; }
   }
   // co kdo nese: 1 batoh, 2 kabelka přes rameno, 3 nákup; po: 1 telefonuje, 2 kouká do telefonu
   kit(w) { const q = w.it; w.bag = w.kid ? (q < .4 ? 1 : 0) : q < .2 ? 1 : q < .44 ? 2 : q < .6 ? 3 : 0; const p = q * 17 % 1; w.po = p < .07 ? 1 : p < .15 ? 2 : 0; }
@@ -142,17 +149,17 @@ export class People {
   // náhoda má semínko, takže při posunu kamery zůstanou na svých místech
   ok(x, y, r = .32) { return !this.env || !this.env.solid(x, y, r)[2] && !this.block(x, y, r); }
   block(x, y, r) { for (const q of this.obs(x, y)) if (Math.hypot(q[0] - x, q[1] - y) < q[2] + r) return true; for (const [cx, cy, h, l, w] of this.env.hit(x, y)) { const c = Math.cos(h), s = Math.sin(h), dx = x - cx, dy = y - cy; if (Math.abs(dx * c + dy * s) < l + r && Math.abs(-dx * s + dy * c) < w + r) return true; } return false; }
-  put(o) { this.still.push(o); return true; }
+  put(o) { same(this, o); this.still.push(o); return true; }
   pair(rnd, x, y, g, n = 2) { if (this.rain && rnd() < .8) return; const r = n > 2 ? .66 : .48, P = []; for (let i = 0; i < n; i++) { const a = g + i * 6.283 / n; P.push([x + Math.cos(a) * r, y + Math.sin(a) * r, a + Math.PI]); } if (!P.every(p => this.ok(p[0], p[1]))) return; const f = rnd() * 997 | 0; P.forEach(([x, y, h], i) => { const l = this.look(rnd); l.f = f + i; this.kit(l); this.put({...l, um: false, x, y, h, pose: i ? POSE.listen : POSE.talk}); }); }
   stand(x, y, R, day) {
-    const S = this.still = []; for (let k = 0; k < this.stops.length; k++) {
+    keep(this); const S = this.still = []; for (let k = 0; k < this.stops.length; k++) {
       const [, a, b, h] = this.stops[k]; if (Math.abs(a - x) > R || Math.abs(b - y) > R) continue; const rnd = seeded(a * 12.9 + b * 78.2), f = center(a, b), n = Math.floor(rnd() * (1.6 + 4 * f + Math.min(8, this.env?.lines?.(k) || 1) * .55) * day + day * (.7 + 2 * f)), c = Math.cos(h), s = Math.sin(h), roof = this.stops[k].sh, bn = this.stops[k][5] & 4;
       // čelem k silnici, občas se někdo dívá, jestli už to jede; pod přístřeškem i vsedě
       for (let i = 0; i < n; i++) { const l = this.look(rnd), q = rnd(), sit = roof && bn && (i == 1 || i == 4); this.kit(l); if (l.bag == 0 && rnd() < .3) l.bag = 1; const u = sit ? roof[0] - (i > 1 ? .8 : 0) - rnd() * .15 : i % 2 && roof ? roof[0] - 1.6 + rnd() * 3.2 : -1.1 - (i >> 1) * .95 - rnd() * .5 + (i > 5 ? 9 : 0), d = sit ? roof[1] + .11 : i % 2 && roof ? roof[1] - .5 + rnd() * .5 : .62 + rnd() * .55; const X = a + s * d + c * u, Y = b - c * d + s * u; if (!sit && (S.some(o => Math.hypot(o.x - X, o.y - Y) < .62) || this.env?.solid(X, Y, .25)[2])) continue;
         this.put({...l, sz: sit ? 1 : l.sz, um: !roof && l.um, x: X, y: Y, h: h + Math.PI / 2 + (rnd() < .3 ? .9 : (rnd() - .5) * .5), pose: sit ? POSE.sit : q < .5 ? POSE.idle : q < .85 ? POSE.text : POSE.call, top: 1, u: sit ? .1 : null}); }
     }
     // před výlohou se někdo zastaví, před hospodou a kavárnou postávají ve dvou
-    for (const q of this.shop) { const rnd = seeded(q.j * 17.3 + 2), g = rnd(), t = (rnd() - .5) * 2.4, d = .15 + rnd() * .5, X = q.x - q.ny * t + q.nx * d, Y = q.y + q.nx * t + q.ny * d, see = [0, 6, 7, 10, 12].includes(q.t); if (g > (see ? .3 : q.t == 1 ? .22 : q.t == 8 || q.t == 5 ? .16 : .05) * day || Math.hypot(X - x, Y - y) > R) continue; if (q.t == 1) { this.pair(rnd, X + q.nx * .4, Y + q.ny * .4, rnd() * 6.283); continue; } const two = rnd() < .3 ? [-.33, .33] : [0]; for (const o of two) { const l = this.look(rnd), a = X - q.ny * o, b = Y + q.nx * o; this.kit(l); if (this.ok(a, b, .25)) this.put({...l, um: false, x: a, y: b, h: Math.atan2(-q.ny, -q.nx) + (rnd() - .5) * .5, pose: see || rnd() < .5 ? POSE.idle : POSE.text}); } }
+    for (const q of this.shop) { const rnd = seeded(q.j * 17.3 + 2), g = rnd(), t = (rnd() - .5) * 2.4, d = .15 + rnd() * .5, X = q.x - q.ny * t + q.nx * d, Y = q.y + q.nx * t + q.ny * d, see = [0, 6, 7, 10, 12].includes(q.t); if (g > (see ? .42 : q.t == 1 ? .26 : q.t == 8 || q.t == 5 ? .22 : .1) * day || Math.hypot(X - x, Y - y) > R) continue; if (q.t == 1) { this.pair(rnd, X + q.nx * .4, Y + q.ny * .4, rnd() * 6.283); continue; } const two = rnd() < .3 ? [-.33, .33] : [0]; for (const o of two) { const l = this.look(rnd), a = X - q.ny * o, b = Y + q.nx * o; this.kit(l); if (this.ok(a, b, .25)) this.put({...l, um: false, x: a, y: b, h: Math.atan2(-q.ny, -q.nx) + (rnd() - .5) * .5, pose: see || rnd() < .5 ? POSE.idle : POSE.text}); } }
     // zákazníci u vánočních stánků, dokud mají otevřeno
     for (const [a, b, h, l, w] of this.env?.mkt?.() || []) {
       const rnd = seeded(a * 3.1 + b * 7.7), n = l == 1.6 ? 1 + Math.floor(rnd() * 3.4 * day) : 2 + Math.floor(rnd() * 5 * day), G = [], D = Math.hypot(a - SQ[0], b - SQ[1]), ox = (a - SQ[0]) / D, oy = (b - SQ[1]) / D, c = Math.cos(h), s = Math.sin(h); if (Math.hypot(a - x, b - y) > R) continue;
@@ -162,6 +169,7 @@ export class People {
         if (G.some(o => Math.hypot(o[0] - X, o[1] - Y) < .62) || this.env.solid(X, Y, .2)[2]) continue; G.push([X, Y]); const o = this.look(rnd); this.kit(o); this.put({...o, um: false, x: X, y: Y, h: H + (rnd() - .5) * .7, pose: rnd() < .6 ? POSE.idle : rnd() < .6 ? POSE.talk : POSE.listen});
       }
     }
+    loiter(this, x, y, R, day);
     // náměstí a pěší ulice: hloučky, které si povídají
     if (Math.hypot(x - SQ[0], y - SQ[1]) < R + 50) { const n = Math.round((this.cap > 100 ? 9 : 4) * day), rnd = seeded(5); for (let i = 0; i < n; i++) { const a = rnd() * 6.283, d = 20 + rnd() * 26; this.pair(rnd, SQ[0] + Math.cos(a) * d, SQ[1] + Math.sin(a) * d, rnd() * 6.283, rnd() < .3 ? 3 : 2); } }
     for (const i of this.near) { const r = this.R[i]; if (r[1] != 9) continue; const p = r[0], rnd = seeded(i + 1); for (let k = 0; k < p.length - 2; k += 2) { const l = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]), go = rnd() < .3 * day * Math.min(1, l / 20), t = rnd(), o = (rnd() < .5 ? 1 : -1) * (2.4 + rnd() * 1.4), g = rnd() * 6.283, m = rnd(); if (!go || l < 1) continue; const a = p[k] + (p[k + 2] - p[k]) * t - (p[k + 3] - p[k + 1]) / l * o, b = p[k + 1] + (p[k + 3] - p[k + 1]) * t + (p[k + 2] - p[k]) / l * o; if (Math.hypot(a - x, b - y) < R) this.pair(rnd, a, b, g, m < .25 ? 3 : 2); } }
@@ -177,7 +185,8 @@ export class People {
   // pevné věci na chodnících v okolí: [x, y, poloměr]
   things(x, y, R) {
     const G = this.ob = new Map(), e = this.env, add = (a, b, r) => { if (Math.abs(a - x) > R || Math.abs(b - y) > R) return; const k = Math.floor(a / 4) * 4096 + Math.floor(b / 4); (G.get(k) || G.set(k, []).get(k)).push([a, b, r]); };
-    this.big = [[...SQ, 9.3], ...e?.fest?.() || []]; if (!e) return; const l = e.lamps, t = e.trees; for (let i = 0; i < l.length; i += 2) add(l[i] / 10, l[i + 1] / 10, .16); for (let i = 0; i < t.length; i += 2) add(t[i] / 10, t[i + 1] / 10, .3);
+    this.big = [[...SQ, 9.3], ...e?.fest?.() || []]; if (!e) return; // lampy a stromy celého města jednou roztříděné po 100 m
+    if (!this.fixG) { const X = this.fixG = new Map(), F = (l, r) => { for (let i = 0; i < l.length; i += 2) { const k = Math.floor(l[i] / 1000) * 4096 + Math.floor(l[i + 1] / 1000); (X.get(k) || X.set(k, []).get(k)).push(l[i] / 10, l[i + 1] / 10, r); } }; F(e.lamps, .16); F(e.trees, .3); } for (let i = Math.floor((x - R) / 100); i <= (x + R) / 100; i++) for (let j = Math.floor((y - R) / 100); j <= (y + R) / 100; j++) { const l = this.fixG.get(i * 4096 + j) || []; for (let q = 0; q < l.length; q += 3) add(l[q], l[q + 1], l[q + 2]); }
     for (const q0 of this.stops) { const [, a, b, h] = q0; add(a, b, .1); if (q0.sh) for (const u of [-1.4, 0, 1.4].map(v => v + q0.sh[0])) add(a + Math.sin(h) * (q0.sh[1] - .1) + Math.cos(h) * u, b - Math.cos(h) * (q0.sh[1] - .1) + Math.sin(h) * u, .8); }
     const F = e.furn || {}; for (const k in F) for (const q of F[k]) add(q[0], q[1], {bench: .75, planter: .65, bicycle_parking: .9, street_cabinet: .5, waste_basket: .25, post_box: .35}[k] || .15); const p = e.props?.(), P = p?.at; if (P) { for (const q of P.boards) add(q[0], q[1], .38); for (const q of P.pots) add(q[0], q[1], .26); for (const g of P.sg) for (const q of g) add(q[0], q[1], .08); if (p.season?.visible) for (const q of P.tab) add(q[0], q[1], .9); }
   }
@@ -185,9 +194,12 @@ export class People {
   // nejede nic na přechod? čím déle čeká, tím menší mezera mu stačí
   // semafor pro chodce u přechodu z a do b: true volno, false červená, null bez signálů (stejně jako Lights v street.js)
   lamp(a, b) { const e = this.env; let m = 4.5, s = null; for (const q of e?.ped?.() || []) { const d = Math.min(Math.hypot(q[0] - a[0], q[1] - a[1]), Math.hypot(q[0] - b[0], q[1] - b[1])); if (d < m) { m = d; s = q[3]; } } return s; }
-  safe(a, b, wait, s) { const e = this.env; if (!e) return true; if (s && wait < 90) { const t = e.tr; if (t.light(s.X, s.g) || !(s.X.ap.every(q => q.g == s.g) || t.light(s.X, 1 - s.g) == 2)) return false; wait += 25; } const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, W = Math.hypot(a[0] - b[0], a[1] - b[1]) / 2, T0 = (W * 2 / 1.4 + 1) * Math.max(.4, 1 - wait / 50), hot = c => { const dx = x - c.x, dy = y - c.y; if (Math.abs(dx) + Math.abs(dy) > 90) return false; const q = Math.cos(c.h), s = Math.sin(c.h), f = dx * q + dy * s; return Math.abs(dy * q - dx * s) < W + 1 && f > -(c.len || 5) - 1 && f < 3.6 + c.v * T0; }; return !e.tr.cars.some(hot) && !e.live().some(hot); }
-  // jezdec na kole; je v síti první, takže se jeho poloha dá opravit i po rozmístění ostatních
-  ride(r) { this.rider = r; const m = this.rw?.mesh[0]; if (!r || r.own || !m || !m.n) return; m.setMatrixAt(0, r.m); m.an.setY(0, (r.ph % 1 + 1) % 1 * 16); m.instanceMatrix.needsUpdate = m.an.needsUpdate = true; }
+  // mají na semaforu chodci volno?
+  go(s) { const t = this.env.tr; return !t.light(s.X, s.g) && (s.X.ap.every(q => q.g == s.g) || t.light(s.X, 1 - s.g) == 2); }
+  // místo, které už jezdec na kole nechal za sebou
+  passed(x, y, m = 20) { const b = this.by; return !!b && b.v > 2 && (x - b.x) * b.c + (y - b.y) * b.s < -m; }
+  safe(a, b, wait, s) { const e = this.env; if (!e) return true; if (s && wait < 90) { const t = e.tr; if (t.light(s.X, s.g) || !(s.X.ap.every(q => q.g == s.g) || t.light(s.X, 1 - s.g) == 2)) return false; wait += 25; } const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, W = Math.hypot(a[0] - b[0], a[1] - b[1]) / 2, T0 = (W * 2 / 1.4 + 1) * Math.max(.4, 1 - wait / 50), hot = c => { const dx = x - c.x, dy = y - c.y; if (Math.abs(dx) + Math.abs(dy) > 90) return false; const q = Math.cos(c.h), s = Math.sin(c.h), f = dx * q + dy * s; return Math.abs(dy * q - dx * s) < W + 1 && f > -(c.len || 5) - 1 && f < 3.6 + c.v * T0; }; return !(this.by?.v > 1 && hot(this.by)) && !e.tr.cars.some(hot) && !e.live().some(hot); }
+  ride(r) { this.rider = r; (this.rig ??= new Rider(this.fig)).set(r); }
   // krok chodce: jde, kam se dívá, takže mu chodidla nekloužou; uhýbá pevným věcem i lidem
   move(w, j, dt, far) {
     const l = w.ld; let tx, ty, v = w.v;
@@ -204,36 +216,41 @@ export class People {
       const dodge = (x, y, r, man) => { const dx = x - w.x, dy = y - w.y, f = dx * c + dy * s; if (f < -.1) return; const R = r + me, A = R + (man ? 1.8 : 1.4) + (w.pram ? .8 : 0); if (f > A) return; const q = dy * c - dx * s; if (Math.abs(q) > R) return; a += (q > (man ? .1 : 0) ? -1 : 1) * (1 - f / A) * (1.35 - Math.abs(q) / R * .7) * (man ? .9 : 1.25); if (man && f < .8 && Math.abs(q) < .3) v = Math.min(v, Math.max(.45, man.vv * .9)); };
       for (const o of w.ob) dodge(o[0], o[1], o[2]); for (const o of this.list) if (o != w && o.ld != w && o != l && (!l || o.ld != l) && Math.abs(o.x - w.x) < 3 && Math.abs(o.y - w.y) < 3) dodge(o.x, o.y, .3, o); for (const o of this.still) if (Math.abs(o.x - w.x) < 3 && Math.abs(o.y - w.y) < 3) dodge(o.x, o.y, .32); if (this.ex != null) dodge(this.ex, this.ey, .4); g += lim(a, -1.25, 1.25);
     }
+    const esc = !far && this.by && w.dg > this.T; if (esc) { g = flee(this, w); v = Math.max(v, 1.5); }
     // zastaví až ve chvíli, kdy má nohy u sebe
-    const F = this.fig.get(w.f), cyc = F ? F.speed * w.sz * 1.2 : 1.4, k = v > 0 ? 1 : 0; if (!k) { const z = (w.ph - (F?.mid || 0)) * 2, r = Math.ceil(z) - z; if (w.vv > 0 && r > .04 && r < .97) v = Math.max(.35, w.vv * .97); else { w.vv = 0; const q = l ? turn(l.h - w.h) : turn(g - w.h); if (Math.abs(q) > .5) w.h += lim(q, -dt, dt); return; } }
-    const d = turn(g - w.h); w.h += lim(d, -dt * 3.6, dt * 3.6); v *= lim(1.25 - Math.abs(d) * .7, .3, 1); w.vv += lim(v - w.vv, -dt * 4, dt * 2.5); const m = w.vv * dt; w.x += Math.cos(w.h) * m; w.y += Math.sin(w.h) * m; w.ph += m / cyc;
+    const F = this.fig.get(w.f), cyc = F ? F.speed * w.sz * (w.gi || 1) * 1.2 : 1.4, k = v > 0 ? 1 : 0; if (!k) { const z = (w.ph - (F?.mid || 0)) * 2, r = Math.ceil(z) - z; if (w.vv > 0 && r > .04 && r < .97) v = Math.max(.35, w.vv * .97); else { w.vv = 0; const q = l ? turn(l.h - w.h) : turn(g - w.h); if (Math.abs(q) > .5) w.h += lim(q, -dt, dt); return; } }
+    const d = turn(g - w.h); w.h += lim(d, -dt * (esc ? 6.5 : 3.6), dt * (esc ? 6.5 : 3.6)); v *= lim(1.25 - Math.abs(d) * .7, .3, 1); w.vv += lim(v - w.vv, -dt * 4, dt * (esc ? 5 : 2.5)); const m = w.vv * dt; w.x += Math.cos(w.h) * m; w.y += Math.sin(w.h) * m; w.ph += m / cyc;
     if (!far && !w.in) { for (const o of w.ob) { const dx = w.x - o[0], dy = w.y - o[1], q = Math.hypot(dx, dy) || .01, r = o[2] + .2; if (q < r) { w.x += dx / q * (r - q); w.y += dy / q * (r - q); } } if (this.env && (j + this.n) % 4 == 0) { const f = this.env.solid(w.x, w.y, .24); if (f[2]) { if (l) w.tk = 2.5; if (Math.hypot(f[0] - w.x, f[1] - w.y) < .8) { w.x = f[0]; w.y = f[1]; } else if (!l && Math.hypot(w.x - (this.ex ?? w.x), w.y - (this.ey ?? w.y)) > 25) w.dead = 1; } } }
   }
   step(dt, x, y, R, hour, on) {
     const L = this.list, F = this.fig; this.m.visible = on; if (!on) { L.length = 0; this.px = null; return; } this.hour = hour;
     // u země je střed oblasti blízko kamery, aby se při otáčení hlavy lidé vedle ní neměnili
-    if (this.ex != null) { const D = Math.hypot(x - this.ex, y - this.ey), k = lim((D - 62) / 28, .35, 1); x = this.ex + (x - this.ex) * k; y = this.ey + (y - this.ey) * k; }
+    this.dir = null; if (this.ex != null) { const D = Math.hypot(x - this.ex, y - this.ey); if (D > 1 && D < 62) this.dir = [(x - this.ex) / D, (y - this.ey) / D]; const k = lim((D - 62) / 28, .35, 1); x = this.ex + (x - this.ex) * k; y = this.ey + (y - this.ey) * k; }
     const c = this.free ? FREE : WORK, h0 = Math.floor(hour) % 24, t = this.temp ?? 10, day = (c[h0] + (c[(h0 + 1) % 24] - c[h0]) * (hour % 1)) * (this.rain ? .6 : 1) * (t < -4 ? .7 : t > 31 ? .75 : 1);
-    F.load(t > 13 ? 's' : 'w'); F.cold.value = t < 7 ? 1 : 0; if (!F.ids) return; F.begin(); this.dogs.begin(); this.prams.begin(); let nb = 0; if (this.rider && !this.rider.own) { const w = F.all.find(w => w.id == this.rid) || F.all.find(w => /^(Female_Adult_04|Male_Adult_0[1-9])$/.test(w.id)) || F.all.find(w => !w.id.includes('Child')); this.rid = w?.id; this.rw = w && F.put(w, this.rider.m, POSE.ride, this.rider.ph, .37, false, 1, true) ? w : null; }
+    F.load(t > 13 ? 's' : 'w'); F.cold.value = t < 7 ? 1 : 0; if (!F.ids) return; F.begin(); this.dogs.begin(); this.prams.begin(); let nb = 0; if (this.rider) { const r = this.rider, m = this.blob; m.setMatrixAt(nb++, new T.Matrix4().compose(new T.Vector3(r.x, r.z + .02, -r.y), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), r.h + Math.PI / 2), new T.Vector3(.85, 1, 1.9))); }
     if (this.cyc) nb = this.cyc(F, this.blob, nb, dt);
-    this.T = (this.T || 0) + dt; const mode = day.toFixed(1) + this.rain + (t > 9) + !!this.env?.props?.()?.season?.visible + (hour * 2 | 0) + !!this.school + (this.env?.mkt?.().length || 0), jump = Math.hypot(x - (this.px ?? 1e9), y - (this.py ?? 1e9)) > 90 || Math.abs(hour - (this.h1 ?? 99)) > .7; if (jump) this.full = 25; this.h1 = hour; if (mode != this.mode || Math.hypot(x - (this.px ?? 1e9), y - (this.py ?? 1e9)) > 30) { this.mode = mode; this.px = x; this.py = y; const d1 = Math.round(day * 10) / 10; this.things(x, y, R + 30); this.trade(x, y, R + 30); this.pick(x, y, R); this.stand(x, y, Math.min(R, 170), d1); this.rest(x, y, Math.min(R, 150), d1); }
-    const want = Math.min(this.cap, this.sum * day), t0 = performance.now(); if (this.full > 0 && L.length < want * .7) this.fl = 200; if (this.full) this.full--; if (this.door.length && L.length < want + 6 && this.T > (this.dt0 || 0)) { this.dt0 = this.T + 1.2 + Math.random() * 1.6; this.leave(this.ex ?? x, this.ey ?? y); } if (this.fl > 0) { while (this.fl-- > 0 && L.length < want && performance.now() - t0 < (this.ms ?? 4)) this.spawn(x, y, R, true); if (L.length >= want) this.fl = 0; } else for (let q = 0; q < 3 && L.length < want; q++) this.spawn(x, y, R, false);   // prázdnou ulici naplní během několika snímků
+    this.T = (this.T || 0) + dt; react(this, dt); const mode = day.toFixed(1) + this.rain + (t > 9) + !!this.env?.props?.()?.season?.visible + (hour * 2 | 0) + !!this.school + (this.env?.mkt?.().length || 0), jump = Math.hypot(x - (this.px ?? 1e9), y - (this.py ?? 1e9)) > 90 || Math.abs(hour - (this.h1 ?? 99)) > .7; if (jump) this.full = 25; this.h1 = hour; if (mode != this.mode || Math.hypot(x - (this.px ?? 1e9), y - (this.py ?? 1e9)) > 30) { this.mode = mode; this.px = x; this.py = y; const d1 = Math.round(day * 10) / 10; let S;
+      // po jednom kroku na snímek, po skoku najednou; stojící lidé se vymění, až jsou hotoví
+      this.turn = [() => this.things(x, y, R + 30), () => this.trade(x, y, R + 30), () => this.pick(x, y, R), () => { const o = this.still; this.stand(x, y, Math.min(R, 170), d1); S = this.still; this.still = o; }, () => { this.still = S; this.rest(x, y, Math.min(R, 150), d1); }]; if (jump || !this.ob) while (this.turn.length) this.turn.shift()(); }
+    this.turn?.shift()?.();
+    const want = Math.min(this.cap, this.sum * day), t0 = performance.now(); if (this.full > 0 && L.length < want * .7) this.fl = 200; if (this.full) this.full--; if (this.door.length && L.length < want + 6 && this.T > (this.dt0 || 0)) { this.dt0 = this.T + 1.2 + Math.random() * 1.6; this.leave(this.ex ?? x, this.ey ?? y); } if (this.fl == 200) for (let q = 0; q < (this.cap > 100 ? 16 : 8) && L.length < want * .4; q++) wait(this, x, y, R, true, day); else if (this.T > (this.tz || 0) && L.length < want) { this.tz = this.T + .5; wait(this, x, y, R, false, day); } if (this.fl > 0) { while (this.fl-- > 0 && L.length < want && performance.now() - t0 < (this.ms ?? 4)) this.spawn(x, y, R, true); if (L.length >= want) this.fl = 0; } else for (let q = 0; q < 3 && L.length < want; q++) this.spawn(x, y, R, false);   // prázdnou ulici naplní během několika snímků
     // chodci přes náměstí
     if (Math.hypot(x - SQ[0], y - SQ[1]) < R + 20) { const n = Math.round((this.cap > 100 ? this.env?.mkt?.().length ? 40 : 30 : 12) * Math.min(1, day * 1.1)); let c = 0; for (const w of L) if (w.sq) c++; for (; c < n; c++) { const a = Math.random() * 6.283, d = 28 + Math.random() * 18, w = {...this.look(), sq: 1, v: 1.05 + Math.random() * .55, o: Math.random(), wp: [], bad: 0, vv: 0, h: Math.random() * 6.283, e: .18, x: SQ[0] + Math.cos(a) * d, y: SQ[1] + Math.sin(a) * d}; this.kit(w); if (!this.ok(w.x, w.y)) continue; if (w.it * 7 % 1 < .3) { w.v = Math.min(w.v, 1.3); w.po = 0; const c = {...this.look(), v: w.v, ld: w, lat: .72, fw: 0, tk: 0, h: w.h, vv: 0, e: .18, x: w.x - Math.sin(w.h) * .72, y: w.y + Math.cos(w.h) * .72}; this.kit(c); c.po = 0; L.push(c); } L.push(w); } }
     const sub = Math.max(1, Math.ceil(dt / .12)), far2 = (F.mobile ? 45 : 75) ** 2; for (let s = 0; s < sub; s++) { this.n++; for (let j = 0; j < L.length; j++) { const w = L[j]; this.move(w, j, dt / sub, (w.x - x) ** 2 + (w.y - y) ** 2 > far2); } }
     const M = new T.Matrix4(), Q = new T.Quaternion(), U = new T.Vector3(0, 1, 0), P = new T.Vector3(), V = new T.Vector3(), over = L.length > want + 42;
-    const draw = (w, g, pose, tm, um, z) => { const e = Math.hypot(w.x - (this.ex ?? 1e9), w.y - (this.ey ?? 1e9)); if (e < .55 || !g) return; M.compose(P.set(w.x, z, -w.y), Q.setFromAxisAngle(U, w.h + Math.PI / 2), V.set(w.sz * w.gi, w.sz, w.sz * w.gi)); if (!F.put(g, M, pose, tm, w.c, um, w.wear, e < (F.mobile ? 11 : 17), pose == POSE.push || um && w.bag == 3 ? 0 : w.bag, w.po)) return; if (e < 60 && nb < this.blob.instanceMatrix.count) { const s = pose == POSE.sit ? 1.25 : 1; M.compose(P.set(w.x + Math.cos(w.h) * .04, z + .025, -w.y), Q, V.set(s, 1, s)); this.blob.setMatrixAt(nb++, M); } };
+    const draw = (w, g, pose, tm, um, z) => { const e = Math.hypot(w.x - (this.ex ?? 1e9), w.y - (this.ey ?? 1e9)); if (e < .55 || !g) return; M.compose(P.set(w.x, z, -w.y), Q.setFromAxisAngle(U, w.h + Math.PI / 2), V.set(w.sz * w.gi, w.sz, w.sz * w.gi)); if (!F.put(g, M, pose, tm, w.c, um, w.wear, e < (F.mobile ? 11 : 17), pose == POSE.push || um && w.bag == 3 ? 0 : w.bag, w.po, w.hd)) return; if (e < 60 && nb < this.blob.instanceMatrix.count) { const s = pose == POSE.sit ? 1.25 : 1, near = e < (F.mobile ? 9 : 16) && pose != POSE.sit && nb + 2 < this.blob.instanceMatrix.count, sx = V.x, sy = V.y; M.compose(P.set(w.x + Math.cos(w.h) * .04, z + .025, -w.y), Q, V.set(s, near ? .7 : 1, s)); this.blob.setMatrixAt(nb++, M);
+      if (near) { const f = F.feet(g, pose, tm), c = Math.cos(w.h), q = Math.sin(w.h); for (const i of [0, 3]) { const a = f[i] * sx, b = f[i + 1] * sx, k = 1 - f[i + 2] * sy / .09; if (k > .05) { M.compose(P.set(w.x + c * b - q * a, z + .027, -(w.y + q * b + c * a)), Q, V.set(.26, k * 1.25, .46)); this.blob.setMatrixAt(nb++, M); } } } } };   // tmavý dotyk pod každým chodidlem, se zvednutou nohou slábne
     for (let j = L.length; j--;) {
-      const w = L[j], D = Math.hypot(w.x - x, w.y - y), r = w.ld || w; if (w.dead || r.dead || D > R * 1.2 && !w.ld || over && D > R * .6 && !w.ld && !w.sq) { w.dead = 1; L[j] = L[L.length - 1]; L.pop(); continue; }
+      const w = L[j], D = Math.hypot(w.x - x, w.y - y), r = w.ld || w; if (w.dead || r.dead || D > R * 1.2 && !w.ld || !w.ld && !w.sq && L.length > want * .85 && this.passed(w.x, w.y, 60) || over && D > R * .6 && !w.ld && !w.sq) { w.dead = 1; L[j] = L[L.length - 1]; L.pop(); continue; }
       const g = w.kid ? F.kid(w.f) || F.get(w.f) : F.get(w.f), um = this.rain && w.um, z = this.zat(w.x, w.y, w.lh) + w.e, st = !w.vv; draw(w, g, st ? um ? POSE.hold : w.po == 1 ? POSE.call : w.po ? POSE.text : POSE.idle : w.pram ? POSE.push : um || w.po == 2 ? POSE.walkHold : w.po == 1 ? POSE.walkCall : POSE.walk, st ? this.T + w.c : w.ph, um, z); if (D < 90 && g) { if (w.dog && !um) this.dogs.put(w, z); if (w.pram) this.prams.put(w, z, (a, b) => this.zat(a, b, w.lh) + w.e); }
     }
-    for (const w of this.still) { w.z ??= (w.top ? this.zat(w.x, w.y, null) : this.zat(w.x, w.y)) + (w.u ?? this.surf(w.x, w.y)); const um = this.rain && w.um && w.pose != POSE.listen && w.pose != POSE.talk && w.pose != POSE.sit; draw(w, w.kid ? F.kid(w.f) || F.get(w.f) : F.get(w.f), um ? POSE.hold : w.pose, this.T + w.c, um, w.z); }
+    for (const w of this.still) { w.z ??= (w.top ? this.zat(w.x, w.y, null) : this.zat(w.x, w.y)) + (w.u ?? this.surf(w.x, w.y)); const um = this.rain && w.um && w.pose != POSE.listen && w.pose != POSE.talk && w.pose != POSE.sit; draw(w, w.kid ? F.kid(w.f) || F.get(w.f) : F.get(w.f), w.mv ? um ? POSE.walkHold : POSE.walk : um ? POSE.hold : w.pose, w.mv ? w.ph : this.T + w.c, um, w.z); }
     F.end(); this.dogs.end(); this.prams.end(); this.blob.count = nb; this.blob.visible = nb > 0; this.blob.instanceMatrix.needsUpdate = true;
   }
 }
 // měkký stín pod nohama: drží postavy na zemi i pod mrakem, kdy slunce nestíní
 function blobs(n) {
   const g = new T.CircleGeometry(.5, 14).rotateX(-Math.PI / 2), m = new T.ShaderMaterial({transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -20, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
-    vertexShader: 'varying vec2 p;varying float d;void main(){p=position.xz/.5;vec4 m=modelViewMatrix*instanceMatrix*vec4(position,1.);d=-m.z;gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec2 p;varying float d;void main(){float r=length(p*vec2(1.15,1.));gl_FragColor=vec4(0.,0.,0.,.7*pow(max(0.,1.-r),.95)*smoothstep(60.,40.,d));}'});
+    vertexShader: 'varying vec2 p;varying float d,k;void main(){p=position.xz/.5;k=length(instanceMatrix[1].xyz);vec4 m=modelViewMatrix*instanceMatrix*vec4(position,1.);d=-m.z;gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec2 p;varying float d,k;void main(){float r=length(p*vec2(1.15,1.));gl_FragColor=vec4(0.,0.,0.,.7*k*pow(max(0.,1.-r),.95)*smoothstep(60.,40.,d));}'});
   const o = new T.InstancedMesh(g, m, n); o.frustumCulled = false; o.count = 0; o.renderOrder = 2; return o;
 }

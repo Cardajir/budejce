@@ -1,5 +1,6 @@
 // Dokreslení obrazu: ztmavení v koutech (AO), odrazy ve vodě a kalužích (SSR), záře světel a filmové barvy.
 import * as T from 'three';
+import {GLINT} from './glints.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -30,7 +31,7 @@ float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))
 class Fx extends Pass {
   constructor(cam, U, hash) {
     super(); this.cam = cam; this.level = 2; this.vol = true; this.night = U.night;
-    const u = this.u = {tDepth: {value: null}, iP: {value: new T.Matrix4()}, P: {value: new T.Matrix4()}, cW: {value: new T.Matrix4()}, rev: {value: 1}, px: {value: new T.Vector2()}, tD: {value: null}, tAO: {value: null}, dir: {value: new T.Vector2()}, ssr: {value: 1}, ao: {value: 1}, time: U.time, night: U.night, wet: U.wet, snow: U.snow, wnd: U.wnd, gust: U.gust, uRn: U.uRn, uSl: U.uSl, tH: {value: null}, hB: {value: new T.Vector3()}};
+    const u = this.u = {tDepth: {value: null}, iP: {value: new T.Matrix4()}, P: {value: new T.Matrix4()}, cW: {value: new T.Matrix4()}, rev: {value: 1}, px: {value: new T.Vector2()}, tD: {value: null}, tAO: {value: null}, dir: {value: new T.Vector2()}, ssr: {value: 1}, ao: {value: 1}, time: U.time, night: U.night, wet: U.wet, snow: U.snow, wnd: U.wnd, gust: U.gust, uRn: U.uRn, uSl: U.uSl, gP: U.gP, gC: U.gC, gN: U.gN, tH: {value: null}, hB: {value: new T.Vector3()}};
     const mat = (f, d = {}) => new T.ShaderMaterial({uniforms: u, vertexShader: VS, fragmentShader: `varying vec2 vUv;uniform vec2 px;${POS}${f}`, depthTest: false, depthWrite: false, defines: d});
     // vzorky houstnou ke středu, aby měly stín i nohy, sloupky a obrubníky; zblízka se s výřezem zmenší i dosah, jinak by okno házelo šmouhu přes půl zdi
     this.aoM = mat(`uniform mat4 P,cW;uniform sampler2D tH;uniform vec3 hB;
@@ -49,7 +50,7 @@ class Fx extends Pass {
       float j=ign(gl_FragCoord.xy),s=0.,m=0.,T=0.;for(int i=0;i<VN;i++){float a=(float(i)+j)/float(VN),t=L*a*a,dt=2.*a*L/float(VN);vec3 p=o+w*t;float l=1.;if(vK>.001){vec3 q=(sM*vec4(p,1.)).xyz;if(all(lessThan(abs(q-.5),vec3(.495))))l=texture(tS,q);}
        vec2 z=(vec2(p.x,-p.z)-bnd.xz)/(bnd.yw-bnd.xz);vec4 h=texture2D(tM,z);s+=l*dt*exp(-max(p.y-h.g*170.+40.,0.)/45.);if(mist>.01){float y=p.y-(h.g*170.-40.),n=ns(p.xz*.045+mv)*.65+ns(p.xz*.13-mv*1.7+p.y*.1)*.35;m+=dt*h.r*exp(-max(y,0.)*.34)*smoothstep(.25,.75,n);}}
       gl_FragColor=vec4(sqrt(1.-exp(-s*.0022)),sqrt(1.-exp(-m*.03*mist)),0.,1.);}`, {VN: 14});
-    this.mix = mat(`uniform sampler2D tD,tAO,tV;uniform float vK,mist;uniform vec3 sunD,sunC,hz;uniform mat4 P,cW;uniform float ssr,ao,time,night,wet,snow,gust,uRn,uSl;uniform vec2 wnd;${hash}${PUDDLE}${WAVE}
+    this.mix = mat(`uniform sampler2D tD,tAO,tV;uniform float vK,mist;uniform vec3 sunD,sunC,hz;uniform mat4 P,cW;uniform float ssr,ao,time,night,wet,snow,gust,uRn,uSl;uniform vec2 wnd;${hash}${PUDDLE}${WAVE}${GLINT}
       vec2 prj(vec3 p){vec4 q=P*vec4(p,1.);return q.xy/q.w*.5+.5;}
       // zvětšení z poloviny: bere jen body ze stejné hloubky, stín tak nepřeteče přes hranu
       float up(float d){vec2 h=floor(gl_FragCoord.xy)*.5,f=fract(h);ivec2 b=ivec2(h),m=textureSize(tAO,0)-1;if(f.x+f.y<.1)return texelFetch(tAO,min(b,m),0).r;float c=log2(max(lz(d),6e-8)),s=0.,w=0.;for(int i=0;i<4;i++){ivec2 o=ivec2(i&1,i>>1);vec2 q=mix(1.-f,f,vec2(o));float k=q.x*q.y;if(k<.01)continue;vec4 t=texelFetch(tAO,min(b+o,m),0);k*=exp(-abs(un(t)-c)*42.)+1e-4;s+=t.r*k;w+=k;}return s/w;}
@@ -66,7 +67,7 @@ class Fx extends Pass {
          // nízko nad obzorem stojí ve městě stromy a domy: kde je paprsek nenajde, nesmí zbýt světlé nebe (bílé čtverečky u břehu)
          if(wa&&!ok)c*=mix(1.,mix(.42,1.,smoothstep(.03,.2,ry)),pu*smoothstep(650.,250.,D)*(1.-night));
          if(ok){vec2 g=smoothstep(vec2(0.),vec2(.08),h)*smoothstep(vec2(0.),vec2(.08),1.-h);vec3 z=min(texture2D(tD,h).rgb,vec3(6.));if(wa||gl<=.05){float e=px.y*(1.+3.*smoothstep(40.,300.,D));z=z*.4+min(texture2D(tD,h+vec2(0.,e)).rgb,vec3(6.))*.3+min(texture2D(tD,h-vec2(0.,e)).rgb,vec3(6.))*.3;}else if(night>.5){float e=.011*gl*min(1.,l/6.)*(1.+smoothstep(12.,45.,D)),q=0.;z=vec3(0.);for(int i=-5;i<6;i++){float a=float(i),v=exp(-a*a*.09);z+=min(texture2D(tD,h+vec2(e*.12*a,e*a)).rgb,vec3(2.2))*v;q+=v;}z/=q;}   // lampa se v mokru protáhne v pruh
-          else{float e=.02*gl*min(1.,l/6.);z=z*.3+(texture2D(tD,h+vec2(0.,e)).rgb+texture2D(tD,h-vec2(0.,e)).rgb)*.22+(texture2D(tD,h+vec2(e*.2,e*2.1)).rgb+texture2D(tD,h-vec2(e*.2,e*2.1)).rgb)*.13;}c=mix(c,min(z,vec3(6.)),clamp(F*1.25,0.,1.)*k*g.x*g.y);}}}
+          else{float e=.02*gl*min(1.,l/6.);z=z*.3+(texture2D(tD,h+vec2(0.,e)).rgb+texture2D(tD,h-vec2(0.,e)).rgb)*.22+(texture2D(tD,h+vec2(e*.2,e*2.1)).rgb+texture2D(tD,h-vec2(e*.2,e*2.1)).rgb)*.13;}c=mix(c,min(z,vec3(6.)),clamp(F*1.25,0.,1.)*k*g.x*g.y);}if(ro&&gN>0&&night>.05)c+=glint(w,cW[3].xyz,normalize(vec3(nw.x*.6,1.,nw.z*.6)),pu)*min(1.,wet*1.3)*(1.-.8*uSl)*smoothstep(75.,55.,D)*(.75+.5*ns(w.xz*9.)*nq);}}
        if(vK>.001||mist>.01){vec2 q=texture2D(tV,vUv).rg;q*=q;vec3 v=normalize(mat3(cW)*pos(vUv,.5));float mu=max(dot(v,sunD),0.),ph=.012+.16*pow(mu,4.)+.5*pow(mu,16.);
         c+=sunC*vK*q.r*ph*.42;c=mix(c,hz*.92+sunC*q.r*(.035+.12*ph),q.g*.85);}
        if(!sky(d))c=min(c,vec3(9.));   // jeden přepálený bod (odlesk na hraně) by záře rozmazala v kouli
@@ -88,7 +89,7 @@ class Fx extends Pass {
   render(ren, wr, rd) {
     const u = this.u, on = this.level > 0; u.tDepth.value = rd.depthTexture; u.P.value.copy(this.cam.projectionMatrix); u.iP.value.copy(this.cam.projectionMatrixInverse); u.cW.value.copy(this.cam.matrixWorld); u.rev.value = ren.state.buffers.depth.getReversed() ? 1 : 0; u.ao.value = u.ssr.value = on ? 1 : 0;
     const go = (m, rt) => { this.q.material = m; ren.setRenderTarget(rt); this.q.render(ren); };
-    if (this.bloom) this.bloom.threshold = 1.7 - .7 * this.night.value;   // ve dne září jen lesk a slunce, ne bílé zdi
+    if (this.bloom) this.bloom.threshold = 1.5 - .5 * this.night.value;   // ve dne září jen lesk a slunce, ne bílé zdi
     if (on) { u.px.value.set(1 / this.w, 1 / this.h); go(this.aoM, this.a); u.tD.value = this.a.texture; u.dir.value.set(2 / this.w, 0); go(this.blA, this.b); u.tD.value = this.b.texture; u.dir.value.set(0, 2 / this.h); go(this.blA, this.a); }
     // paprsky jen s kamerou níž nad městem, z velké výšky nejsou poznat
     const S = this.sun?.shadow, sc = u.sunC.value, k = u.vK.value, V = on && this.vol && S?.map?.depthTexture && (k > 0 && sc.r > .02 || u.mist.value > .01);
@@ -112,17 +113,17 @@ class Grade extends Pass {
        if(sh>0.){vec3 a=tx(vec2(1.,0.)),b=tx(vec2(-1.,0.)),e=tx(vec2(0.,1.)),f=tx(vec2(0.,-1.));c=clamp(c+(c-(a+b+e+f)*.25)*sh,min(c,min(min(a,b),min(e,f))),max(c,max(max(a,b),max(e,f))));}
        c=min(c,.9998);c/=1.-c;c*=mix(texture2D(tE,vec2(.5)).g,1.,night);float l=dot(c,vec3(.3,.59,.11));c*=1.+.45*(1.-night)*exp(-l*22.)+vec3(.6,.65,.78)*night*exp(-l*28.);   // oko vidí i do stínů, ale nejtmavší místa zůstanou tmavá
        c=sRGBTransferOETF(vec4(ACESFilmicToneMapping(c),1.)).rgb;l=dot(c,vec3(.3,.59,.11));
-       c+=mix(vec3(-.003,.0,.004),vec3(.002,.001,-.002),smoothstep(.12,.7,l));c=mix(c,c*c*(3.-2.*c),mix(.42,.3,night));l=dot(c,vec3(.3,.59,.11));{float m=max(c.r,max(c.g,c.b)),n=min(c.r,min(c.g,c.b));c=mix(vec3(l),c,1.04-.2*smoothstep(.5,.95,(m-n)/max(m,.05)));}   // syté střechy a nápisy foťák utlumí
+       c+=mix(vec3(-.003,.0,.004),vec3(.004,.001,-.004),smoothstep(.12,.7,l));c=mix(c,c*c*(3.-2.*c),mix(.34,.3,night));l=dot(c,vec3(.3,.59,.11));{float m=max(c.r,max(c.g,c.b)),n=min(c.r,min(c.g,c.b));c=mix(vec3(l),c,1.04-.2*smoothstep(.5,.95,(m-n)/max(m,.05)));}   // syté střechy a nápisy foťák utlumí
        vec2 v=vUv-.5;c*=1.-dot(v,v)*mix(.28,.42,night);vec3 q=fract(vec3(gl_FragCoord.xy,gr).xyx*vec3(.1031,.103,.0973)+gr);q+=dot(q,q.yzx+33.33);c+=(fract((q.x+q.y)*q.z)+fract((q.x+q.z)*q.y)-1.)*mix(.016,.006,l);gl_FragColor=vec4(c,1.);}`}); this.q = new FullScreenQuad(this.m);
     // clona: průměrný jas záběru (obloha váží míň) v jediném bodě, který se míchá se svou minulou hodnotou jako oko, jež si zvyká
     this.e = new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter}); this.m.uniforms.tE.value = this.e.texture; this.t = 0;
     this.eM = new T.RawShaderMaterial({uniforms: {tD: {value: null}, ex: {value: 1}, k: {value: 1}}, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'attribute vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `precision highp float;uniform sampler2D tD;uniform float ex,k;void main(){float s=0.,w=0.;for(int i=0;i<12;i++)for(int j=0;j<9;j++){vec2 u=(vec2(float(i),float(j))+.5)/vec2(12.,9.);float a=mix(1.,.3,smoothstep(.5,.85,u.y));s+=a*log2(clamp(dot(texture2D(tD,u).rgb,vec3(.3,.59,.11)),.004,3.));w+=a;}
-       gl_FragColor=vec4(0.,clamp(pow(.2/(ex*exp2(s/w)),.36),.96,1.4),0.,k);}`}); this.eQ = new FullScreenQuad(this.eM);
+       gl_FragColor=vec4(0.,clamp(pow(.17/(ex*exp2(s/w)),.36),.84,1.4),0.,k);}`}); this.eQ = new FullScreenQuad(this.eM);
   }
   render(ren, wr, rd) { const u = this.m.uniforms, e = this.eM.uniforms, t = performance.now(), ac = ren.autoClear;
     e.tD.value = rd.texture; e.ex.value = ren.toneMappingExposure; e.k.value = this.t && t - this.t < 1500 ? 1 - Math.exp((this.t - t) / 700) : 1; this.t = t; ren.autoClear = false; ren.setRenderTarget(this.e); this.eQ.render(ren); ren.autoClear = ac; u.gr.value = t * .06 % 1;
-    u.tDiffuse.value = rd.texture; u.px.value.set(1 / rd.width, 1 / rd.height); u.sh.value = this.fx.level && this.fx.vol ? .28 : 0; this.m.uniforms.toneMappingExposure.value = ren.toneMappingExposure; ren.setRenderTarget(this.renderToScreen ? null : wr); this.q.render(ren); }
+    u.tDiffuse.value = rd.texture; u.px.value.set(1 / rd.width, 1 / rd.height); u.sh.value = this.fx.level && this.fx.vol ? .18 : 0; this.m.uniforms.toneMappingExposure.value = ren.toneMappingExposure; ren.setRenderTarget(this.renderToScreen ? null : wr); this.q.render(ren); }
 }
 
 // scéna se kreslí do druhého cíle, první jen přebírá hotový obraz a vyhlazování ani hloubku nepotřebuje

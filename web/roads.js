@@ -37,10 +37,10 @@ export function paint(J, {zat, patch, std, world, cells, mobile}) {
   };
   lay(J);
   const mat = patch(std({forceSinglePass: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -14, side: T.DoubleSide, blending: T.CustomBlending, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor}), {k: 'pt', vd: 'attribute vec4 pv;varying vec2 vQ;flat varying vec2 vT;', v: 'vQ=pv.xy;vT=pv.zw;transformed.y+=.0011*max(0.,distance(cameraPosition,position)-60.);', fd: 'varying vec2 vQ;flat varying vec2 vT;', c: `float k=vT.x,w=vT.y,fv=fwidth(vQ.y)+.0004,fu=fwidth(vQ.x)+.0004,a=1.;
-    if(k<4.5){float g=max(w,fv*.5);a=smoothstep(g+fv*.5,g-fv*.5,abs(vQ.y))*min(1.,w/g*1.15);if(k<.5){float t=fract(vQ.x/9.)*9.,q=smoothstep(-fu,fu,t)*smoothstep(3.+fu,3.-fu,t);a*=mix(q,.34,smoothstep(1.5,5.,fu));}else if(k>3.5){float t=abs(fract(vQ.x)-.5);a*=mix(smoothstep(.25+fu,.25-fu,t),.5,smoothstep(.3,1.,fu));}}
+    if(k<4.5){float g=max(w,fv*.5);a=smoothstep(g+fv*.5,g-fv*.5,abs(vQ.y)+(ns(vW.xz*17.)-.5)*.018)*min(1.,w/g*1.15);if(k<.5){float t=fract(vQ.x/9.)*9.,q=smoothstep(-fu,fu,t)*smoothstep(3.+fu,3.-fu,t);a*=mix(q,.34,smoothstep(1.5,5.,fu));}else if(k>3.5){float t=abs(fract(vQ.x)-.5);a*=mix(smoothstep(.25+fu,.25-fu,t),.5,smoothstep(.3,1.,fu));}}
     else if(k<5.5){float s=abs(fract(vQ.x+.25)-.5);a=mix(smoothstep(.25-fu,.25+fu,s),.5,smoothstep(.4,1.,fu));}
     else if(k<6.5){a=step(1.25,abs(vQ.y))*step(.5,fract(vQ.x));}
-    a*=worn(vW.xz,max(fv,fu)*.5)*(1.-max(uSl*.85,snow*.35))*(1.-smoothstep(500.,900.,distance(vW,cameraPosition)));if(a<.01)discard;diffuseColor=vec4(vec3(.74,.735,.72)*(.86+.2*ns(vW.xz*3.)),a);xR=mix(.7,.3,wet);xE=diffuseColor.rgb*lampL(0.)*1.3;`});
+    a*=worn(vW.xz,max(fv,fu)*.5)*(1.-max(uSl*.85,snow*.35))*(1.-smoothstep(500.,900.,distance(vW,cameraPosition)));if(a<.01)discard;diffuseColor=vec4(vec3(.7,.69,.665)*(.76+.3*ns(vW.xz*3.))*(1.-.16*smoothstep(.45,.75,ns(vW.xz*.6+8.))),a);xR=mix(.7,.3,wet);xE=diffuseColor.rgb*lampL(0.)*1.3;`});
   const G = new T.Group(); world.add(G); G.userData.line = mat;
   const make = C => {
     one = C; C.P = []; C.V = []; lay(C.J); one = null; const g = new T.BufferGeometry(), P = Float32Array.from(C.P), nn = new Int8Array(P.length / 3 * 4); for (let i = 1; i < P.length; i += 3) P[i] += .185; for (let i = 1; i < nn.length; i += 4) nn[i] = 127;

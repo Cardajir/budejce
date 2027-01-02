@@ -5,4 +5,6 @@ export const due = () => performance.now() - t0 > max;
 // setTimeout má po pár opakováních prodlevu 4 ms, zpráva ji nemá
 export const breathe = () => new Promise(r => { const f = () => { t0 = performance.now(); r(); }; if (live || !ch) setTimeout(f, live ? 10 : 0); else { Q.push(f); ch.port2.postMessage(0); } });
 export const pause = () => due() ? breathe() : undefined;
+// dostaví najednou, co se jinak staví po krocích (generátor)
+export const whole = g => { let r; do r = g.next(); while (!r.done); return r.value; };
 export const running = () => { live = true; max = 6; };

@@ -1,18 +1,17 @@
-// Kolo při procházce: jízda, kamera za jezdcem a obrys, před kterým brzdí auta. Jezdce kreslí figures.js pózou POSE.ride.
+// Kolo při procházce: jízda, kamera za jezdcem a obrys, před kterým brzdí auta. Kolo kreslí mybike.js, jezdce jezdec.js.
 import * as T from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {bikeFrame, bikeCrank} from './props.js';
+import {MyBike} from './mybike.js';
 import {FINE} from './controls.js';
 import {Cockpit} from './cockpit.js';
+import {BikeLamp} from './glints.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Bike {
   constructor(w) {
-    this.w = w; this.v = this.lean = this.st = this.ph = this.idle = this.go = this.sl = this.ac = this.jolt = this.roll = 0; this.D = 4.4; const m = w.patch(w.std({vertexColors: true, metalness: .1}), {k: 'bkr', c: 'xR=.35;if(diffuseColor.g>.9)diffuseColor.rgb=vec3(.42,.018,.014);xE=diffuseColor.rgb*lampL(.6)*1.2;'});
-    this.g = new T.Group(); this.f = new T.Mesh(bikeFrame(), m); this.k = new T.Mesh(bikeCrank(), m); this.k.position.set(0, .3, -.06); this.f.castShadow = this.k.castShadow = true; this.g.add(this.f, this.k); this.g.visible = false; this.g.rotation.order = 'YXZ'; w.scene.add(this.g); this.at = new T.Vector3(); this.cam = null; this.pit = null;
+    this.w = w; this.v = this.lean = this.st = this.ph = this.idle = this.go = this.sl = this.ac = this.jolt = this.roll = 0; this.D = 4.4; this.g = new T.Group(); this.my = new MyBike(w, this.g); this.dist = 0; this.g.visible = false; this.g.rotation.order = 'YXZ'; w.scene.add(this.g); this.at = new T.Vector3(); this.cam = null; this.pit = null; this.lamp = new BikeLamp(w.U, this.g);
   }
-  start() { this.up = null; this.sm = [0, 0]; this.hp = this.hv = this.wh = this.wt = this.bk = 0; this.h = this.w.yaw; this.v = this.lean = this.st = this.go = this.sl = this.ac = this.jolt = this.roll = 0; this.g.visible = true; this.cam = null; this.D = 4.4; }
-  stop() { this.g.visible = false; this.w.rider(null); this.zoom(1); }
+  start() { this.up = this.fm = this.lp = this.near = null; this.po = 0; this.my.reset(); this.sm = [0, 0]; this.hp = this.hv = this.wh = this.wt = this.bk = 0; this.h = this.w.yaw; this.v = this.lean = this.st = this.go = this.sl = this.ac = this.jolt = this.roll = 0; this.g.visible = true; this.cam = null; this.D = 4.4; }
+  stop() { this.g.visible = false; this.lamp.off(); this.w.rider(null); this.zoom(1); }
   // za jízdy se záběr trochu rozevře
   zoom(z) { const c = this.w.cam; if (Math.abs(c.zoom - z) > .0008) { c.zoom = z; c.updateProjectionMatrix(); } }
   // i: {go -1 až 1, side -1 až 1, fast}
@@ -32,12 +31,13 @@ export class Bike {
     if (dt > 0) { const got = ((w.x - x0) * C + (w.y - y0) * S) / dt; if (Math.abs(got) < Math.abs(this.v) - .15) { const [mx, my] = this.sm, m = Math.hypot(mx, my), a = m > .25 ? turn(Math.atan2(my, mx) - this.h) : 9; this.v += ((Math.abs(a) < 1.3 ? Math.sign(this.v) * m : got) - this.v) * (1 - Math.exp(-dt * 10));
       // řídítka se srovnají podél zdi, takže kolo po ní sklouzne a jede dál
       if (this.v > 0 && Math.abs(a) < 1.3) { const q = a * (1 - Math.exp(-dt * 5)); this.h = turn(this.h + q); if (w.first) w.yaw = turn(w.yaw + q); } } this.ac += ((this.v - v0) / dt - this.ac) * (1 - Math.exp(-dt * 6)); }
-    w.h += (w.gz(w.x, w.y) - w.h) * Math.min(1, dt * 12); if (go > 0) this.ph += dt * (.35 + this.v * .19); this.idle = go > 0 ? 0 : this.idle + dt;
+    w.h += (w.gz(w.x, w.y) - w.h) * Math.min(1, dt * 12); this.dist += (w.x - x0) * C + (w.y - y0) * S; this.idle = go > 0 ? 0 : this.idle + dt;
     const up = w.h + w.lift(w.x, w.y); this.up = w.rise(this.up, up, dt, Math.abs(this.v)); if (this.hv || this.hp > 0) { this.hp += this.hv * dt; this.hv -= 9.8 * dt; if (this.hp <= 0) { this.jar = Math.min(1, -this.hv / 3); this.hp = this.hv = 0; } } this.jar = (this.jar || 0) * Math.exp(-dt * 9);
-    { const a = i.up && this.v > 1.5 && !this.hp ? .42 : 0; this.wh += (a - this.wh) * (1 - Math.exp(-dt * (a ? 4 : 7))); if (this.wh > .3) { if ((this.wt += dt) > 3) w.found?.('zadni'); } else this.wt = 0; } this.bk += ((i.back ? 1 : 0) - this.bk) * (1 - Math.exp(-dt * 14)); this.shake(dt, go); this.g.position.set(w.x, this.up + this.hp + Math.sin(this.wh) * .5, -w.y); this.g.rotation.set(-Math.atan(slope) - this.wh - clamp(this.hv, -2, 2) * .05, this.h + Math.PI / 2, this.lean + this.roll); this.k.rotation.x = this.ph * 2 * Math.PI; this.g.updateMatrixWorld(); w.rider({m: this.g.matrixWorld, ph: this.ph, own: w.first});
-    if (w.first && !this.pit) this.g.add((this.pit = new Cockpit(w)).g); this.pit?.update(w.first, this.v, this.st, w.t);
+    { const a = i.up && this.v > 1.5 && !this.hp ? .42 : 0; this.wh += (a - this.wh) * (1 - Math.exp(-dt * (a ? 4 : 7))); if (this.wh > .3) { if ((this.wt += dt) > 3) w.found?.('zadni'); } else this.wt = 0; } this.bk += ((i.back ? 1 : 0) - this.bk) * (1 - Math.exp(-dt * 14)); this.shake(dt, go); const e = this.fm ?? +w.first, r = this.my.update(dt, this, rate, go, i.fast > .5, slope, e); this.g.position.set(w.x, this.up + this.hp + Math.sin(this.wh) * .53 + .355 * (1 - Math.cos(this.wh)), -w.y); this.g.rotation.set(-Math.atan(slope) - this.wh - clamp(this.hv, -2, 2) * .05, this.h + Math.PI / 2, this.lean + this.roll + this.my.tilt(this, e)); this.g.updateMatrixWorld();
+ r.own = this.near ?? w.first; r.x = w.x; r.y = w.y; r.z = this.up; r.h = this.h; r.bell = w.rung; this.lamp.set(this.g, this.h, slope); w.rider(r);
+    if (w.first && !this.pit) this.g.add((this.pit = new Cockpit(w, this)).g); this.pit?.update(r.own, this.v, this.st, w.t);
     // kamera se vrací za jezdce, dokud se člověk sám nerozhlíží
-    if (!w.drag && w.t - (w.looked || -9) > 1.4 && Math.abs(this.v) > .5) { w.yaw += turn(this.h - (w.calm || w.first ? 0 : rate * .22) - w.yaw) * (1 - Math.exp(-dt * 2.6)); w.pitch += ((w.first ? -.05 : 0) - w.pitch) * (1 - Math.exp(-dt * 1.2)); }
+    if (!w.drag && !w.look && w.t - (w.looked || -9) > 1.4 && Math.abs(this.v) > .5) { w.yaw += turn(this.h - (w.calm || w.first ? 0 : rate * .22) - w.yaw) * (1 - Math.exp(-dt * 2.6)); w.pitch += ((w.first ? -.05 : 0) - w.pitch) * (1 - Math.exp(-dt * 1.2)); }
   }
   // poskočí, když jede a stojí na zemi
   hop() { if (this.hp || this.hv) return; this.hv = 2.5; if (this.v > 2) this.w.found?.('hop'); }
@@ -46,9 +46,12 @@ export class Bike {
     if (this.w.calm) { this.roll = this.jolt = 0; return; } const v = Math.abs(this.v), t = this.w.t, e = Math.max(0, this.go) * clamp(1.3 - v / 6, .15, 1) * Math.min(1, v), a = this.ph * 2 * Math.PI;
     this.roll += ((go > 0 ? Math.sin(a) * .028 * e : 0) - this.roll) * Math.min(1, dt * 12); this.jolt = (Math.sin(t * 23) * .5 + Math.sin(t * 37 + 1) * .3 + Math.sin(t * 11.3) * .6) * .0022 * Math.min(1, v / 6) + Math.sin(a * 2) * .004 * e;
   }
+  // mezi pohledem zezadu a přes řídítka kamera přejede, nepřeskočí: fm 0 zezadu, 1 přes řídítka
   view(cam, tgt, dt) {
-    const w = this.w, dip = w.calm ? 0 : clamp(this.ac, -4, 2) * .008; const wide = w.first ? w.cam.aspect < .8 ? .86 : .78 : 1, zt = wide * (w.calm ? 1 : 1 - .06 * clamp((Math.abs(this.v) - 2) / 7, 0, 1)); this.zf = this.zf == null || this.fst != w.first ? zt : this.zf + (zt - this.zf) * Math.min(1, dt * 2); this.fst = w.first; this.zoom(this.zf); const yw = w.yaw + (this.bk > .003 ? this.bk * Math.PI : 0), c = Math.cos(yw), s = Math.sin(yw); if (w.first) { const pt = w.pitch + (w.cam.aspect < .8 ? -.13 : -.09) + dip + this.wh * .55 - (this.jar || 0) * .03, e = Math.cos(pt); cam.position.set(0, 1.5 + this.jolt - (this.jar || 0) * .03, -.42).applyMatrix4(this.g.matrixWorld); tgt.set(cam.position.x + c * e * 24, cam.position.y + Math.sin(pt) * 24, cam.position.z - s * e * 24); cam.up.set(0, 3, 0).add(this.at.set(0, 1, 0).transformDirection(this.g.matrixWorld)).normalize(); cam.lookAt(tgt); cam.up.set(0, 1, 0); return; }
-    const el = clamp(.2 - w.pitch, -.12, 1.25), ce = Math.cos(el); let D = 4.4; for (let t = .6; t <= 4.6; t += .4) { const x = w.x - c * ce * t, y = w.y - s * ce * t; if (w.solid(x, y, .3)[2] && w.sqr.pass(x, y, .3) !== true && Math.hypot(x - 16, y + 22) > 9) { D = Math.max(.9, t - .5); break; } } if (!w.calm) D += clamp(this.ac, -3, 2) * .12; D = Math.max(.9, D); this.D = Math.min(this.D, D + .35); this.D += (D - this.D) * Math.min(1, dt * (D < this.D - .4 ? 16 : 2));
-    const o = this.at.set(w.x, this.up + 1.35, -w.y); cam.position.set(o.x - c * ce * this.D, o.y + Math.sin(el) * this.D, o.z + s * ce * this.D); const g = w.gz(cam.position.x, -cam.position.z) + .5; if (cam.position.y < g) cam.position.y = g; tgt.set(o.x + c * 1.5, o.y + .1 + this.jolt, o.z - s * 1.5); const rl = w.calm ? 0 : this.lean * .16; cam.up.set(s * rl, 1, c * rl); cam.lookAt(tgt); cam.up.set(0, 1, 0); tgt.set(w.x + c * 20, w.h + 1.5, -(w.y + s * 20));
+    const w = this.w; if (this.fst != w.first && this.fm != null) this.po += (this.lp ?? w.pitch) - w.pitch; this.fst = w.first; this.po *= Math.exp(-dt * 5); this.lp = w.pitch; const to = +w.first; if (this.fm == null || w.calm) this.fm = to; else this.fm += clamp(to - this.fm, -dt / .55, dt / .55); const e0 = this.fm, e = e0 * e0 * (3 - 2 * e0), pitch = w.pitch + this.po;
+    const dip = w.calm ? 0 : clamp(this.ac, -4, 2) * .008, wide = 1 + ((w.cam.aspect < .8 ? .86 : .78) - 1) * e, zt = w.calm ? 1 : 1 - .06 * clamp((Math.abs(this.v) - 2) / 7, 0, 1); this.zf = this.zf == null ? zt : this.zf + (zt - this.zf) * Math.min(1, dt * 2); this.zoom(this.zf * wide); const yw = w.yaw + (this.bk > .003 ? this.bk * Math.PI : 0), c = Math.cos(yw), s = Math.sin(yw), P = this.cp ??= new T.Vector3(), Q = this.cq ??= new T.Quaternion();
+    if (e > 0) { const pt = pitch + (w.cam.aspect < .8 ? -.13 : -.09) + dip + this.wh * .55 - (this.jar || 0) * .03, k = Math.cos(pt); cam.position.set(0, 1.5 + this.jolt - (this.jar || 0) * .03, -.42).applyMatrix4(this.g.matrixWorld); tgt.set(cam.position.x + c * k * 24, cam.position.y + Math.sin(pt) * 24, cam.position.z - s * k * 24); cam.up.set(0, 3, 0).add(this.at.set(0, 1, 0).transformDirection(this.g.matrixWorld)).normalize(); cam.lookAt(tgt); cam.up.set(0, 1, 0); P.copy(cam.position); Q.copy(cam.quaternion); this.near = e > .87; if (e == 1) return; } else this.near = false;
+    const el = clamp(.2 - pitch, -.12, 1.25), ce = Math.cos(el); let D = 4.4; for (let t = .6; t <= 4.6; t += .4) { const x = w.x - c * ce * t, y = w.y - s * ce * t; if (w.solid(x, y, .3)[2] && w.sqr.pass(x, y, .3) !== true && Math.hypot(x - 16, y + 22) > 9) { D = Math.max(.9, t - .5); break; } } if (!w.calm) D += clamp(this.ac, -3, 2) * .12; D = Math.max(.9, D); this.D = Math.min(this.D, D + .35); this.D += (D - this.D) * Math.min(1, dt * (D < this.D - .4 ? 16 : 2));
+    const o = this.at.set(w.x, this.up + 1.35, -w.y); cam.position.set(o.x - c * ce * this.D, o.y + Math.sin(el) * this.D, o.z + s * ce * this.D); const g = w.gz(cam.position.x, -cam.position.z) + .5; if (cam.position.y < g) cam.position.y = g; tgt.set(o.x + c * 1.5, o.y + .1 + this.jolt, o.z - s * 1.5); const rl = w.calm ? 0 : this.lean * .16; cam.up.set(s * rl, 1, c * rl); cam.lookAt(tgt); cam.up.set(0, 1, 0); if (e > 0) { cam.position.lerp(P, e); cam.quaternion.slerp(Q, e); } tgt.set(w.x + c * 20, w.h + 1.5, -(w.y + s * 20));
   }
 }

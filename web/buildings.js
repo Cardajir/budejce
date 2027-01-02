@@ -10,10 +10,11 @@ import {FRONTS, SHOP, portal, bays, doorAt, code} from './shop.js';
 import {LEAF, DWALL, DSIZE, carriage, doorSize, lampOn, entry} from './door.js';
 import {hoursTable} from './places.js';
 import {WALL} from './wall.js';
+import {tint, REVEAL, PATINA, spout, boxes, loadNumbers, CISLA, plates, numE} from './omitka.js';
 import {PANEL, lodge, loggia, cooler, entry as pEntry} from './panel.js';
 import {TEN, kindOf, win, facade, attic} from './tenement.js';
 import {Roofs, FLUE} from './roofs.js';
-import {freeTex, freeGeo, pack, nor4} from './mem.js';
+import {freeTex, freeGeo, pack, packs, nor4, weld} from './mem.js';
 import {Garages, level, GARAGE, WALL as GWALL} from './garages.js';
 import {MODERN, CIVIC, CSP, civCol, civKind, civWall, civRoof} from './civic.js';
 import * as BK from './blocks.js';
@@ -105,7 +106,7 @@ export class Buildings {
   }
   // druhá půlka stavby po krocích, viz pace.js
   async prep() {
-    const {b, N, s0} = this;this.rows(); level(this); this.join(); await pause(); BK.classify(this, s0); await pause(); this.houses(); await pause(); this.gar = new Garages(this); this.colW = new Uint8Array(N * 3); this.colR = new Uint8Array(N * 3); this.shopV = new Map();
+    const {b, N, s0} = this;const num = loadNumbers();this.rows(); level(this); this.join(); await pause(); BK.classify(this, s0); await pause(); this.houses(); await pause(); this.gar = new Garages(this); this.colW = new Uint8Array(N * 3); this.colR = new Uint8Array(N * 3); this.shopV = new Map();await num;
   }
   // jak daleko od středu domu sahá jeho obrys; vzdálené domy se pak při hledání překážek vůbec neprocházejí
   reach() { if (this.far) return this.far; const b = this.b, F = this.far = new Float32Array(this.N); for (let q = 0; q < this.N; q++) { const n = b.rl[this.RI[q]]; let m = 0, o = this.RP[q]; for (let i = 0; i < n; i++, o++) m = Math.max(m, b.rp[o * 2] ** 2 + b.rp[o * 2 + 1] ** 2); F[q] = Math.sqrt(m) / 100 + .02; } return F; }
@@ -198,14 +199,14 @@ export class Buildings {
     for (const [tk, ids] of grid) {
       let nv = 0, ni = 0; for (const i of ids) { const r = (b.nf[i] + b.ng[i]) * 3; if (this.arc.has(i)) { nv += 8; ni += 12; } nv += this.nW[i] * 4 + r; ni += this.nW[i] * 6 + r; if (this.canopy.has(i)) { nv += r; ni += r; } if (this.bump(i)) { nv += 20; ni += 30; } if (this.hip.has(i)) { nv += 18; ni += 18; } for (const e of new Set((this.shops.get(i) || []).map(q => q[1]))) { const k = this.bays(i, e).n - 1; nv += k * 4; ni += k * 6; } }
       const P = new Float32Array(nv * 3), NR = new Int8Array(nv * 4), CL = new Uint8Array(nv * 4), UV = new Int16Array(nv * 4), A = new Uint8Array(nv * 4), IX = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0;
-      const open = [], put = (x, y, z, nx, ny, nz, u, w, l, h, c, a, f) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; NR[v * 4] = nx * 127; NR[v * 4 + 1] = ny * 127; NR[v * 4 + 2] = nz * 127; CL.set(c, v * 4); UV[v * 4] = Math.round(u * 64); UV[v * 4 + 1] = Math.round(w * 64); UV[v * 4 + 2] = Math.floor(l * 64); UV[v * 4 + 3] = Math.round(h * 64); A.set(a, v * 4); A[v * 4 + 3] = f; v++; };
+      const open = [], put = (x, y, z, nx, ny, nz, u, w, l, h, c, a, f) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; NR[v * 4] = nx * 127; NR[v * 4 + 1] = ny * 127; NR[v * 4 + 2] = nz * 127; CL[v * 4] = c[0]; CL[v * 4 + 1] = c[1]; CL[v * 4 + 2] = c[2]; CL[v * 4 + 3] = c[3]; UV[v * 4] = Math.round(u * 64); UV[v * 4 + 1] = Math.round(w * 64); UV[v * 4 + 2] = Math.floor(l * 64); UV[v * 4 + 3] = Math.round(h * 64); A[v * 4] = a[0]; A[v * 4 + 1] = a[1]; A[v * 4 + 2] = a[2]; A[v * 4 + 3] = f; v++; };
       // stejný vrchol sousedního trojúhelníku střechy se neukládá podruhé
       const same = v0 => { const e = v - 1; for (let j = e - 1, m = Math.max(v0, e - 40); j >= m; j--) if (P[j * 3] == P[e * 3] && P[j * 3 + 2] == P[e * 3 + 2] && P[j * 3 + 1] == P[e * 3 + 1] && NR[j * 4] == NR[e * 4] && NR[j * 4 + 2] == NR[e * 4 + 2] && UV[j * 4] == UV[e * 4] && UV[j * 4 + 1] == UV[e * 4 + 1] && UV[j * 4 + 2] == UV[e * 4 + 2] && A[j * 4 + 3] == A[e * 4 + 3]) { v = e; return j; } return e; };
       let turn = 0; for (const i of ids) {
         if (++turn % 24 == 0) await pause(); const cx = b.c[i * 2] / 100, cy = b.c[i * 2 + 1] / 100, z = b.z[i] / 100, base = z + b.base[i] / 100, top = z + b.eave[i] / 100, st = b.st[i] & 15, flat = b.st[i] & 16, sd = b.seed[i], H = top - base;
         const th = Math.hypot(cx + 62, cy + 44) < 27 && st == 1, mon = Math.hypot(cx - 117, cy - 86) < 14;   // radnice, Černá věž
         const hk = this.hk[i], gar = this.gar.of.get(i), pal = gar ? [GWALL[gar[1] % 8]] : st == 0 && HPAL[hk & 7] || PAL[st], pk = this.civ(i);
- col.setHex(b.fc[i] ? b.fc[i] & 0xffffff : pk ? civCol(pk, sd) : pal[sd % pal.length]); if (th) col.setHex(0xa9c3da); if (mon && !b.fc[i]) col.setHex(0xb9ae9a); calm(col, .5, st == 7 || st == 11 || mon ? .24 : .62); if (st == 8 && (sd >> 6 & 3) == 2) { const m = (col.r + col.g + col.b) / 3; for (const k of ['r', 'g', 'b']) col[k] = lerp(col[k], m, .4) * .92; } const wc = [col.r * 255, col.g * 255, col.b * 255, st == 0 ? hk : 255]; this.colW.set(wc.slice(0, 3), i * 3);
+ col.setHex(b.fc[i] ? b.fc[i] & 0xffffff : pk ? civCol(pk, sd) : pal[sd % pal.length]); if (th) col.setHex(0xa9c3da); if (mon && !b.fc[i]) col.setHex(0xb9ae9a); calm(col, .5, st == 7 || st == 11 || mon ? .24 : .62); if (st == 8 && (sd >> 6 & 3) == 2) { const m = (col.r + col.g + col.b) / 3; for (const k of ['r', 'g', 'b']) col[k] = lerp(col[k], m, .4) * .92; } if (!b.fc[i] && !th && !mon && !gar && !this.vr[i] && !pk && (st == 1 || st == 8 || st == 0 && (hk & 7) != 2 && (hk & 7) != 4)) tint(col, sd, st); const wc = [col.r * 255, col.g * 255, col.b * 255, st == 0 ? hk : 255]; this.colW.set(wc.slice(0, 3), i * 3);
         let rc = b.rc[i] ? b.rc[i] & 0xffffff : flat && st != 1 ? [0x77756f, 0x66676a, 0x8b8880][sd % 3] : ((st == 0 || st == 9) && sd % 7 == 0 ? RDK[sd % 3] : RPAL[(sd >> 3) % 6]); if (st == 6 || st == 7 && !flat || mon) rc = b.rc[i] ? rc : (mon ? 0x9c4a30 : (H < 3 || b.eave[i] > 3000 ? 0x4d6b5e : 0x9a4e34)); const R4 = this.roofs.subarray(i * 4, i * 4 + 4), rk = R4[0] + R4[1] ? !flat && R4[3] > 2 || flat && R4[3] == 3 && R4[0] > R4[2] * 1.45 ? 1 : R4[3] : flat ? 3 : 0, fa = flat ? this.axis(i) : 0, fX = Math.cos(fa), fY = Math.sin(fa);
         if (R4[0] + R4[1] && !(st == 1 && this.bare.has(i))) { col.setRGB(R4[0] / 255, R4[1] / 255, R4[2] / 255, T.SRGBColorSpace); for (const k of ['r', 'g', 'b']) col[k] = Math.min(.62, col[k]); } else calm(col.setHex(rc), .44); const rcc = [col.r * 255, col.g * 255, col.b * 255, rk]; this.colR.set(rcc.slice(0, 3), i * 3);
         const ang = st == 2 || pk || !flat || gar ? this.axis(i) : 0, a = [mon || st == 7 ? 7 : pk ? (pk == 4 || pk == 7 ? 11 : 5) + pk * 16 : this.vr[i] || st, sd & 255, gar ? gar[1] : clamp(b.fl[i] || 1, 1, 60)], sh = this.shops.get(i); let o = this.RP[i], e0 = o; const arc = this.arc.get(i);
@@ -355,7 +356,7 @@ ${BK.WALL}
    if(dec){
     float cor=ln(v-g0+.06,.11,fw.y)*step(1.5,fl);
     if(st==1.&&((si&3)==1||si%6==2)){if(row<.5&&!shop&&vI.w!=2.&&v>.75){int k=(si/8)%3;float bh=k==1?.34:.44;vec2 bq=vec2(vB.x/(k==2?.72:.95)+.5*mod(floor(v/bh),2.),v/bh);float a=ln(abs(fract(bq.y+.5)-.5),.05,fw.y/bh),jn=k==1?a:max(a,ln(abs(fract(bq.x+.5)-.5),.028,fw.x/.8));if(k==2)c*=1.+.12*(h1(floor(bq)+sd)-.5)*(1.-far);c*=1.-.24*jn;xB-=.022*jn*(1.-far);}}
-    else if(ty==0||ty==1){if(row<.5&&!shop&&vI.w!=2.){vec2 bq=vec2(vB.x/.9+.5*mod(floor(v/.42),2.),v/.42);float jn=max(ln(abs(fract(bq.y+.5)-.5),.05,fw.y/.42),ln(fract(bq.x)-.5,.03,fw.x/.9)*step(.5,h1(vec2(sd,11.))));c*=1.-.16*jn;}}
+    else if(ty==0||ty==1||ty==3&&(si&1)==0){if(row<.5&&!shop&&vI.w!=2.){vec2 bq=vec2(vB.x/.9+.5*mod(floor(v/.42),2.),v/.42);float jn=max(ln(abs(fract(bq.y+.5)-.5),.05,fw.y/.42),ln(fract(bq.x)-.5,.03,fw.x/.9)*step(.5,h1(vec2(sd,11.))));float lt=ln(abs(fract(bq.y+.5)-.5)-.1,.035,fw.y/.42)*step(fract(bq.y),.5)*(1.-far);c*=(1.-.3*jn)*(1.+.1*lt);xB-=.018*jn*(1.-far);}}
     // sgrafito: psaníčka na omítce
     if(st==1.&&si%41==7&&fl>1.5&&row>.5&&vI.w>1.5){vec2 g=vec2(vB.x/.56,(v-g0)/.42),a=abs(fract(g)-.5);float n=1.-smoothstep(.05,.16,fw.x),d=a.x-a.y,m=max(ln(d,.03,fw.x*2.5),smoothstep(.44,.47,max(a.x,a.y)));vec3 b=mix(c,vec3(.4,.375,.33),.75),k=b*(d>0.?(fract(g.x)>.5?.62:.85):(fract(g.y)>.5?1.05:.74));c=mix(b*.83,mix(k,b*1.1,m),n);}
     if((si&7)<3&&fl>1.5&&row>.5){float pi=smoothstep(.2+fw.x,.2-fw.x,abs(abs(p.x)-cw*.5));c=mix(c,trim,pi*.7);c*=1.-.12*ln(abs(abs(p.x)-cw*.5)-.2,.02,fw.x);}
@@ -429,19 +430,20 @@ ${DWALL}
      float ev=evn(hour+(hour>12.?2.:-2.)*zima.w*(1.-night));if(st==3.||(st==5.||st==11.)&&pk!=6)ev*=.45;if(st==6.||st==7.)ev=0.;if(shop&&row<.5||st==10.)ev=opn?1.:shut?.1:hour>7.&&hour<20.?.97:.35;
      float lit=step(1.-ev,rn);vec3 warm=mix(vec3(1.,.62,.28),vec3(1.,.86,.62),h1(vec2(rn,3.)));if(st==3.||st==5.&&pk!=6||st==10.||st==11.||h1(vec2(rn,8.))>.93)warm=vec3(.82,.92,1.);if(shop&&row<.5){warm=kd==1||kd==2||kd==5?vec3(1.,.77,.5):kd==3||kd==4||kd==8||kd==10||kd==11?vec3(.95,.97,1.):vec3(1.,.88,.72);lit=opn?1.:shut?0.:hour>7.&&hour<20.5?1.:step(.7,h1(vec2(sd+ci,23.)));rn=h1(vec2(sd+ci,2.));}
      // za sklem: záclona, závěs, roleta nebo pohled do místnosti
-     vec2 r2=q+pv*.12;vec3 rm=near>.01?mix(vec3(.3,.27,.24),room(q,pv,vec4(-cw*.5,cw*.5,0.,rh-.1),3.6,rn*37.+row),near):vec3(.3,.27,.24);float day=1.-night;
-     vec3 ins=rm*mix(.02,.16,day),em=rm*warm*lit*1.25;
+     vec2 r2=q+pv*.12;vec3 rm=wRoom(q,pv,vec4(-cw*.5,cw*.5,0.,rh-.1),3.6,rn*37.+row,shop&&row<.5?0.:near,fw,ofc);float day=1.-night;
+     vec3 ins=rm*mix(.02,.16,day),em=rmL*warm*lit*1.25;
      vec3 rfl=vec3(0.),nj=(vec3(h1(vec2(rn,21.)),h1(vec2(rn,22.)),h1(vec2(rn,23.)))-.5)*.035,ad=vec3(0.);float skyR=1.,gls=1.;
      if(!(shop&&row<.5)&&st!=10.){if(st!=3.&&st!=6.&&st!=7.&&!ofc&&!vst)wFlat(q-ce,h,pv,dp,st,sd,ci,row,rn,fw,near,rm,vG,Tn,lit,stw,ins,em,frm,fr,nj,ad,gls);
-      float cs=clamp(-dot(V,vG),0.,1.);vec4 rs=wRef(reflect(V,normalize(vG+nj*.6)),vG,Tn,v,st,sd);rfl=rs.rgb*rs.w*(.1+.9*pow(1.-cs,5.))*gls;skyR=(1.-rs.w)*gls;}
+      float cs=clamp(-dot(V,vG),0.,1.);vec4 rs=wRef(reflect(V,normalize(vG+nj*.6)),vG,Tn,v,st,sd);float fz=(.1+.9*pow(1.-cs,5.))*gls;rfl=rs.rgb*rs.w*fz;skyR=(1.-rs.w)*gls;ins*=1.-fz;em*=1.-fz;}
      // kanceláře a třídy: žaluzie různě stažené
      if(ofc&&!vst){float k=h1(vec2(rn,4.)),bl=step(ce.y+h.y-2.*h.y*(k<(pk==4?.72:.4)?0.:k<.85?k*.6:.95),r2.y);vec3 bc=(pk==4?.6:.9)*vec3(.6,.59,.56)*(.86+.14*step(.45,fract(r2.y/.05))*near);ins=mix(ins,bc*mix(.08,.55,day),bl);em*=1.-.7*bl;}
      if(shop&&row<.5){float c3=st==10.?mod(ci,3.):0.,x0=st==10.?-(c3+.5)*cw:-(nl+.5)*shw+.1,x1=st==10.?(2.5-c3)*cw:(nr+.5)*shw-.1;shG=shBusy(opn?1.:shut?2.:0.);shX=step(10.94,mo)+step(mo,.2);vec3 si=fw.x>.25?vec3(.36,.32,.27):shopI(q,pv,x0,x1,g0-.25,(st==10.?floor(ci/3.):ci)*7.+sd,max(fw.x,fw.y)*1.2,kd,dr?vec2(dx,.5):vec2(1e3,0.));
-      float cs=clamp(-dot(V,vG),0.,1.),fz=.09+.91*pow(1.-cs,5.);vec4 rs=shRef(reflect(V,vG),vG,Tn,v,sd,night,hour);rfl=rs.rgb*rs.w*fz;skyR=1.-rs.w;si*=1.-fz;ins=si*.05;xE+=win*(1.-fr)*(si*mix(warm,vec3(1.),.45)*(opn||!shut&&lit>.5?.8:.2)*day+rfl);em=si*warm*(shut?.05:lit>.5?.8:.05);if(hb>0.)frm=mix(frm,vec3(.4,.4,.39),hb);if(grl>0.)frm=mix(frm,vec3(.3,.31,.32),step(fr,grl*.86));if(rol){float y=fract(q.y/.085);frm=mix(vec3(.36,.37,.37),vec3(.42,.4,.36),step(.5,h1(vec2(sd,20.))))*mix(.86,.62+.5*smoothstep(0.,.75,y)*step(y,.93),smoothstep(.05,.015,fw.y))*(.9+.16*ns(vB.xy*3.));}}
+      float cs=clamp(-dot(V,vG),0.,1.),fz=mix(.15,.09,night)+.85*pow(1.-cs,5.);vec4 rs=shRef(reflect(V,normalize(vG+(vec3(h1(vec2(ci,sd)),h1(vec2(ci,sd+1.)),h1(vec2(ci,sd+2.)))-.5)*.03)),vG,Tn,v,sd,night,hour);rfl=rs.rgb*rs.w*fz;skyR=1.-rs.w;si*=1.-fz;ins=si*.05;xE+=win*(1.-fr)*(si*mix(warm,vec3(1.),.45)*(opn||!shut&&lit>.5?.8:.2)*day+rfl);em=si*warm*(shut?.05:lit>.5?.8:.05);if(hb>0.)frm=mix(frm,vec3(.4,.4,.39),hb);if(grl>0.)frm=mix(frm,vec3(.3,.31,.32),step(fr,grl*.86));if(rol){float y=fract(q.y/.085);frm=mix(vec3(.36,.37,.37),vec3(.42,.4,.36),step(.5,h1(vec2(sd,20.))))*mix(.86,.62+.5*smoothstep(0.,.75,y)*step(y,.93),smoothstep(.05,.015,fw.y))*(.9+.16*ns(vB.xy*3.));}}
      fr=mix(fr*mix(1.,.45,far),.14,av);ins*=1.-.5*av;em*=1.+2.5*av*night;   // rám užší než bod obrazu by jinak z dálky vybílil celé okno
      float gl=win*(1.-fr);c=mix(c,mix(ins,frm,fr),win);xR=mix(xR,mix(gls>.5?.05:.9,mix(.45,.25,hb),fr),win);xS=.2*gl*skyR;xB*=1.-win;wk*=1.-win;wallN*=1.-win;
      xE+=gl*em*(night+zima.w*1.5*(1.-night))*(shop&&row<.5?1.1*(.6+.6*h1(vec2(rn,1.))):.3+1.05*h1(vec2(rn,1.))*h1(vec2(rn,16.)));xN+=nj*gl;if(!(shop&&row<.5))xE+=gl*(rfl+ad);
      if(grid){float g=max(ln(fract(p.x/.15)-.5,.055,fw.x/.15),ln(fract(p.y/.45)-.5,.02,fw.y/.45))*o;c=mix(c,vec3(.05,.05,.055),g*.9);xS*=1.-g;xE*=1.-g*.8;}
+     ${REVEAL}
      float sill=bx(p,ce-vec2(0.,h.y+.05),vec2(h.x+.09,.035),fw);if(st!=3.&&st<9.5&&!shop&&!stw&&!bal){c=mix(c,vec3(.72,.71,.69),sill*.9);wk*=1.-sill;wallN*=1.-sill;c*=1.-.3*bx(p,ce-vec2(0.,h.y+.13),vec2(h.x+.07,.04),fw);float dr=smoothstep(h.x+.1,h.x-.2,abs(p.x-ce.x))*smoothstep(1.3,0.,ce.y-h.y-.2-p.y)*step(p.y,ce.y-h.y-.2);c*=1.-.16*dr*smoothstep(.35,.9,ns(vec2(vB.x*9.,sd)))*wn;
       // stružky špíny pod parapetem: různě dlouhé, nahoře nejtmavší
       if(near>0.&&!shop){float y=ce.y-h.y-.09-p.y,x=vB.x*13.+sd,l=.12+.95*pow(ns(vec2(x*.6,rn*19.)),2.),k=step(0.,y)*smoothstep(h.x+.13,h.x+.04,abs(p.x-ce.x))*smoothstep(l,0.,y)*smoothstep(.3,.75,ns(vec2(x+ns(vec2(y*2.5,sd))*.7,rn*31.)))*(.6+.4*ns(vec2(x*5.,y*1.5)));c*=1.-near*k*(.22+.38*wn)*(1.-.6*cl)*vec3(.92,1.,1.12);}}
@@ -451,6 +453,7 @@ ${DWALL}
   // sklepní okna v soklu paneláku
   if(st==2.&&has&&!shop&&!plain&&v<.75&&g0>2.5){float n=max(1.,floor(L/3.)),cw=L/n,k=floor(vB.x/cw);vec2 p=vec2(vB.x-(k+.5)*cw,v);if(!(front&&mod(k,6.)==min(3.,n-1.))&&h1(vec2(k,sd+9.))<.7){float o=bx(p,vec2(0.,.42),vec2(.42,.17),fw);vec2 e=vec2(.42,.17)-abs(p-vec2(0.,.42));float f=max(smoothstep(.045+fw.x,.045-fw.x,min(e.x,e.y)),max(ln(p.x,.02,fw.x),sd>128.?ln(fract(p.x/.11)-.5,.07,fw.x/.11)*.8:0.));c=mix(c,mix(vec3(.035,.04,.045),sd>90.?vec3(.5):vec3(.16,.14,.12),f),o);xR=mix(xR,mix(.2,.6,f),o);xB*=1.-o;}}
   if(st==4.&&!gab&&vI.w!=5.)c=vI.w>247.5&&vI.w<249.5?garage(c,vB.xy,L,H,sd,vI.z,vI.w>248.5,pv,fw,xB,xR):shed(c,vB.xy,L,H,sd,front,pv,fw,xB,xR);
+  ${PATINA}
   c*=mic(vB.xy+wo,gx,gy,wt,min(wk,1.7),Tn);
   c=mix(c,vec3(.88,.91,.95),snow*.2*ns(vec2(vB.x*2.,v*2.))*step(v,.35));if(wet>.2){float k=wetw(vB.xy,v,H,vG.xz,sd);c*=1.-.36*k;if(xR>.5)xR=mix(xR,.5,k);}xE+=c*(lampL(v)*1.15+floodL());}
  // z dálky: domy se od sebe liší jasem a u země jsou v ulici tmavší, jinak splynou v bílou plochu
@@ -461,14 +464,15 @@ ${DWALL}
 
   // ---------- prostorové detaily jen v okolí kamery
   detailInit() {
-    this.live = new Map(); this.queue = []; this.dm = this.patch(this.std({vertexColors: true, side: T.DoubleSide}), {k: 'dt', u: this.tiles[0].u0, vd: 'attribute float sz;varying float vZ;', v: 'vZ=sz;', fd: 'varying float vZ;', c: 'if(vZ>4.5&&vZ<5.5){float s=vColor.a*25.5/.36,g=fract(s),k=smoothstep(.45,.12,fwidth(s));diffuseColor.rgb*=1.+k*((h1(vec2(floor(s),floor(vW.x+vW.z)))-.5)*.3-.4*smoothstep(.84,.96,g));diffuseColor.rgb=mix(diffuseColor.rgb*.95,vec3(.88,.91,.95),snow*.8);}else if(vZ>3.5&&vZ<4.5){float g=dot(texture2D(tAsph,vW.xz*.19).rgb,vec3(.333))/.12;diffuseColor.rgb*=mix(1.,clamp(g,.5,1.5),.75)*(.62+.6*ns(vW.xz*.55))*(1.-.3*smoothstep(.55,.8,ns(vW.xz*1.7+9.)));diffuseColor.rgb*=mix(1.,.6,wet);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.91,.95),snow*.8);}else if(vZ>2.5)diffuseColor.rgb=mix(diffuseColor.rgb*.95,vec3(.88,.91,.95),snow*.8);else if(vZ>1.5){diffuseColor.rgb*=.85+.2*step(.5,fract(vW.x*1.3+vW.z*1.3));}diffuseColor.rgb*=.92+.12*ns(vW.xz*2.+vW.y);if(snow>.01&&vZ<=2.5){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.91,.95),snow*.92*smoothstep(.6,.88,n.y));}xE=diffuseColor.rgb*lampL(3.)*1.1;if(vZ>5.5&&vZ<6.5)xE+=vec3(1.5,1.15,.72)*night;xR=vZ>3.5&&vZ<4.5?mix(.92,.5,wet):vZ>2.5?.86:vZ>.5?.45:.85;if(vZ>6.5){xR=.07;xS=.2;}'});
+    this.live = new Map(); this.queue = []; this.dm = this.patch(this.std({vertexColors: true, side: T.DoubleSide}), {k: 'dt', u: this.tiles[0].u0, vd: 'attribute float sz;varying float vZ;', v: 'vZ=sz;', fd: 'varying float vZ;', c: 'if(vZ>4.5&&vZ<5.5){float s=vColor.a*25.5/.36,g=fract(s),k=smoothstep(.45,.12,fwidth(s));diffuseColor.rgb*=1.+k*((h1(vec2(floor(s),floor(vW.x+vW.z)))-.5)*.3-.4*smoothstep(.84,.96,g));diffuseColor.rgb=mix(diffuseColor.rgb*.95,vec3(.88,.91,.95),snow*.8);}else if(vZ>3.5&&vZ<4.5){float g=dot(texture2D(tAsph,vW.xz*.19).rgb,vec3(.333))/.12;diffuseColor.rgb*=mix(1.,clamp(g,.5,1.5),.75)*(.62+.6*ns(vW.xz*.55))*(1.-.3*smoothstep(.55,.8,ns(vW.xz*1.7+9.)));diffuseColor.rgb*=mix(1.,.6,wet);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.91,.95),snow*.8);}else if(vZ>2.5&&vZ<12.5)diffuseColor.rgb=mix(diffuseColor.rgb*.95,vec3(.88,.91,.95),snow*.8);else if(vZ>1.5){diffuseColor.rgb*=.85+.2*step(.5,fract(vW.x*1.3+vW.z*1.3));}diffuseColor.rgb*=.92+.12*ns(vW.xz*2.+vW.y);if(vZ<.5)diffuseColor.rgb*=.84+.27*ns(vec2((vW.x-vW.z)*6.,vW.y*1.4));if(snow>.01&&vZ<=2.5){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.91,.95),snow*.92*smoothstep(.6,.88,n.y));}bool clo=vZ>12.5&&vZ<13.5;if(clo){vec2 q=vec2(dot(vW.xz,vec2(.8,.6)),vW.y+dot(vW.xz,vec2(-.6,.8)))*330.;float f=smoothstep(2.4,.6,length(fwidth(q)));diffuseColor.rgb*=(1.+f*.1*sin(q.x)*sin(q.y))*(.86+.2*ns(vW.xz*5.+vW.y*3.))*(1.-.3*smoothstep(.55,.9,ns(vW.xz*1.3+vW.y*2.)));vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.91,.95),snow*.85*smoothstep(.6,.88,n.y));}xE=diffuseColor.rgb*(lampL(3.)*1.1+(clo?.13*(1.-night):0.));if(vZ>5.5&&vZ<6.5)xE+=vec3(1.5,1.15,.72)*night;xR=vZ>3.5&&vZ<4.5?mix(.92,.5,wet):vZ>2.5?.86:vZ>.5?.45:.85;if(vZ>6.5&&vZ<7.5){xR=.07;xS=.2;}'});
     // nápisy: jednobarevné masky ve čtyřech kanálech jedné textury, hranu písmen dopočítá shader, takže jsou zblízka ostré; barvy jsou v bodech sítě
-    const W = 2048, ks = this.mobile ? .75 : 1, A = this.at = new Map(), rows = [[46, 34, new Set(this.names)], [32, 23, new Set(['OTEVŘENO', 'ZAVŘENO', 'Otevírací doba'])]]; this.hrs = this.all.map(s => s[5] ? hoursTable(s[5]) : null); for (const h of this.hrs) for (const q of h || []) q.forEach(v => rows[1][2].add(v));
-    const cv = document.createElement('canvas'), c = cv.getContext('2d', {willReadFrequently: true}), font = f => `800 ${f}px Overpass,system-ui,sans-serif`, L = []; cv.width = 8; let y = 0; for (const [h, f, S] of rows) { c.font = font(f); let x = 0; for (const s of S) { const w = Math.min(W, Math.ceil(c.measureText(s).width) + 12); if (x + w > W) { x = 0; y += h; } L.push([s, x, y, w, h, f]); x += w; } y += h; }
+    const W = 2048, ks = this.mobile ? .75 : 1, A = this.at = new Map(), rows = [[46, 34, new Set(this.names)], [32, 23, new Set(['OTEVŘENO', 'ZAVŘENO', 'Otevírací doba', ...'0123456789'])]]; this.hrs = this.all.map(s => s[5] ? hoursTable(s[5]) : null); for (const h of this.hrs) for (const q of h || []) q.forEach(v => rows[1][2].add(v));
+    const cv = document.createElement('canvas'), c = cv.getContext('2d', {willReadFrequently: true}), FK = new Map(this.all.map(s => [this.names[s[3]], this.kd[s.j]])), font = (f, s) => { const k = FK.get(s), h = s ? (s.length * 13 + s.charCodeAt(0) * 5 + s.charCodeAt(s.length - 1)) % 10 : 9, m = [1, 2, 5, 7, 9, 12].includes(k) ? 6 : k == 0 || k == 6 ? 3 : 0; return f != 34 || h >= m ? (h == 8 && f == 34 ? `600 ${f}px Overpass,system-ui,sans-serif` : `800 ${f}px Overpass,system-ui,sans-serif`) : `${m == 6 && h % 3 == 1 ? 'italic ' : ''}700 ${f}px Georgia,'Noto Serif','DejaVu Serif',serif`; }, L = [];   // písmo štítu je odhad: hospody, kavárny, pekárny a klenoty mají častěji patkové
+    cv.width = 8; let y = 0; for (const [h, f, S] of rows) { let x = 0; for (const s of S) { c.font = font(f, s); const w = Math.min(W, Math.ceil(c.measureText(s).width) + 12); if (x + w > W) { x = 0; y += h; } L.push([s, x, y, w, h, f]); x += w; } y += h; }
     const H = Math.ceil(y / 4 / 92 + .6) * 92, w = W * ks, h = H * ks, out = new Uint8Array(w * h * 4); cv.width = w; cv.height = h; c.textBaseline = 'middle'; let p = 0, y0 = 0; const PG = [[], [], [], []];
     for (const q of L) { if (q[2] + q[4] - y0 > H && p < 3) { y0 = q[2]; p++; } PG[p].push(q); A.set(q[0] + (q[4] == 46 ? '' : '\n'), [q[1], q[2] - y0, q[3], q[4], p]); }
-    for (p = 0; p < 4; p++) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.scale(ks, ks); c.fillStyle = '#fff'; let yp = PG[p].length ? PG[p][0][2] : 0; for (const [s, x, y, , rh, f] of PG[p]) { c.font = font(f); c.fillText(s, x + 6, y - yp + rh / 2 + f * .06); }
-      const d = c.getImageData(0, 0, w, h).data; for (let j = 1; j < h - 1; j++) for (let k = (j * w + 1) * 4, e = k + (w - 2) * 4, r = w * 4; k < e; k += 4) { const m = d[k]; out[k + p] = m == d[k - 4] && m == d[k + 4] && m == d[k - r] && m == d[k + r] ? m : (4 * m + 2 * (d[k - 4] + d[k + 4] + d[k - r] + d[k + r]) + d[k - r - 4] + d[k - r + 4] + d[k + r - 4] + d[k + r + 4]) >> 4; } }
+    for (p = 0; p < 4; p++) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.scale(ks, ks); c.fillStyle = '#fff'; let yp = PG[p].length ? PG[p][0][2] : 0; for (const [s, x, y, , rh, f] of PG[p]) { c.font = font(f, s); c.fillText(s, x + 6, y - yp + rh / 2 + f * .06); }
+      const d = c.getImageData(0, 0, w, h).data, D = new Uint32Array(d.buffer), O = 0xff000000; for (let j = 1; j < h - 1; j++) for (let k = (j * w + 1) * 4, e = k + (w - 2) * 4, r = w * 4; k < e; k += 4) { const q = k >> 2; if (D[q] == O && D[q - 1] == O && D[q + 1] == O && D[q - w] == O && D[q + w] == O) continue; const m = d[k]; out[k + p] = m == d[k - 4] && m == d[k + 4] && m == d[k - r] && m == d[k + r] ? m : (4 * m + 2 * (d[k - 4] + d[k + 4] + d[k - r] + d[k + r]) + d[k - r - 4] + d[k - r + 4] + d[k + r - 4] + d[k + r + 4]) >> 4; } }
     cv.width = cv.height = 1; const t = new T.DataTexture(out, w, h); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; this.stT = new T.DataTexture(this.open, 64, 32, T.RedFormat); this.stT.needsUpdate = true;
     // barvy štítu: u řetězců jejich obvyklé barvy (ne loga), jinak podle jména
     const lin = h => { const q = new T.Color(h); return [q.r, q.g, q.b]; }, BR = {albert: ['#fff', '#0a4ea2'], lidl: ['#0050aa', '#ffe500'], billa: ['#ffd400', '#d5202a'], penny: ['#cd1719', '#fff'], kaufland: ['#e10915', '#fff'], tesco: ['#fff', '#d6222a'], žabka: ['#3f8f2e', '#fff'], dm: ['#fff', '#2b2d7c'], rossmann: ['#d4111b', '#fff'], teta: ['#e4007c', '#fff'], mcdonald: ['#264f36', '#ffc72c'], 'česká spoř': ['#1f5cb4', '#fff'], čsob: ['#003366', '#fff'], komerční: ['#111', '#fff'], pepco: ['#fff', '#1d4f9f'], kfc: ['#e4002b', '#fff']}, BG = [['#e9e3d4', '#3a2a20'], ['#23352c', '#f0e3b8'], ['#5a1f1c', '#f6ead2'], ['#1e2a3a', '#f2f2ee'], ['#dcdad4', '#20303f'], ['#2a2a2a', '#f4d58a'], ['#e6e6e4', '#a3202a'], ['#3c4a4e', '#f4f1e6'], ['#6b5236', '#f7ecd6'], ['#17181a', '#ffffff']];
@@ -482,17 +486,17 @@ ${DWALL}
   }
   // drží detaily pro buňky 100 m do vzdálenosti reach; nové buňky staví po kouscích work()
   update(x, y, reach, all) {
-    this.queue.length = 0; const want = new Set(), R = Math.ceil(reach / 100);
-    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const px = (Math.floor(x / 100) + i + .5) * 100, py = (Math.floor(y / 100) + j + .5) * 100, d = Math.hypot(px - x, py - y); if (d < reach + 50) { const k = this.key(px, py); want.add(k); if (!this.live.has(k) && this.near.has(k)) this.queue.push([d, k]); } }
-    for (const [k, m] of this.live) if (!want.has(k) && (this.live.size > (this.mobile ? 18 : 90) || reach < 60)) { for (const g of m) { this.world.remove(g); g.geometry.dispose(); } this.live.delete(k); } else for (const g of m) g.visible = want.has(k);
-    this.queue.sort((a, b) => a[0] - b[0]); return all ? this.work(1e9) : 0;
+    this.queue.length = 0; const want = new Set(), soon = new Set(), R = Math.ceil((reach + 20) / 100);
+    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const px = (Math.floor(x / 100) + i + .5) * 100, py = (Math.floor(y / 100) + j + .5) * 100, d = Math.hypot(px - x, py - y); if (d < reach + (reach ? 70 : 50)) { const k = this.key(px, py); soon.add(k); if (d < reach + 50) want.add(k); if (!this.live.has(k) && this.near.has(k)) this.queue.push([d, k]); } }
+    for (const [k, m] of this.live) if (!soon.has(k) && (this.live.size > (this.mobile ? 18 : 90) || reach < 60)) { for (const g of m) { this.world.remove(g); g.geometry.dispose(); } this.live.delete(k); } else for (const g of m) g.visible = want.has(k);
+    this.want = want; this.queue.sort((a, b) => a[0] - b[0]); return all ? this.work(1e9) : 0;
   }
   // rozestavěná buňka: pracuje nejdéle ms, vrátí počet hotových
   work(ms) {
     const t = performance.now(); let made = 0;
     do {
       if (!this.job) { let q; do q = this.queue.shift(); while (q && this.live.has(q[1])); if (!q) break; this.job = [q[1], this.cell(q[1])]; }
-      const r = this.job[1].next(); if (r.done) { this.live.set(this.job[0], r.value); this.job = null; made++; }
+      const r = this.job[1].next(); if (r.done) { this.live.set(this.job[0], r.value); if (!this.want.has(this.job[0])) for (const g of r.value) g.visible = false; this.job = null; made++; }
     } while (performance.now() - t < ms); return made;
   }
   // zápraží rodinného domu: rovná deska, stříška s taškami na vzpěrách nebo sklo, pod nízkým okapem deska nebo nic; schránka a světlo u dveří
@@ -566,7 +570,7 @@ ${DWALL}
   // společná pole pro stavbu detailů: polohy, normály s druhem (sz) a barvy
   room() { const o = this.buf, m = o ? o.n * 2 : 32768, s = {n: m, P: new Float32Array(m * 3), N: new Int8Array(m * 4), C: new Uint8Array(m * 4).fill(255)}; if (o) for (const k of ['P', 'N', 'C']) s[k].set(o[k]); return this.buf = s; }
   *cell(k) {
-    let F = this.buf || this.room(), nv = 0, stop = 9000; const sP = [], sU = [], sN = [], sF = [], sB = [], b = this.b;
+    let F = this.buf || this.room(), nv = 0, stop = 2500; const sP = [], sU = [], sN = [], sF = [], sB = [], b = this.b;
     const vert = (p, n, col, z) => { const i = nv * 3, j = nv++ * 4, {P, N, C} = F; C[j + 3] = col.length > 3 ? col[3] * 10 + .5 : 255; P[i] = p[0]; P[i + 1] = p[1]; P[i + 2] = p[2]; for (let k = 0; k < 3; k++) { N[j + k] = Math.max(-127, Math.min(127, n[k] * 127)); C[j + k] = Math.min(255, col[k] * 255 + .5); } N[j + 3] = z; };
     const tri = (a, q, c, n, col, z) => { if (nv + 3 > F.n) F = this.room(); vert(a, n, col, z); vert(q, n, col, z); vert(c, n, col, z); };
     const quad = (a, q, c, d, n, col, z = 0) => { if (col[0].length) { if (nv + 6 > F.n) F = this.room(); [a, q, c, a, c, d].forEach((p, k) => vert(p, n, col[[0, 1, 2, 0, 2, 3][k]], z)); return; } tri(a, q, c, n, col, z); tri(a, c, d, n, col, z); };
@@ -576,7 +580,7 @@ ${DWALL}
       const pk = this.civ(i), wc = [...this.colW.subarray(i * 3, i * 3 + 3)].map(v => v / 255), rc = [...this.colR.subarray(i * 3, i * 3 + 3)].map(v => v / 255), orn = st == 1 || st == 8, OH = st == 1 ? oldH(s8) : null, trim = OH ? wc.map(OTRIM[(s8 / 11 | 0) % 4]) : orn && ty != 2 ? wc.map(v => Math.min(.75, v * .46 + .33)) : wc.map(v => v * .95), zinc = [[.29, .305, .31], [.34, .355, .36], [.24, .245, .25]][s8 % 3], cop = [.2, .125, .09], gut = st == 0 ? [zinc, [.15, .1, .075], [.6, .6, .58], [.13, .135, .14], zinc][this.hk[i] % 8 == 4 ? 3 : s8 % 5] : s8 % 3 ? zinc : cop, g0 = ground(st, fl, H), fh = fl > 1 ? (H - g0) / (fl - 1) : H;
       const ht = this.hk[i] & 7, n = b.rl[this.RI[i]], o = this.RP[i], pt = j => [cx + b.rp[(o + (j + n) % n) * 2] / 100, cy + b.rp[(o + (j + n) % n) * 2 + 1] / 100], sh = this.shops.get(i);
       const gaps = []; let mans = null, area = 0; for (let e = 0; e < n; e++) { const p = pt(e), q = pt(e + 1); area += p[0] * q[1] - q[0] * p[1]; } if (this.canopy.has(i)) continue; const small = st == 4 && (this.gar.of.has(i) || Math.abs(area) < 50); if (small && (!flat || this.mobile && !this.gar.of.has(i))) continue;
-      for (let e = 0; e < n; e++) { if (nv > stop) { stop = nv + 9000; yield; }
+      for (let e = 0; e < n; e++) { if (nv > stop) { stop = nv + 2500; yield; }
         const hv = this.hw(i, e) >> 3, we = b.we[o + e], [ax, ay] = pt(e), [bx, by] = pt(e + 1), L = Math.hypot(bx - ax, by - ay); if (L < .4) continue; const ux = (bx - ax) / L, uy = (by - ay) / L, nx = uy, ny = -ux, nn = [nx, 0, -ny];
         // bod na stěně: u podél, d od stěny, h výška
         let dz = 0; const w = (u, d, h) => [ax + ux * u + nx * (d + dz), h, -(ay + uy * u + ny * (d + dz))], tn = [ux, 0, -uy];
@@ -625,8 +629,10 @@ ${DWALL}
           if (st != 4) box(-ov * x0, L + ov * x1, ov, ov + .13, top - dr - .1, top - dr + .02, gut, 1);
         } else if (st != 4 && !pk && !this.bare.has(i)) { const o = orn ? .45 : .07, h = orn ? .3 : .24, c = [zinc.map(v => v * .8), [.3, .31, .315], [.17, .095, .075], [.22, .215, .2]][s8 % 7 % 4], ac = wc.map(v => v * .8); slab(-.05 * x0, L + .05 * x1, .05, top - .05, top + h, ac); if (orn) quad(w(-o * x0, o, top + .015), w(L + o * x1, o, top + .015), w(L, .04, top + .1), w(0, .04, top + .1), [nx * .1, .99, -ny * .1], c, 1); box(-.09 * x0, L + .09 * x1, -.3, .09, top + h - .05, top + h, c, 1); quad(w(L, -.27, top), w(0, -.27, top), w(0, -.27, top + h), w(L, -.27, top + h), nn.map(v => -v), ac); }
         if (st == 4) continue;
+        const num = (u, y) => numE(i, e, n, j => sh && sh.some(q => q[1] == j) ? 2 : b.we[o + j] & 2 ? 1 : 0, pt) && plates(i, u, y, {w, at: this.at, put: (q, a, fg, bg) => { const U = a && [[a[0], a[1] + a[3]], [a[0] + a[2], a[1] + a[3]], [a[0] + a[2], a[1]], [a[0], a[1]]]; for (const v of [0, 1, 2, 0, 2, 3]) { sP.push(...q[v]); sN.push(...nn); sU.push(...a ? U[v] : [1, 0], 0, 2047 + 3 * 2048); sF.push(...fg.map(v => v * 255 + .5), a ? a[4] : 0); sB.push(...bg.map(v => v * 255 + .5), 0); } }});
+        if (!own && shop && shop.length && !inZ(.75)) num(.75, base + (fl > 1 ? g0 + .45 : Math.min(H - .8, 3.4)));
         // okapové svody na nárožích uliční stěny
-        if ((!flat || st == 0) && L > 5 && x0) box(.25, .36, .02, .13, base, top - .3, gut, 1);
+        if ((!flat || st == 0) && L > 5 && (x0 || we & 2 && s8 % 4)) spout({quad, w, nn, tn, u: x0 ? .3 : .12, base, top, gut, s8, dec, orn, mobile: this.mobile});
         const sp = pk ? CSP[pk] : spOf(st, s8), m = Math.max(1, Math.floor(L / sp)), cw = L / m, front = we & 2, vr = this.vr[i], nw = vr == BK.NEW, gab = vr && BK.gable(this, i, e);
         // balkony: předsazená deska a zábradlí
         const acc = [[.62, .39, .23], [.65, .52, .29], [.36, .45, .34], [.34, .42, .51], [.44, .25, .2]][(s8 / 7 | 0) % 5], blind = this.blind(i, e), K = {box, quad, tri, w, nn};
@@ -661,7 +667,8 @@ ${DWALL}
           else if (st == 2) pEntry(K, s8, uc, cw, base, .12 + 2 * Math.min(1.32, g0 * .42), fl, wc, this.mobile); else if (!orn) { const y = base + d1 + 2 * hh + .1, a = Math.min(1.35, cw * .48), d = 1.15; box(uc - a, uc + a, 0, d, y, y + .13, [.58, .57, .55]); box(uc - a - .03, uc + a + .03, 0, d + .03, y + .1, y + .17, zinc, 1);
             box(uc - .12, uc + .12, 0, .1, y - .14, y - .04, [.8, .8, .76], lampOn(st, s8) ? 6 : 0);
  }
-          if (!pg && st != 2) entry({st, s8, fl, m, uc, cw, L, g0, base, orn, trim, w, nn, quad, slab, box, zat: this.zat, mobile: this.mobile}); } dz = 0; }
+          if (!pg && st != 2) entry({st, s8, fl, m, uc, cw, L, g0, base, orn, trim, w, nn, quad, slab, box, zat: this.zat, mobile: this.mobile});
+          if (q == d0) { dz = 0; const u = uc + (st == 0 ? -.88 : hw + (orn ? .44 : .24)), y = base + (st == 0 ? 1.52 : 2.14); if (CISLA.has(i)) num(u, y); if (orn || st == 0 && ht != 2 && ht != 4 || st == 9 && !nw) boxes({slab, quad, w, nn, s8, m, q, cw, gap: cw - 2 * (OH ? OH.w[0] : st == 8 ? .6 : .85) - (orn ? .3 : 0), base, zat: this.zat, skip: u => off(u) || inZ(u), mobile: this.mobile}); } } dz = 0; }
         }
         // obchody: každý podnik má svůj portál přes svá pole, štít s celým názvem, dveře, markýzu; rozměry výloh a dveří jako ve shaderu
         if (shop && shop.length) {
@@ -703,8 +710,9 @@ ${DWALL}
             // markýza: pruhy, volán a ramena; štít nad ní zůstane vidět
             const awn = wt > 2.55 && (kd == 1 ? ni % 3 == 0 : kd == 2 || kd == 5 ? ni % 2 == 0 : kd == 11 || kd == 12 ? ni % 4 == 0 : ni % 9 == 0);
             if (awn) { const a0 = sp[0] + .12, a1 = sp[1] - .12, n = Math.max(3, Math.round((a1 - a0) / .3) | 1), g = (a1 - a0) / n, co = [[.4, .045, .045], [.04, .15, .08], [.36, .22, .08], [.05, .08, .2], [.12, .12, .13]][ni % 5], wh = ni % 4 == 1 ? co : [.72, .69, .62], y1 = base + wt + .05, y2 = y1 - .46, D = 1.15, up = [nx * .4, .9, -ny * .4];
-              for (let q = 0; q < n; q++) { const a = a0 + q * g, c = a + g, k = q % 2 ? wh : co, m = (a + c) / 2; quad(w(a, .11, y1), w(c, .11, y1), w(c, D, y2), w(a, D, y2), up, k); quad(w(a, D, y2), w(c, D, y2), w(c, D, y2 - .15), w(a, D, y2 - .15), nn, k); tri(w(a, D, y2 - .15), w(c, D, y2 - .15), w(m, D, y2 - .22), nn, k, 0); }
-              for (const [u, s] of [[a0, -1], [a1, 1]]) { tri(w(u, .11, y1), w(u, D, y2), w(u, .11, y2), tn.map(v => v * s), co, 0); quad(w(u, .11, y2), w(u, D, y2), w(u, D, y2 - .15), w(u, .11, y2 - .15), tn.map(v => v * s), co); } box(a0, a1, D - .03, D + .02, y2 - .01, y2 + .02, [.5, .5, .5], 1); }
+              for (let q = 0; q < n; q++) { const a = a0 + q * g, c = a + g, k = q % 2 ? wh : co, m = (a + c) / 2; const kd2 = k.map(v => v * .78); for (let j = 0; j < 3; j++) { const d = .11 + (D - .11) * j / 3, d2 = .11 + (D - .11) * (j + 1) / 3, yy = [0, -.2, -.35, -.46]; quad(w(a, d, y1 + yy[j]), w(c, d, y1 + yy[j]), w(c, d2, y1 + yy[j + 1]), w(a, d2, y1 + yy[j + 1]), [nx * (.5 - j * .08), .88, -ny * (.5 - j * .08)], k, 13); }   // látka se mezi válcem a tyčí prověsí
+                for (const [p, r, x, z, n] of [[a, m, kd2, k, -.3], [m, c, k, kd2, .3]]) { const e = p == a ? .0 : .025, f = p == a ? .025 : 0, N = [nn[0] + tn[0] * n, 0, nn[2] + tn[2] * n]; quad(w(p, D + e, y2), w(r, D + f, y2), w(r, D + f, y2 - .15 - f * 2.4), w(p, D + e, y2 - .15 - e * 2.4), N, [x, z, z, x], 13); } }
+              for (const [u, s] of [[a0, -1], [a1, 1]]) { tri(w(u, .11, y1), w(u, D, y2), w(u, .11, y2), tn.map(v => v * s), co, 13); quad(w(u, .11, y2), w(u, D, y2), w(u, D, y2 - .15), w(u, .11, y2 - .15), tn.map(v => v * s), co, 13); } box(a0, a1, D - .03, D + .02, y2 - .01, y2 + .02, [.5, .5, .5], 1); box(a0 - .04, a1 + .04, 0, .17, y1 - .04, y1 + .09, [.6, .6, .58], 1); for (const u of [a0 + .1, a1 - .1]) { quad(w(u - .015, .1, y2 - .22), w(u + .015, .1, y2 - .22), w(u + .015, D - .02, y2 - .02), w(u - .015, D - .02, y2 - .02), [0, -1, 0], [.45, .45, .45], 1); quad(w(u, .1, y2 - .24), w(u, D - .02, y2 - .04), w(u, D - .02, y2), w(u, .1, y2 - .2), tn, [.45, .45, .45], 1); } }
             // výstrč: štít kolmo ke zdi, z obou stran čitelný
             else if (A < 7 && L > 2.2 && (kd == 1 || kd == 2 || kd == 9 || ni % 3 == 0)) {
               const W2 = clamp(A * .24, .62, 1.15), H2 = W2 / A, P2 = Math.max(H2 + .12, .44) / 2, d0 = .28, uc = sp[0] + .12, yc = Math.min(base + H - .8, Math.max(base + (pc ? f1 : g0 * .79 + .6) + P2 + .12, base + 2.75)), bk = [.04, .04, .045];
@@ -714,7 +722,7 @@ ${DWALL}
           }
         }
       }
-      if (lm) continue; this.top(i, {pk, quad, tri, s8, st, flat, fl, cx, cy, top, H, rc, trim, gut, area, gaps, mans});
+      if (lm) continue; yield; this.top(i, {pk, quad, tri, s8, st, flat, fl, cx, cy, top, H, rc, trim, gut, area, gaps, mans});
       // solární panely na slunné straně
       if (!flat && !this.bare.has(i) && b.nv[i] == 6 && !this.hip.has(i) && st == 0 && s8 % 9 == 4) {
         const V = this.VI[i] * 3, r = k => [b.rv[V + k * 3] / 100, b.rv[V + k * 3 + 1] / 100, b.rv[V + k * 3 + 2] / 100], R4 = r(4), R5 = r(5), rh = R4[2]; if (rh > 1.8) for (const [p, q, c, d] of [[r(0), r(1), R5, R4], [r(2), r(3), R4, R5]]) {
@@ -726,8 +734,8 @@ ${DWALL}
         }
       }
     }
-    const out = [], mk = (p, nn, m, extra) => { const g = new T.BufferGeometry(), q = pack(new T.Mesh(g, m), p, .005); extra(g, nn && nor4(nn)); freeGeo(g); q.castShadow = q.receiveShadow = true; q.matrixAutoUpdate = false; this.world.add(q); out.push(q); };
-    yield; const cut = nv && (yield* thick(F, nv)); if (nv) yield; if (nv) mk(F.P.subarray(0, nv * 3), null, this.dm, g => { const c = F.C.slice(0, nv * 4), b = new T.InterleavedBuffer(F.N.slice(0, nv * 4), 4); g.setAttribute('normal', new T.InterleavedBufferAttribute(b, 3, 0, true)); g.setAttribute('sz', new T.InterleavedBufferAttribute(b, 1, 3)); g.setAttribute('color', new T.BufferAttribute(c, 4, true)); }); if (nv) { thinOut(out[0], cut); yield; }
-if (sP.length) mk(sP, sN, this.sm, (g, n) => { g.setAttribute('normal', n); g.setAttribute('sq', new T.BufferAttribute(Uint16Array.from(sU), 4)); g.setAttribute('sf', new T.BufferAttribute(Uint8Array.from(sF), 4)); g.setAttribute('sb', new T.BufferAttribute(Uint8Array.from(sB), 4)); }); return out;
+    const out = [], mk = function* (p, nn, m, extra) { const g = new T.BufferGeometry(), q = yield* packs(new T.Mesh(g, m), p, .005); yield; extra(g, nn && nor4(nn)); yield; freeGeo(g); q.castShadow = q.receiveShadow = true; q.matrixAutoUpdate = false; out.push(q); };
+    yield; const cut = nv && (yield* thick(F, nv)); if (nv) yield; if (nv) yield* mk(F.P.subarray(0, nv * 3), null, this.dm, g => { const c = F.C.slice(0, nv * 4), b = new T.InterleavedBuffer(F.N.slice(0, nv * 4), 4); g.setAttribute('normal', new T.InterleavedBufferAttribute(b, 3, 0, true)); g.setAttribute('sz', new T.InterleavedBufferAttribute(b, 1, 3)); g.setAttribute('color', new T.BufferAttribute(c, 4, true)); }); if (nv) { const m = out.pop(), W = yield* weld(m.geometry); this.world.remove(m); for (const [g, s, e] of W) { const q = new T.Mesh(freeGeo(g), this.dm); q.position.copy(m.position); q.scale.copy(m.scale); q.updateMatrix(); q.matrixAutoUpdate = false; q.castShadow = q.receiveShadow = true; thinOut(q, cut.map(c => Math.max(0, Math.min(c, e) - s))); this.world.add(q); out.push(q); } yield; }
+if (sP.length) yield* mk(sP, sN, this.sm, (g, n) => { g.setAttribute('normal', n); g.setAttribute('sq', new T.BufferAttribute(Uint16Array.from(sU), 4)); g.setAttribute('sf', new T.BufferAttribute(Uint8Array.from(sF), 4)); g.setAttribute('sb', new T.BufferAttribute(Uint8Array.from(sB), 4)); }); for (const q of out) this.world.add(q); return out;
   }
 }

@@ -1,5 +1,6 @@
 // Tráva kolem kamery: skutečná stébla tam, kde je na leteckém snímku zeleň a nestojí tam dům, ulice ani voda.
 // Barva stébel je ze snímku pod nimi, takže tráva plynule přechází do dálky.
+import {whole} from './pace.js';
 import * as T from 'three';
 import {freeTex} from './mem.js';
 import {Patch} from './lean.js';
@@ -135,8 +136,10 @@ export class Grass {
   }
   // parkoviště, vjezdy a cestičky v zahradách: tráva na nich neroste
   lots(l) { this.hd = new Map(); for (const q of l) { const p = [], a = q[1]; let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) p.push(x += a[i] / 10, y += a[i + 1] / 10); const k = Math.floor(p[0] / 100) * 4096 + Math.floor(p[1] / 100); (this.hd.get(k) || this.hd.set(k, []).get(k)).push(p); } this.x = 1e9; }
-  // překreslí výřez: snímek a přes něj černě vše, kde tráva neroste
-  draw(x, y) {
+  // další krok překreslování, jeden na snímek
+  more() { if (this.job?.next().done) this.job = null; }
+  // překreslí výřez: snímek a přes něj černě vše, kde tráva neroste; do konce platí výřez předchozí
+  *draw(x, y) {
     const g = this.g, k = S / W, x0 = x - W / 2, y0 = y - W / 2, X = v => (v - x0) * k, Y = v => (v - y0) * k, seen = new Set(), b = this.b.b, B = this.b, [bx, bX, by, bY] = this.bounds;
     g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.imageSmoothingQuality = 'medium';
     for (const t of this.tiles) {
@@ -144,17 +147,18 @@ export class Grass {
       const f = this.TX.get(t.f)?.im, c = this.TX.get(t.c)?.im, im = f || c || this.base, n = f ? 1 : c ? 2 : 16, i = f ? 0 : c ? t.i & 1 : t.i, j = f ? 0 : c ? t.j & 1 : t.j, w = im.width / n, h = im.height / n;
       g.drawImage(im, i * w, j * h, w, h, X(t.x0), Y(t.y0), (t.x1 - t.x0) * k + .5, (t.y1 - t.y0) * k + .5);
     }
-    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';
+    yield; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';
     const ring = (p, o, n, cx, cy) => { for (let i = 0; i < n; i++) g[i ? 'lineTo' : 'moveTo'](X(cx + p[(o + i) * 2] / 100), Y(cy + p[(o + i) * 2 + 1] / 100)); g.closePath(); };
     for (let i = Math.floor(x0 / 100); i <= Math.floor((x0 + W) / 100); i++) for (let j = Math.floor(y0 / 100); j <= Math.floor((y0 + W) / 100); j++) {
       for (const q of this.rm.get(i * 4096 + j) || []) { if (seen.has(q)) continue; seen.add(q); const [o, n, c] = q, p = this.roads.p; g.lineWidth = (RW[c] + (c < 8 ? 4.6 : c == 9 && Math.hypot(p[o * 2], p[o * 2 + 1]) < 2e4 ? 6 : .5)) * k; g.beginPath(); for (let a = 0; a < n; a++) g[a ? 'lineTo' : 'moveTo'](X(p[(o + a) * 2] / 100), Y(p[(o + a) * 2 + 1] / 100)); g.stroke(); }
       for (const q of this.wm.get(i * 4096 + j) || []) { if (seen.has(q)) continue; seen.add(q); g.beginPath(); ring(this.water.rp, q[0], q[1], 0, 0); g.fill('evenodd'); }
     }
-    g.lineWidth = .8 * k; g.beginPath();
-    for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) for (const q of B.near.get(B.key(x + i * 100, y + j * 100)) || []) { let o = B.RP[q]; ring(b.rp, o, b.rl[B.RI[q]], b.c[q * 2] / 100, b.c[q * 2 + 1] / 100); B.gar.apron(q)?.forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); }
-    g.fill('nonzero'); g.stroke();
+    yield; g.lineWidth = .8 * k;
+    for (let i = -2; i < 3; i++) { if (i == 0) yield; g.beginPath(); for (let j = -2; j < 3; j++) for (const q of B.near.get(B.key(x + i * 100, y + j * 100)) || []) { let o = B.RP[q]; ring(b.rp, o, b.rl[B.RI[q]], b.c[q * 2] / 100, b.c[q * 2 + 1] / 100); B.gar.apron(q)?.forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); }
+    g.fill('nonzero'); g.stroke(); }
+    yield;
     if (this.hd) { g.beginPath(); for (let i = Math.floor(x0 / 100) - 1; i <= Math.floor((x0 + W) / 100) + 1; i++) for (let j = Math.floor(y0 / 100) - 1; j <= Math.floor((y0 + W) / 100) + 1; j++) for (const p of this.hd.get(i * 4096 + j) || []) { for (let a = 0; a < p.length; a += 2) g[a ? 'lineTo' : 'moveTo'](X(p[a]), Y(p[a + 1])); g.closePath(); } g.fill('nonzero'); }
-    this.crowns(x0, y0); this.map.needsUpdate = true; this.u.gWin.value.set(x0, y0, W); this.x = x; this.y = y;
+    yield; this.crowns(x0, y0); this.map.needsUpdate = true; this.u.gWin.value.set(x0, y0, W);
   }
   // jen čtverce v záběru
   cull(cam, g) { if (!this.group.visible) return; const {x, z} = cam.position; this.net.forEach((n, i) => { if (this.group.children[i].visible) n.cull(x, -z, g); }); }
@@ -164,6 +168,6 @@ export class Grass {
     
     const on = h < 42; this.group.visible = on; this.group.children[1].visible = !this.low; if (!on) return;
     let k = ''; for (const t of this.tiles) if (t.x1 > x - W / 2 && t.x0 < x + W / 2 && t.y1 > y - W / 2 && t.y0 < y + W / 2) k += (this.TX.get(t.f)?.t ? 2 : this.TX.get(t.c)?.t ? 1 : 0);
-    if (force || k != this.key || Math.hypot(x - (this.x ?? 1e9), y - (this.y ?? 1e9)) > 34) { this.key = k; this.draw(x, y); }
+    if (force || k != this.key || Math.hypot(x - (this.x ?? 1e9), y - (this.y ?? 1e9)) > 34) { const far = !(Math.hypot(x - (this.x ?? 1e9), y - (this.y ?? 1e9)) < 90); this.key = k; this.x = x; this.y = y; this.job = this.draw(x, y); if (force || far) { whole(this.job); this.job = null; } }
   }
 }

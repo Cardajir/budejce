@@ -1,4 +1,5 @@
 // Zvuky města, celé spočítané v prohlížeči: žádná nahrávka se nestahuje a všechny jsou smyšlené. Co a jak silně hraje, říká ears.js.
+import {Pedal, ding} from './pedal.js';
 const R = Math.random, TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), rn = (a, b) => a + R() * (b - a);
 // smyčka hnědého šumu: filtr projde stejnou řadu dvakrát, takže konec přesně navazuje na začátek
 const brown = (d, w) => { let b = 0; for (let k = 0; k < 2; k++) for (let i = 0; i < d.length; i++) { b = b * .985 + w[i] * .17; if (k) d[i] = b * .5; } };
@@ -43,7 +44,7 @@ export class Sound {
     Object.assign(L.dies, {o: o1.frequency, o2: o2.frequency}); L.elec.o = e1.frequency; L.elec2.o = e2.frequency; L.rdies.o = r1.frequency; L.relec.o = r2.frequency;
     // hlasy a kapky jsou krátké smyčky, spustí se až napoprvé, když jsou slyšet
     this.lazy = {talk: () => { const b = this.babble(); L.talkl = lay([loop(b, 0, .97)], 'bandpass', 900, .35, -.5); L.talkr = lay([loop(b, 3.7, 1.03)], 'bandpass', 900, .35, .5); }, drop: () => { const b = this.drops(); L.drop = lay([loop(b, 0)], 'highpass', 500, .4, -.3); L.drop2 = lay([loop(b, 1.3, .87)], 'highpass', 500, .4, .3); }};
-    this.id = {}; this.V = new Map(); this.gust = 0;
+    this.src = {wl, wr, bl, br}; this.id = {}; this.V = new Map(); this.gust = 0; this.pedal = null;
   }
   pan(x) { const c = this.c; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = x; return p; } const g = c.createGain(); g.pan = null; return g; }
   // plynulá změna; nezměněná hodnota se znovu neposílá
@@ -78,8 +79,13 @@ export class Sound {
     this.puff(f * tune, q, t, d, a * w * .5, up, to); this.tone(th * tune, t, .07, ta * w * .6, 'sine', [[.07, th * .6]], to); this.puff(f * 1.25 * tune, q, t + .085 / Math.max(.7, v), d * .8, a * w * .2, up, to);
     for (let i = 0; i < n; i++) this.puff(f * rn(.7, 1.6), 2.5, t + .01 + R() * .15, .018, a * w * rn(.2, .55), .002, to); if (this.wet > .3 && this.ground != 'snow') this.puff(4200, .6, t + .02, .07, .07 * w * this.wet, .015, to);
   }
-  // zvonek na kole
-  ring() { if (!this.on || !this.c) { const c = this.bc ||= new AudioContext(), t = c.currentTime; c.resume?.(); for (const d of [0, .14]) for (const [f, a] of [[2350, .08], [3520, .04], [5900, .015]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(a, t + d); g.gain.exponentialRampToValueAtTime(.0001, t + d + .9); o.connect(g).connect(c.destination); o.start(t + d); o.stop(t + d + 1); } return; } const t = this.c.currentTime; for (const d of [0, .14]) for (const [f, a] of [[2350, .1], [3520, .05], [5900, .02]]) this.tone(f, t + d, 1.1, a, 'sine', null, this.out); }
+  // zvonek na kole zní i při vypnutém zvuku
+  ring() {
+    const off = !this.on || !this.c, c = off ? this.bc ||= new (window.AudioContext || window.webkitAudioContext)() : this.c, t = c.currentTime + .005, g = c.createGain(); g.gain.value = off ? .8 : 1; this.dg?.gain.setTargetAtTime(0, this.dg.context.currentTime, .06); this.dg = g;
+    g.connect(off ? c.destination : this.out); if (off) { c.resume?.()?.catch?.(() => {}); clearTimeout(this.bt0); this.bt0 = setTimeout(() => c.suspend(), 3500); } ding(c, g, t); setTimeout(() => g.disconnect(), 3400);
+  }
+  // krátké zatroubení: dva tóny houkačky, autobus má hlubší
+  horn(a, p, bus) { if (!this.on || !this.c || a < .02) return; const c = this.c, t = c.currentTime + .02, l = c.createBiquadFilter(), n = this.pan(p), d = .26; l.type = 'lowpass'; l.frequency.value = 2300; l.Q.value = .8; l.connect(n).connect(this.air); for (const f of bus ? [311, 370] : [415, 494]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07 * a, t + .02); g.gain.setValueAtTime(.07 * a, t + d); g.gain.linearRampToValueAtTime(0, t + d + .06); o.connect(g).connect(l); o.start(t); o.stop(t + d + .1); } setTimeout(() => n.disconnect(), 1500); }
   // zvon Černé věže odbije k úderů; zvuk letí 340 m/s a s dálkou ztrácí výšky
   bell(k, {a, d, p}) { const c = this.c; this.bt ||= this.strike(); const l = c.createBiquadFilter(), g = c.createGain(), n = this.pan(p), s0 = c.currentTime + .1 + d / 340; l.type = 'lowpass'; l.frequency.value = 5200 / (1 + d / 300); l.Q.value = .3; g.gain.value = a; l.connect(g).connect(n).connect(this.air); this.bells = []; for (let i = 0; i < k; i++) { const s = c.createBufferSource(); s.buffer = this.bt; s.connect(l); s.start(s0 + i * 2.3); this.bells.push([s, g]); if (i == k - 1) s.onended = () => n.disconnect(); } }
 
@@ -118,6 +124,8 @@ export class Sound {
     s(L.weir, q.weir[0] * .6, .3); s(L.weirh, q.weir[0] ** 1.5 * .3, .3); f(L.weir.p, q.weir[1], .3); f(L.weirh.p, q.weir[1], .3); s(L.brook, q.brook * .03 * (1 + this.gust * .4), .4); s(L.fnt, q.fnt[0] * .16, .3); s(L.fntl, q.fnt[0] * .3, .3); f(L.fnt.p, q.fnt[1], .3); f(L.fntl.p, q.fnt[1], .3);
     // hlasy podle lidí kolem
     if (q.talk[0] + q.talk[1] > .02 && this.lazy.talk) { this.lazy.talk(); this.lazy.talk = 0; } const br = 1 + .25 * this.gust; s(L.talkl, q.talk[0] * .95 * br * dim, .5); s(L.talkr, q.talk[1] * .95 / br * dim, .5);
+    // kolo a auta těsně kolem
+    if (q.ride || q.pass?.length) this.pedal ||= new Pedal(this); this.pedal?.update(q.ride, q.pass, dt);
     // ptáci: [druh, kolikrát za minutu, síla]; naráz nejvýš jeden nový
     if (!q.inside) for (const [k, n, a] of q.birds) if (R() < n / 60 * dt) { const d = R(); this.bird(k, a * .05 * (.25 + .75 * d * d), rn(-.85, .85)); break; }
     // zvon jen když hodiny opravdu přejdou celou, ne při posunu času

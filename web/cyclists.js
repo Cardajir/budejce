@@ -120,7 +120,7 @@ export class Cyclists {
     if (c.nx == null || Math.abs(c.od - c.nx) > 2) { c.nx = c.od; c.on = 0; for (const e of this.tr.near(c.x, c.y)) if (this.tr.proj(e, c.x, c.y)[0] < e.hw + 5) { c.on = 1; break; } c.off = !c.e.r; }
   }
   region(x, y) {
-    if (Math.hypot(x - this.cx, y - this.cy) < 35) return; this.cx = x; this.cy = y; this.A = []; this.W = []; let s = 0; for (const e of this.E) { if (e.dead || Math.hypot(e.mx - x, e.my - y) > this.R + e.L / 3) continue; const k = this.weight(e) * e.L * (1 + .7 * Math.exp(-((e.mx * e.mx + e.my * e.my) / 5e5))); this.A.push(e); this.W.push(s += k); } this.sum = s;
+    if (Math.hypot(x - this.cx, y - this.cy) < 35) return; this.cx = x; this.cy = y; this.A = []; this.W = []; let s = 0; for (const e of this.E) { const q = this.R + e.L / 3, u = e.mx - x, v = e.my - y; if (e.dead || u * u + v * v > q * q) continue; const k = this.weight(e) * e.L * (1 + .7 * Math.exp(-((e.mx * e.mx + e.my * e.my) / 5e5))); this.A.push(e); this.W.push(s += k); } this.sum = s;
   }
   spawn(x, y, ex, ey, fill, cold) {
     const r = Math.random() * this.sum; let a = 0, b = this.W.length - 1; while (a < b) { const m = a + b >> 1; this.W[m] < r ? a = m + 1 : b = m; } const e = this.A[a]; if (!e || e.L < 4) return; const s = 1 + Math.random() * (e.L - 2), q = this.pos(e, s), D = Math.hypot(q[0] - ex, q[1] - ey); if (Math.hypot(q[0] - x, q[1] - y) > this.R || !fill && D < this.R * .55) return;

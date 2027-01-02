@@ -3,6 +3,7 @@
 // a nikdy nevjedou do obrysu jiného vozidla. Stejným krokem popojíždějí i autobusy MHD.
 import {CARS, carModel, carPaint} from './cars.js';
 import {LANE, split, streetHalf} from './lanes.js';
+import {begin, follow, prior} from './rider.js';
 
 const DAY = [.6, .4, .3, .4, .9, 2.6, 5.6, 7.6, 6.8, 5.7, 5.6, 5.9, 6, 6.2, 7.3, 8, 7.6, 6.2, 4.6, 3.4, 2.4, 1.7, 1.2, .8];   // % denního počtu
 const END = [1.5, 1.1, .8, .7, .7, 1, 1.8, 2.8, 4.6, 6.2, 7, 7, 6.4, 6.2, 6.6, 6.8, 6.9, 6.6, 6, 4.8, 3.6, 2.8, 2.2, 1.7];
@@ -11,7 +12,7 @@ const G = 40, BOX = 16, SL = 4.5, SW = 11;   // SL, SW: jak rychle auto přejde 
 const key = p => Math.round(p[0] * 10) + ',' + Math.round(p[1] * 10);
 
 // vyhnutí doprava: o.lat je současný posun, o.lt cílový, mění se jen za jízdy
-export const shift = (o, x) => o.lat + Math.max(-x * .28, Math.min(x * .28, o.lt - o.lat));
+export const shift = (o, x) => { const k = o.sr || .28; return o.lat + Math.max(-x * k, Math.min(x * k, o.lt - o.lat)); };
 // vozidla v různých úrovních (most a silnice pod ním) si nepřekážejí
 const apart = (a, b) => a.z != null && b.z != null && Math.abs(a.z - b.z) > 2.2;
 // překrývají se dva natočené obdélníky? c, s je směr prvního, dx, dy spojnice středů
@@ -101,7 +102,8 @@ export class Traffic {
   region(cx, cy, reach, h, end) {
     const k = this.share(h, end); if (Math.hypot(cx - this.cx, cy - this.cy) < Math.max(40, this.r * .08) && Math.abs(k - this.k) < .002 && Math.abs(reach - this.reach) < reach * .2) return;
     Object.assign(this, {cx, cy, k, reach}); const L = [];
-    for (const e of this.E) { const d = Math.hypot(e.mx - cx, e.my - cy) - e.L / 2; if (d < reach) L.push([d, e]); }
+    // obvykle stačí o něco víc než minulý poloměr; když se počet aut nenaplní, vezme se celý dohled
+    for (let lim = this.r && !this.all ? Math.min(reach, this.r * 1.25 + 60) : reach; ; lim = reach) { L.length = 0; let s = 0; for (const e of this.E) { const u = e.mx - cx, v = e.my - cy, a = lim + e.L / 2; if (u * u + v * v >= a * a) continue; L.push([Math.sqrt(u * u + v * v) - e.L / 2, e]); s += e.flow * k / 3600 * e.L / (e.v * .72); } this.all = lim >= reach && s <= this.cap; if (lim >= reach || s > this.cap) break; }
     L.sort((a, b) => a[0] - b[0]); let n = 0; this.active = []; this.r = 0; this.cum = [];
     for (const [d, e] of L) { const m = e.flow * k / 3600 * e.L / (e.v * .72) + 0; if (n + m > this.cap) break; e.m = m; n += m; e.on = this.k + cx; this.active.push(e); this.cum.push(n); this.r = d; }
     this.want = n;
@@ -147,6 +149,7 @@ export class Traffic {
   eta(v, d) { return d <= 0 ? 0 : Math.max(d / 9, (Math.sqrt(v * v + 3 * d) - v) / 1.5); }
   // smí vozidlo o na dráhu p? vrací toho, na koho se čeká
   clash(o, p, hd, tl, w) {
+    if (this.me && prior(this, o, p, hd, tl)) return this.me;
     const a = p[0], z = p[p.length - 1], x = (a.x + z.x) / 2, y = (a.y + z.y) / 2, r = p.r;
     for (const k of this.K) {
       if (k.o === o || k.soft && !(k.o.w > w) || Math.abs(k.x - x) > r + k.r || Math.abs(k.y - y) > r + k.r || k.b < 0 || apart(p, k)) continue;
@@ -282,12 +285,12 @@ export class Traffic {
   }
   // vzdálenost k první překážce na dráze; at(x) vrací polohu středu zkoumaného obrysu
   look(o, at, l, w, H) {
-    this.by = null; const B = this.around(o, H, this.B, this.nb); if (!B.length && !(o.lt > .1)) return 1e3;
+    this.by = null; const B = this.around(o, H, this.B, this.nb); if (!B.length && !(o.lt > .1) && !o.ps) return 1e3;
     const c = Math.cos(o.h), s = Math.sin(o.h), a = this.probe; a.l = l; a.w = w; a.z = o.box?.z;
     const test = x => {
       const q = at(x); a.x = q[0]; a.y = q[1]; a.h = q[2]; const C = Math.cos(a.h), S = Math.sin(a.h);
-      for (const b of B) { const dx = b.x - a.x, dy = b.y - a.y, R = (l + w + b.l + b.w) / 2; if (dx * dx + dy * dy < R * R && (x > 7 || (b.x - o.x) * c + (b.y - o.y) * s > 0) && overlap(a, b, dx, dy, C, S)) return b; }
-      if (o.lt > o.lat || o.lt > .1) { const b = this.hits(a, o, this.S); if (b) return b; }
+      for (const b of B) { if (o.ps && b.o.rider) continue; const dx = b.x - a.x, dy = b.y - a.y, R = (l + w + b.l + b.w) / 2; if (dx * dx + dy * dy < R * R && (x > 7 || (b.x - o.x) * c + (b.y - o.y) * s > 0) && overlap(a, b, dx, dy, C, S)) return b; }
+      if (o.lt > o.lat || o.lt > .1 || o.ps) { const b = this.hits(a, o, this.S); if (b) return b; }
       return null;
     };
     for (let x = .4; x < H; x += 2.2) { let b = test(x); if (!b) continue; let y = Math.max(0, x - 2.2), z = x; if (x > .5) for (let k = 0; k < 3; k++) { const m = (y + z) / 2, q = test(m); if (q) { z = m; b = q; } else y = m; } else y = 0; test(z); this.by = b.o; this.dir = Math.cos(b.h - a.h); return y; }
@@ -295,6 +298,7 @@ export class Traffic {
   }
   // v protisměru si vozidla uhnou ke kraji, když tím získají místo
   gap(o, at, l, w, H, max) {
+    if (o.ps) return this.look(o, at, l, w, H);
     if (o.lt && (o.tk = (o.tk || 0) + 1) % 12 == 0) { const t = o.lt; o.lt = 0; if (this.look(o, at, l, w, H + 14) < 900) o.lt = t; }
     let g = this.look(o, at, l, w, H); if (g > 900 || this.dir > -.3) return g;
     const t0 = o.lt; let bt = t0; for (const t of [.45, .9, 1.4]) { if (t > max || t <= t0) continue; o.lt = t; const q = this.look(o, at, l, w, H); if (q > g + .5) { g = q; bt = t; if (q > 900) break; } }
@@ -318,14 +322,14 @@ export class Traffic {
   }
   // buses: {x, y, h, v, len, boxes, at?, move?}; at(x) je poloha předního článku o x metrů dál, move(dt, volno, rychlost překážky) vozem popojede
   step(dt, buses, ex, ey) {
-    this.t += dt; for (const X of this.X) { if (X.cycle) { if (X.hold) X.hold = 0; else X.t += dt; if (X.t >= X.cycle) { X.t -= X.cycle; X.ext = 0; } } } const C = this.cars, put = []; this.frame(buses); this.yieldBus(buses, dt); this.release(buses);
+    this.t += dt; for (const X of this.X) { if (X.cycle) { if (X.hold) X.hold = 0; else X.t += dt; if (X.t >= X.cycle) { X.t -= X.cycle; X.ext = 0; } } } const C = this.cars, put = []; this.frame(buses); begin(this, buses); this.yieldBus(buses, dt); this.release(buses);
     for (const b of buses) {
-      if (b.move) { const H = 5 + b.v * 1.3 + b.v * b.v / 5; this.soft = 0; let g = this.gap(b, b.at, b.boxes[0].l, 2.35, H, 1.4); b.by = this.by; b.tb = 1; const zw = this.busZone(b); if (zw < g) { b.tb = 0; g = Math.max(.05, zw); this.by = b.by = b.zby; this.soft = 1; } if (b.wall != null && b.wall < g) { b.tb = 0; g = Math.max(.05, b.wall); this.by = b.by = b.wby; this.soft = 1; } if (b.red != null && b.red < g) { g = b.red; this.by = b.by = null; } b.move(dt, g, this.by && !this.soft ? Math.max(0, this.by.v * this.dir) : 0, (a, side) => this.hits(a, b) || side && this.hits(a, b, this.S)); }
+      if (b.move) { const H = 5 + b.v * 1.3 + b.v * b.v / 5; this.soft = 0; let g = this.gap(b, b.at, b.boxes[0].l, 2.35, H, 1.4); b.by = this.by; b.tb = 1; const fw = this.me || b.ps ? follow(this, b, b.at, b.boxes[0].l, 2.5, dt) : 1e3, fv = this.rv; if (fw < g) { b.tb = 0; g = fw; this.by = b.by = this.me; this.dir = this.me.v ? fv / this.me.v : 0; } const zw = this.busZone(b); if (zw < g) { b.tb = 0; g = Math.max(.05, zw); this.by = b.by = b.zby; this.soft = 1; } if (b.wall != null && b.wall < g) { b.tb = 0; g = Math.max(.05, b.wall); this.by = b.by = b.wby; this.soft = 1; } if (b.red != null && b.red < g) { g = b.red; this.by = b.by = null; } b.move(dt, g, this.by && !this.soft ? Math.max(0, this.by.v * this.dir) : 0, (a, side) => this.hits(a, b) || side && this.hits(a, b, this.S)); }
       if (b.off) continue;   // jezdec na cyklostezce není v žádném pruhu
       // úsek silnice pod vozem stačí hledat jednou za pár kroků
       let best = [5, 0], be = null; if (b.eg && b.eg.n > 0 && b.move) { be = b.eg.e; if (be) best = [0, Math.min(be.L, b.eg.s += b.v * dt)]; b.eg.n--; }
       else { for (const e of this.near(b.x, b.y)) { const q = this.proj(e, b.x, b.y); if (q[0] < best[0] && Math.cos(q[2] - b.h) > .6) { best = q; be = e; } } b.eg = {e: be, s: best[1], n: 3}; }
-      if (!be) { b.red = null; continue; } const c = {bus: 1, o: b, s: best[1], v: b.v, len: b.len, l: b.ped && !be.one ? 0 : be.lanes - 1, e: be}; be.cars.push(c); put.push(be);
+      if (!be) { b.red = null; continue; } const c = {bus: 1, o: b, s: best[1], v: b.v, len: b.len, l: b.ped && !be.one && !b.rider ? 0 : be.lanes - 1, e: be}; be.cars.push(c); put.push(be);
       let f = be, d = -c.s, red = null; for (let k = 0; k < 3 && f && d < 80; k++) { if (!b.ped && f.stop != null && d + f.stop > -2 && d + f.stop < 75 && !this.inside(b, b.F, b.F + d + f.stop - b.boxes?.[0].l / 2)) {
           // autobus si zelenou prodlouží nebo přivolá, na červenou čeká
           const X = f.X, z = d + f.stop - (b.box?.l || 12) / 2; if (b.v > 1 || b.by && !b.stand || b.red != null) this.prefer(X, f.g, dt);
@@ -346,6 +350,7 @@ export class Traffic {
     c.px = c.x; c.py = c.y; c.ph = c.h; c.t0 = this.t; c.T = dt;
     const e = c.e, v0 = e.v * c.ag, n0 = c.rt[0]; let gap = 1e3, dv = 0; c.by = null;
     const g0 = this.gap(c, x => this.ahead(c, x), c.len, 1.7, 6 + c.v * 1.4 + c.v * c.v / 5, .9); if (g0 < 1e3) { gap = g0; dv = c.v - Math.max(0, this.by.v * this.dir); c.by = this.by; } c.tb = 1;
+    if (this.me || c.ps) { const g = follow(this, c, x => this.ahead(c, x), c.len, 1.8, dt); if (g < gap) { gap = g; dv = c.v - this.rv; c.by = this.me; c.tb = 0; } }
     const wall = s => { const g = s - c.s - c.len / 2; if (g > -1.2 && g < gap) { gap = Math.max(.05, g); dv = c.v; c.by = null; } };
     if (e.stop != null && c.s < e.stop) { const L = this.light(e.X, e.g); if ((L == 0 || L == 1 && e.stop - c.s > c.v * 1.6) && !this.inside(c, c.od + c.len / 2, c.od + e.stop - c.s)) { wall(e.stop); if (c.cz > c.od + c.len / 2) this.undo(c, c.od + c.len / 2); } }
     if (c.od >= c.zt) { const z = this.zone(c, dt); if (z < gap) { gap = Math.max(.05, z); dv = c.v; c.by = c.zby; c.tb = 0; } }
@@ -364,11 +369,11 @@ export class Traffic {
       if (c.hold > -.01) c.hold = 3;
     }
     if (ds) {
-      q = this.ahead(c, ds); let th = q[2]; const mx = q[0] - c.x, my = q[1] - c.y; if (mx * mx + my * my > 1e-5 && c.ox * c.ox + c.oy * c.oy > .02) th = Math.atan2(my, mx); h += Math.atan2(Math.sin(th - h), Math.cos(th - h)) * Math.min(1, dt * (.5 + c.v));
+      q = this.ahead(c, ds); let th = q[2]; const mx = q[0] - c.x, my = q[1] - c.y; if (mx * mx + my * my > 1e-5 && (c.ox * c.ox + c.oy * c.oy > .02 || c.sr)) th = Math.atan2(my, mx); h += Math.atan2(Math.sin(th - h), Math.cos(th - h)) * Math.min(1, dt * (.5 + c.v));
       const t = this.probe; t.x = q[0]; t.y = q[1]; t.h = h; t.l = c.len; t.w = 1.8; t.z = c.box.z; let k = this.hits(t, c); c.kp = 0;
       // vedle v pruhu někdo je: zařadí se až za ním, zatím jede rovně
       if (k && Math.abs(Math.atan2(Math.sin(q[2] - c.h), Math.cos(q[2] - c.h))) < .5) { const g = Math.atan2(Math.sin(q[2] - c.h), Math.cos(q[2] - c.h)); for (const u of [0, 1, .3]) { const H = c.h + g * u, x = c.x + Math.cos(H) * ds, y = c.y + Math.sin(H) * ds; t.x = x; t.y = y; t.h = c.h + g * u * Math.min(1, dt * (.5 + c.v)); if (!this.hits(t, c)) { k = null; q = [x, y]; h = t.h; c.kp = 1; break; } } }
-      if (k && !this.hits(c.box, c, this.B, b => b === k)) { ds = 0; c.v = 0; c.by = k.o; c.tb = 1; }
+      if (k && (k.o.rider || !this.hits(c.box, c, this.B, b => b === k))) { ds = 0; c.v = 0; c.by = k.o; c.tb = 1; }
     }
     c.brake += ((acc < -.7 || c.v < .3 ? 1 : 0) - c.brake) * Math.min(1, dt * 8); c.jam = c.v < .2 && c.by ? c.jam + dt : 0; const D = Math.hypot(c.x - ex, c.y - ey); c.idle = c.v < .5 ? c.idle + dt : Math.max(0, c.idle - dt * 2); let dead = c.jam > (D > 170 ? 12 : 25) && this.loop(c) || D > 170 && c.idle > 180;
     if (ds > 0) {

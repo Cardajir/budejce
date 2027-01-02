@@ -5,7 +5,7 @@ import * as T from 'three';
 import {SHOP} from './shop.js';
 import {WINDOWS} from './night.js';
 import {WETW} from './weather.js';
-import {freeGeo} from './mem.js';
+import {freeGeo, nor4, welded} from './mem.js';
 import {WALL} from './wall.js';
 
 // druh povrchu určuje shader podle čísla v alfě barvy
@@ -23,7 +23,7 @@ export class Kit {
   tri(a, b, c, n, col, k) {
     // pořadí vrcholů podle normály, aby šlo vykreslovat jen lícní stranu
     const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], p = c[0] - a[0], q = c[1] - a[1], r = c[2] - a[2], m = Array.isArray(n[0]) ? n : [n, n, n], g = m[0], s = (y * r - z * q) * g[0] + (z * p - x * r) * g[1] + (x * q - y * p) * g[2];
-    for (const i of s < 0 ? [0, 2, 1] : [0, 1, 2]) { this.P.push(...[a, b, c][i]); this.N.push(...m[i]); this.C.push(...col, k / 255); }
+    const {P, N, C} = this, r0 = col[0], r1 = col[1], r2 = col[2], f = k / 255; for (let j = 0; j < 3; j++) { const i = j && s < 0 ? 3 - j : j, v = i ? i > 1 ? c : b : a, o = m[i]; P.push(v[0], v[1], v[2]); N.push(o[0], o[1], o[2]); C.push(r0, r1, r2, f); }
   }
   quad(a, b, c, d, n, col, k = 0) { const m = Array.isArray(n[0]) ? n : [n, n, n, n]; this.tri(a, b, c, [m[0], m[1], m[2]], col, k); this.tri(a, c, d, [m[0], m[2], m[3]], col, k); }
   box(u0, u1, d0, d1, h0, h1, col, k = 0, bot = true) {
@@ -58,9 +58,13 @@ export class Kit {
     for (const i of [0, 1, 2, 0, 2, 3]) { this.gP.push(...this.w(u + c[i][0], d, h0 + h / 2 + c[i][1])); this.gN.push(...n); this.gU.push(c[i][0], c[i][1], w / 2, h / 2); this.gI.push(seed * 255 | 0, type, mull, kd); }
   }
   meshes(mat, gmat) {
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new T.BufferAttribute(Int8Array.from(this.N, v => Math.max(-127, Math.min(127, v * 127))), 3, true)); g.setAttribute('color', new T.BufferAttribute(Uint8Array.from(this.C, v => Math.max(0, Math.min(255, v * 255 + .5))), 4, true));
-    const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(this.gP, 3)); q.setAttribute('normal', new T.BufferAttribute(Int8Array.from(this.gN, v => v * 127), 3, true)); q.setAttribute('wu', new T.Float32BufferAttribute(this.gU, 4)); q.setAttribute('wi', new T.BufferAttribute(Uint8Array.from(this.gI), 4));
-    const a = new T.Mesh(freeGeo(g), mat); a.castShadow = a.receiveShadow = true; const o = [a]; if (this.gP.length) { const b = new T.Mesh(freeGeo(q), gmat); b.receiveShadow = true; o.push(b); } return o;
+    const cv = (A, L, f) => { const o = new A(L.length); for (let i = 0; i < o.length; i++) o[i] = f(L[i]); return o; };
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.P, 3));
+ g.setAttribute('normal', nor4(this.N)); g.setAttribute('color', new T.BufferAttribute(cv(Uint8Array, this.C, v => Math.max(0, Math.min(255, v * 255 + .5))), 4, true));
+    const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(this.gP, 3));
+ q.setAttribute('normal', nor4(this.gN));
+ q.setAttribute('wu', new T.Float32BufferAttribute(this.gU, 4)); q.setAttribute('wi', new T.BufferAttribute(Uint8Array.from(this.gI), 4));
+    const o = welded(g).map(g => { const a = new T.Mesh(freeGeo(g), mat); a.castShadow = a.receiveShadow = true; return a; }); if (this.gP.length) { const b = new T.Mesh(freeGeo(q), gmat); b.receiveShadow = true; o.push(b); } return o;
   }
 }
 

@@ -12,8 +12,8 @@ export function head(p, {sim, temp, off, fail, speed}) {
 export const when = (w, t) => { const b = mk('b'); if (w < 30) b.append(mk('small', t), ' ', w < 1 ? 'teď' : w + ' min'); else b.textContent = t; return b; };
 // karta se po minutě překreslí, ale zůstane posunutá a klávesnice neztratí místo
 export function refill(box, kids) {
-  const F = () => [...box.querySelectorAll('button,[tabindex]')], n = q => q.find?.(e => e.tagName == 'H2')?.textContent, same = !box.hidden && n([...box.children]) == n(kids), i = same ? F().indexOf(document.activeElement) : -1, y = same ? box.scrollTop : 0, x = same ? box.querySelector('.dirs')?.scrollLeft : 0;
-  box.replaceChildren(...kids); box.hidden = false; box.scrollTop = y; if (x) box.querySelector('.dirs')?.scrollTo(x, 0); if (i >= 0) F()[i]?.focus({preventScroll: true});
+  const F = () => [...box.querySelectorAll('button,[tabindex]')], n = q => q.find?.(e => e.tagName == 'H2')?.textContent, same = !box.hidden && n([...box.children]) == n(kids), i = same ? F().indexOf(document.activeElement) : -1, y0 = box.hidden ? 0 : box.scrollTop, y = same ? y0 : 0, x = same ? box.querySelector('.dirs')?.scrollLeft : 0;
+  box.replaceChildren(...kids); box.hidden = false; if (y0) box.scrollTop = y; if (x) box.querySelector('.dirs')?.scrollTo(x, 0); if (i >= 0) F()[i]?.focus({preventScroll: true});
 }
 // začíná slovo stejně, když se jedno písmeno splete, vynechá nebo přidá?
 const near = (v, w) => { let i = 0; while (i < v.length && v[i] == w[i]) i++; if (i < 2) return false; const a = v.slice(i), b = w.slice(i); return b.startsWith(a.slice(1)) || b.slice(1).startsWith(a) || b.slice(1).startsWith(a.slice(1)); };

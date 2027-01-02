@@ -19,7 +19,7 @@ class Bus {
   }
   // poloha pro kreslení, k od 0 do 1 mezi posledními dvěma kroky
   draw(k) { const F = this.F, y = this.lat; this.F = lerp(this.F1 ?? F, F, k); this.lat = lerp(this.lat1 ?? y, y, k); const o = this.place(); this.F = F; this.lat = y; [this.x, this.y, this.h] = o[0]; return this.last = o; }
-  place() { const o = this.M.body(this.l, this.ty, this.F); if (this.lat) for (const q of o) { q[0] += Math.sin(q[2]) * this.lat; q[1] -= Math.cos(q[2]) * this.lat; } return o; }
+  place() { const o = this.M.body(this.l, this.ty, this.F); if (this.lat) for (const q of o) { q[0] += Math.sin(q[2]) * this.lat; q[1] -= Math.cos(q[2]) * this.lat; } if (this.sk && !o[1]) o[0][2] -= this.sk; return o; }
   // dráha vozu od zádi po 60 m dopředu, f je vzdálenost od předku
   trace() { const o = []; for (let f = -this.len; f <= 60; f += 3) { const F = this.F + f; if (F < 0 || F > this.l.len) continue; const a = this.M.at(this.l, F - 1.5), b = this.M.at(this.l, F + 1.5), h = Math.atan2(b[1] - a[1], b[0] - a[0]); o.push({x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, h, l: 3.4, w: 2.6, f}); } return o; }
   move(dt, gap, vb, hits) {
@@ -33,9 +33,9 @@ class Bus {
     if (gap < 900) { const S = 1.8 + Math.max(0, this.v * .9 + this.v * (this.v - vb) / 4), f = 1.4 * (1 - (S / Math.max(.3, gap)) ** 2); a = Math.max(-8, Math.min(a, f)); }
     this.v = Math.max(0, this.v + a * dt); if (this.v * dt > gap - .5) this.v = Math.max(0, (gap - .5) / dt); this.brake += ((a < -.5 || this.v < .3 ? 1 : 0) - this.brake) * Math.min(1, dt * 8);
     // nikdy do cizího obrysu; když se dva vozy potkají příliš těsně, posune se pomalu ke kraji
-    const F = this.F, y = this.lat, was = this.boxes.map(hits), bad = () => { this.sync(); for (let i = 0; i < this.boxes.length; i++) { const h = hits(this.boxes[i], this.lat > y); if (h && h !== was[i]) return h; } return null; };
-    this.F = Math.min(F + this.v * dt, this.l.len); this.lat = shift(this, this.v * dt); const h = bad();
-    if (h || this.jam > 1.5 && this.by && this.v < .05) { this.F = F; this.lat = y; if (h) { this.v = 0; this.by = h.o; } if (Math.cos((h || this.by).h - this.h) < .3 && y < 1.6) { this.lat = this.lt = Math.min(1.6, y + .35 * dt); if (bad()) this.lat = y; } }
+    const F = this.F, y = this.lat, was = this.boxes.map(hits), bad = () => { this.sync(); for (let i = 0; i < this.boxes.length; i++) { const h = hits(this.boxes[i], this.lat > y); if (h && (h !== was[i] || h.o.rider)) return h; } return null; };
+    this.F = Math.min(F + this.v * dt, this.l.len); this.lat = shift(this, this.v * dt); const sk = this.sk || 0; if (this.sr || sk) this.sk = Math.abs(sk) < .002 && this.lat == y ? 0 : sk + ((this.sr && this.v > .3 ? Math.atan((this.lat - y) / (this.v * dt)) : 0) - sk) * Math.min(1, dt * this.v * .4); const h = bad();
+    if (h || this.jam > 1.5 && this.by && this.v < .05) { this.F = F; this.lat = y; this.sk = sk; if (h) { this.v = 0; this.by = h.o; } if (Math.cos((h || this.by).h - this.h) < .3 && y < 1.6) { this.lat = this.lt = Math.min(1.6, y + .35 * dt); if (bad()) this.lat = y; } }
     const E = this.S[this.S.length - 1]; if (E - this.F < (this.by ? 45 : 2) && this.v < .3) this.end += dt; this.jam = this.v < .2 && this.by && !this.stand ? this.jam + dt : 0; this.sync();
   }
 }
@@ -72,7 +72,7 @@ export class Mhd {
     if (!this.day.has(i)) { if (this.day.size > 6) this.day.clear(); const o = []; this.lines.forEach((l, li) => { for (const [m, f, s] of l.trips) if (this.runs(s, i)) o.push({l, li, m, tm: l.off[f]}); }); this.day.set(i, o); }
     return this.day.get(i);
   }
-  at(l, d) { const s = l.s; d = clamp(d, 0, l.len); let a = 0, b = s.length - 1; while (b - a > 1) { const m = a + b >> 1; s[m] <= d ? a = m : b = m; } const t = (d - s[a]) / ((s[b] - s[a]) || 1), p = l.p[a], q = l.p[b] || p; return [lerp(p[0], q[0], t), lerp(p[1], q[1], t)]; }
+  at(l, d) { const s = l.s; d = clamp(d, 0, l.len); let a = l.sg || 0, b = s.length - 1; if (!(s[a] <= d && d < s[a + 1])) { a = 0; while (b - a > 1) { const m = a + b >> 1; s[m] <= d ? a = m : b = m; } l.sg = a; } else b = a + 1; const t = (d - s[a]) / ((s[b] - s[a]) || 1), p = l.p[a], q = l.p[b] || p; return [lerp(p[0], q[0], t), lerp(p[1], q[1], t)]; }
   // obrysy vozu s předkem F metrů od začátku trasy: jeden nebo dva články [x, y, směr], kola sledují trasu
   body(l, ty, F) {
     const t = BUS[ty], j = t.joint, a = x => this.at(l, F - x), dir = (q, w) => Math.atan2(q[1] - w[1], q[0] - w[0]), on = (o, h, d) => [o[0] - Math.cos(h) * d, o[1] - Math.sin(h) * d, h];
@@ -106,7 +106,7 @@ export class Mhd {
   }
   // jezdí tudy některá linka? (pro zaparkovaná auta)
   onRoute(b) {
-    if (!this.net) { this.net = new Map(); const seen = new Set(); for (const l of this.lines) for (let d = 0; d < l.len; d += 3) { const a = this.at(l, d), q = this.at(l, d + 2), h = Math.atan2(q[1] - a[1], q[0] - a[0]), u = Math.round(a[0]) * 2e4 + Math.round(a[1]) + Math.round(h * 4) * 1e-2; if (seen.has(u)) continue; seen.add(u); const k = Math.floor(a[0] / 16) * 8192 + Math.floor(a[1] / 16); (this.net.get(k) || this.net.set(k, []).get(k)).push(a[0], a[1], h); } for (const [k, v] of this.net) this.net.set(k, v.slice()); }
+    if (!this.net) { this.net = new Map(); const seen = new Set(), done = new Set(); for (const l of this.lines) { const P = l.p, K = P.map((p, i) => i ? [P[i - 1][0], P[i - 1][1], p[0], p[1]].join() : ''), was = K.map(k => done.has(k)); for (const k of K) done.add(k); for (let d = 0; d < l.len; d += 3) { const a = this.at(l, d); if (was[l.sg + 1] && was[l.sg + 2] !== false) continue; /* stejný úsek už prošla jiná linka */const q = this.at(l, d + 2), h = Math.atan2(q[1] - a[1], q[0] - a[0]), u = Math.round(a[0]) * 2e4 + Math.round(a[1]) + Math.round(h * 4) * 1e-2; if (seen.has(u)) continue; seen.add(u); const k = Math.floor(a[0] / 16) * 8192 + Math.floor(a[1] / 16); (this.net.get(k) || this.net.set(k, []).get(k)).push(a[0], a[1], h); } } for (const [k, v] of this.net) this.net.set(k, v.slice()); }
     const i = Math.floor(b.x / 16), j = Math.floor(b.y / 16); for (let u = i - 1; u < i + 2; u++) for (let v = j - 1; v < j + 2; v++) { const n = this.net.get(u * 8192 + v) || []; for (let i = 0; i < n.length; i += 3) if (Math.abs(n[i] - b.x) + Math.abs(n[i + 1] - b.y) < 9 && overlap({x: n[i], y: n[i + 1], h: n[i + 2], l: 5, w: 2.8}, b, b.x - n[i], b.y - n[i + 1])) return true; } return false;
   }
   // odjezdy z vybraných nástupišť: [minuta dne, linka, nástupiště, spoj]
